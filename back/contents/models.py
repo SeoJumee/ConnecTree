@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from vaults import Vault
 
 class ContentType(models.TextChoices):
     RECORD = 'RECORD', '기록'
@@ -22,6 +23,11 @@ class ContentRole(models.TextChoices):
     OWNER = 'OWNER', '소유자'
     RECEIVER = 'RECEIVER', '수신자'
     VIEWER = 'VIEWER', '조회자'
+
+class TokenStatus(models.TextChoices):
+    DRAFT = 'DRAFT', '임시 저장'
+    READY = 'READY', '발행 대기'
+    MINTED = 'MINTED', '발행 완료'
 
 class Content(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -80,9 +86,12 @@ class ContentReadLog(models.Model):
 
 class ValueToken(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='tokens')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='nft_token')
+    vault = models.ForeignKey(Vault, on_delete=models.CASCADE, related_name='nft_token')
+    content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='nft_token')
     nft_token_id = models.CharField(max_length=255, db_index=True)
     contract_address = models.CharField(max_length=255)
-
+    status = models.CharField(max_length=20, hoices=TokenStatus.choices, default=TokenStatus.DRAFT,)
+    
     class Meta:
         db_table = 'value_tokens'
