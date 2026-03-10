@@ -35,6 +35,14 @@ ALLOWED_HOSTS = []
 
 # Application definition
 INSTALLED_APPS = [
+    'accounts',
+    'connections',
+    'contents',
+    'payments',
+    'vaults',
+    'voices',
+    'wallets',
+
     'drf_spectacular',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
@@ -44,6 +52,7 @@ INSTALLED_APPS = [
     'allauth',
     'allauth.account',
     'allauth.socialaccount',
+
     'django.contrib.sites',
     'django.contrib.admin',
     'django.contrib.auth',

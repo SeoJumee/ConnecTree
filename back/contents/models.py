@@ -1,7 +1,6 @@
 import uuid
 from django.db import models
 from django.conf import settings
-from vaults import Vault
 
 class ContentType(models.TextChoices):
     RECORD = 'RECORD', '기록'
@@ -87,11 +86,11 @@ class ContentReadLog(models.Model):
 class ValueToken(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='nft_token')
-    vault = models.ForeignKey(Vault, on_delete=models.CASCADE, related_name='nft_token')
+    vault = models.ForeignKey('vaults.Vault', on_delete=models.CASCADE, related_name='nft_token')
     content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='nft_token')
     nft_token_id = models.CharField(max_length=255, db_index=True)
     contract_address = models.CharField(max_length=255)
-    status = models.CharField(max_length=20, hoices=TokenStatus.choices, default=TokenStatus.DRAFT,)
+    status = models.CharField(max_length=20, choices=TokenStatus.choices, default=TokenStatus.DRAFT,)
     
     class Meta:
         db_table = 'value_tokens'
