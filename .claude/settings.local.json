@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(for app in accounts connections contents payments vaults voices wallets)",
+      "Bash(do)",
+      "Bash(echo \"=== $app app structure ===\")",
+      "Read(//c/Users/SSAFY/Desktop/block/S14P21M103/back/**)",
+      "Bash(done)"
+    ]
+  }
+}
