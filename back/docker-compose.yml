@@ -1,0 +1,63 @@
+# ConnecTree 프로젝트 인프라 설정
+# 구성: Nginx, Django, PostgreSQL, IPFS
+
+services:
+  # 1. Database: PostgreSQL
+  db:
+    image: postgres:16
+    container_name: connectree-db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+
+  # 2. Backend: Django
+  web:
+    build: .
+    env_file: .env
+    volumes:
+      - .:/app 
+      - /app/.venv
+      - ./media:/app/media
+      - ./static:/app/static
+    expose:
+      - "8000"
+    command: >
+      bash -c "uv run python manage.py migrate && 
+               uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --timeout 300"
+    depends_on:
+      - db
+
+  # 3. Nginx
+  nginx:
+    image: nginx:latest
+    container_name: connectree-nginx
+    ports:
+      - "80:80" # HTTP
+      - "443:443" # HTTPS
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - ./static:/app/static
+      - ./media:/app/media
+      - /etc/letsencrypt:/etc/letsencrypt # SSL 인증서 경로
+      - /var/www/certbot:/var/www/certbot # 인증서 자동 갱신용 챌린지 경로
+    depends_on:
+      - web
+
+
+  # 4. IPFS: 블록체인 연동을 위한 탈중앙화 저장소
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: connectree-ipfs
+    ports:
+      - "5001:5001" # IPFS API 포트 (Django 백엔드 통신용)
+      - "8080:8080" # IPFS Gateway 포트 (브라우저 CID 확인용)
+      - "4001:4001" # IPFS P2P 통신용
+    volumes:
+      - ./ipfs_data:/data/ipfs
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
