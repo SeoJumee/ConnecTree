@@ -1,6 +1,6 @@
 """
 Step 4: 온체인 머클루트 제출
-- 릴레이어 지갑으로 스마트 컨트랙트에 updateMerkleRoot(bytes32) 트랜잭션 전송
+- 릴레이어 지갑으로 스마트 컨트랙트에 updateAccessRoot(bytes32) 트랜잭션 전송
 - MERKLE_CONTRACT_ADDRESS 또는 RELAYER_PRIVATE_KEY 미설정 시 BlockchainError raise
 """
 import logging
@@ -11,11 +11,11 @@ from .client import get_web3
 
 logger = logging.getLogger(__name__)
 
-# updateMerkleRoot(bytes32 root) 단일 함수 ABI
+# updateAccessRoot(bytes32 root) 단일 함수 ABI
 MERKLE_CONTRACT_ABI = [
     {
         "inputs": [{"internalType": "bytes32", "name": "root", "type": "bytes32"}],
-        "name": "updateMerkleRoot",
+        "name": "updateAccessRoot",
         "outputs": [],
         "stateMutability": "nonpayable",
         "type": "function",
@@ -53,7 +53,7 @@ def submit_merkle_root(*, merkle_root: str) -> str:
     )
     account = w3.eth.account.from_key(private_key)
 
-    tx = contract.functions.updateMerkleRoot(root_bytes).build_transaction({
+    tx = contract.functions.updateAccessRoot(root_bytes).build_transaction({
         "from": account.address,
         "nonce": w3.eth.get_transaction_count(account.address),
         "gas": 100_000,

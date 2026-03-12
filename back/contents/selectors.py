@@ -4,16 +4,29 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
-from .models import Content, ContentPermission, ContentStatus, ContentType
+from .models import Content, ContentPermission, ContentReadLog, ContentStatus, ContentType, ContentVisibility
 
 
 def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
-    """본인이 ContentPermission에 등록된 콘텐츠만 반환. 삭제된 콘텐츠 제외."""
+    """
+    접근 가능한 콘텐츠 반환.
+    - PUBLIC: 모든 유저
+    - PRIVATE: 작성자 본인만
+    - RELATIONSHIP: 같은 Connection 멤버
+    - SPECIFIC: ContentPermission에 등록된 유저
+    """
     permitted_ids = ContentPermission.objects.filter(user=user).values_list("content_id", flat=True)
+    user_connection_ids = user.connections.values_list("id", flat=True)
+
     qs = (
-        Content.objects.filter(id__in=permitted_ids)
+        Content.objects.filter(
+            Q(visibility=ContentVisibility.PUBLIC) |
+            Q(visibility=ContentVisibility.PRIVATE, author=user) |
+            Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
+            Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids)
+        )
         .exclude(status=ContentStatus.DELETED)
-        .select_related("author")
+        .select_related("author", "connection")
     )
 
     if not filters:
@@ -28,9 +41,23 @@ def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
     if to_date := filters.get("to"):
         qs = qs.filter(created_at__lte=to_date)
     if q := filters.get("q"):
-        qs = qs.filter(Q(title__icontains=q) | Q(body_md__icontains=q))
+        qs = qs.filter(
+            Q(title__icontains=q) |
+            Q(body_md__icontains=q) |
+            Q(author__nickname__icontains=q)
+        )
+    if connection_id := filters.get("connection_id"):
+        qs = qs.filter(connection_id=connection_id)
+    if filters.get("favorited") in ("true", "1", True):
+        favorited_ids = (
+            ContentReadLog.objects.filter(user=user, is_favorited=True)
+            .values_list("content_id", flat=True)
+        )
+        qs = qs.filter(id__in=favorited_ids)
 
     sort = filters.get("sort", "-created_at")
+    if sort not in {"created_at", "-created_at", "title", "-title"}:
+        sort = "-created_at"
     return qs.order_by(sort)
 
 
@@ -38,7 +65,7 @@ def get_content_or_403(*, user, content_id) -> Content:
     """단건 조회. 없으면 404, 접근 권한 없으면 403."""
     try:
         content = (
-            Content.objects.select_related("author")
+            Content.objects.select_related("author", "connection")
             .prefetch_related("contentmediamapping_set__media", "contentpermission_set__user")
             .get(id=content_id)
         )
@@ -48,8 +75,20 @@ def get_content_or_403(*, user, content_id) -> Content:
     if content.status == ContentStatus.DELETED:
         raise NotFound("삭제된 콘텐츠입니다.")
 
-    if not ContentPermission.objects.filter(content=content, user=user).exists():
-        raise PermissionDenied("접근 권한이 없습니다.")
+    user_connection_ids = list(user.connections.values_list("id", flat=True))
+    has_permission = ContentPermission.objects.filter(content=content, user=user).exists()
+
+    if content.visibility == ContentVisibility.PUBLIC:
+        pass
+    elif content.visibility == ContentVisibility.PRIVATE:
+        if content.author_id != user.id:
+            raise PermissionDenied("접근 권한이 없습니다.")
+    elif content.visibility == ContentVisibility.RELATIONSHIP:
+        if content.connection_id not in user_connection_ids:
+            raise PermissionDenied("접근 권한이 없습니다.")
+    elif content.visibility == ContentVisibility.SPECIFIC:
+        if not has_permission:
+            raise PermissionDenied("접근 권한이 없습니다.")
 
     return content
 
@@ -59,9 +98,13 @@ def get_upcoming_capsules(*, user, days: int = 30) -> QuerySet:
     now = timezone.now()
     deadline = now + timedelta(days=days)
     permitted_ids = ContentPermission.objects.filter(user=user).values_list("content_id", flat=True)
+    user_connection_ids = user.connections.values_list("id", flat=True)
     return (
         Content.objects.filter(
-            id__in=permitted_ids,
+            Q(visibility=ContentVisibility.PUBLIC) |
+            Q(visibility=ContentVisibility.PRIVATE, author=user) |
+            Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
+            Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids),
             type=ContentType.CAPSULE,
             status=ContentStatus.LOCKED,
             open_at__gte=now,

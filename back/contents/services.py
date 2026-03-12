@@ -56,6 +56,8 @@ def create_content(*, author, data: dict) -> Content:
         cid="",
         open_at=data.get("open_at"),
         status=status,
+        visibility=data.get("visibility", "PUBLIC"),
+        connection_id=data.get("connection_id"),
         onchain_sync_status=SyncStatus.PENDING,
     )
 
@@ -93,7 +95,7 @@ def create_content(*, author, data: dict) -> Content:
 
 def update_content(*, content: Content, data: dict) -> Content:
     """부분 수정. 수정 시 onchain_sync_status=PENDING."""
-    for field in ("title", "body_md", "open_at"):
+    for field in ("title", "body_md", "open_at", "visibility"):
         if field in data:
             setattr(content, field, data[field])
     content.onchain_sync_status = SyncStatus.PENDING
@@ -166,6 +168,14 @@ def upsert_read_log(*, user, content: Content) -> ContentReadLog:
     if not created:
         log.save()  # updated_at(auto_now) 갱신
     return log
+
+
+def toggle_favorite(*, user, content: Content) -> bool:
+    """즐겨찾기 토글. 읽음 로그가 없으면 함께 생성. 변경 후 is_favorited 값 반환."""
+    log, _ = ContentReadLog.objects.get_or_create(content=content, user=user)
+    log.is_favorited = not log.is_favorited
+    log.save(update_fields=["is_favorited"])
+    return log.is_favorited
 
 
 def request_nft_mint(*, content: Content) -> ValueToken:

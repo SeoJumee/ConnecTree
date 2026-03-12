@@ -5,7 +5,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import selectors, services
-from .permissions import IsContentOwner
 from .serializers import (
     ContentCreateSerializer,
     ContentDetailSerializer,
@@ -40,7 +39,7 @@ class ContentViewSet(viewsets.ViewSet):
         paginator = Paginator(qs, size)
         page_obj = paginator.get_page(page)
 
-        serializer = ContentListSerializer(page_obj.object_list, many=True)
+        serializer = ContentListSerializer(page_obj.object_list, many=True, context={"request": request})
         return _success(
             {"total": paginator.count, "items": serializer.data},
             "목록 조회 완료",
@@ -62,7 +61,7 @@ class ContentViewSet(viewsets.ViewSet):
     def retrieve(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
         services.upsert_read_log(user=request.user, content=content)
-        return _success(ContentDetailSerializer(content).data, "조회 완료")
+        return _success(ContentDetailSerializer(content, context={"request": request}).data, "조회 완료")
 
     # ── 4. 콘텐츠 수정 ──────────────────────────────────────────────────────
     def partial_update(self, request, pk=None):
@@ -172,9 +171,19 @@ class ContentViewSet(viewsets.ViewSet):
         serializer = ValueTokenSerializer(token)
         return _success(serializer.data, "NFT 발행 요청 완료", status.HTTP_201_CREATED)
 
+    # ── 14. 즐겨찾기 토글 ────────────────────────────────────────────────────
+    @action(detail=True, methods=["post"], url_path="favorite")
+    def favorite(self, request, pk=None):
+        content = selectors.get_content_or_403(user=request.user, content_id=pk)
+        is_favorited = services.toggle_favorite(user=request.user, content=content)
+        return _success(
+            {"is_favorited": is_favorited},
+            "즐겨찾기 추가 완료" if is_favorited else "즐겨찾기 해제 완료",
+        )
+
     # ── 내부 헬퍼 ────────────────────────────────────────────────────────────
     def _check_owner(self, user, content):
-        checker = IsContentOwner()
-        if not checker.has_object_permission(None, None, content):
+        from .models import ContentPermission, ContentRole
+        if not ContentPermission.objects.filter(content=content, user=user, role=ContentRole.OWNER).exists():
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("OWNER 권한이 필요합니다.")
