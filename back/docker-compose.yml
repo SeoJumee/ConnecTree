@@ -2,20 +2,22 @@
 # 구성: Nginx, Django, PostgreSQL, IPFS
 
 services:
-  # 1. Database: PostgreSQL
+  # 1. Database
   db:
     image: postgres:16
-    container_name: connectree-db
+    container_name: ${COMPOSE_PROJECT_NAME}-db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ${COMPOSE_PROJECT_NAME}_postgres_data:/var/lib/postgresql/data
     environment:
       - POSTGRES_DB=${DB_NAME}
       - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD=${DB_PASSWORD}
+    restart: always
 
   # 2. Backend: Django
   web:
     build: .
+    container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
     volumes:
       - .:/app 
@@ -29,35 +31,37 @@ services:
                uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --timeout 300"
     depends_on:
       - db
+    restart: always
 
   # 3. Nginx
   nginx:
     image: nginx:latest
-    container_name: connectree-nginx
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx
     ports:
-      - "80:80" # HTTP
-      - "443:443" # HTTPS
+      - "${NGINX_PORT}:80"
+      - "${NGINX_SSL_PORT}:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
       - ./static:/app/static
       - ./media:/app/media
-      - /etc/letsencrypt:/etc/letsencrypt # SSL 인증서 경로
-      - /var/www/certbot:/var/www/certbot # 인증서 자동 갱신용 챌린지 경로
+      - /etc/letsencrypt:/etc/letsencrypt
+      - /var/www/certbot:/var/www/certbot
     depends_on:
       - web
+    restart: always
 
-
-  # 4. IPFS: 블록체인 연동을 위한 탈중앙화 저장소
+  # 4. IPFS
   ipfs:
     image: ipfs/kubo:latest
-    container_name: connectree-ipfs
+    container_name: ${COMPOSE_PROJECT_NAME}-ipfs
     ports:
-      - "5001:5001" # IPFS API 포트 (Django 백엔드 통신용)
-      - "8080:8080" # IPFS Gateway 포트 (브라우저 CID 확인용)
-      - "4001:4001" # IPFS P2P 통신용
+      - "${IPFS_API}:5001"
+      - "${IPFS_GW}:8080"
+      - "${IPFS_P2P}:4001"
     volumes:
-      - ./ipfs_data:/data/ipfs
+      - ./${COMPOSE_PROJECT_NAME}_ipfs_data:/data/ipfs
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  connectree-dev_postgres_data:
+  connectree-main_postgres_data:

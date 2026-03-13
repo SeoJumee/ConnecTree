@@ -14,3 +14,4 @@ ipfs_data/
 Thumbs.db
 *.log
 static/
+jenkins_home/
