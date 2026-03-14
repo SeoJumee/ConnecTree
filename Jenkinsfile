@@ -8,15 +8,10 @@ pipeline {
     
     environment {
         TARGET_BR = "${env.gitlabTargetBranch ?: env.BRANCH_NAME ?: 'dev'}"
+        MATTERMOST_HOOK = "https://meeting.ssafy.com/hooks/jr7dzcydcjgjzqx5znn1mg39dc"
     }
 
     stages {
-        stage('Hello Jenkins') {
-            steps {
-                echo "젠킨스 파일 인식 성공"
-            }
-        }
-
         stage('Setting Environment') {
             steps {
                 script {
@@ -78,24 +73,28 @@ pipeline {
     post {
         success {
             script {
+                def msg = ""
                 if (env.gitlabMergeRequestIid != null) {
                     updateGitlabCommitStatus name: 'build', state: 'success'
-                    echo "✅ [Build Check] ${env.TARGET_BR} 브랜치 빌드 성공"
+                    msg = "✅ **[Build Check 성공]** `${env.TARGET_BR}` 브랜치 빌드 성공"
                 } else {
                     updateGitlabCommitStatus name: 'build', state: 'success'
-                    echo "✅ [Deploy] ${env.TARGET_BR} 브랜치 배포 완료"
+                    msg = "🚀 **[Deploy 배포 성공]** `${env.TARGET_BR}` 브랜치 배포 성공"
                 }
+                sh "curl -i -X POST -H 'Content-Type: application/json' -d '{\"text\": \"${msg}\"}' ${MATTERMOST_HOOK}"
             }
         }
         failure {
             script {
+                def msg = ""
                 if (env.gitlabMergeRequestIid != null) {
                     updateGitlabCommitStatus name: 'build', state: 'failed'
-                    echo "❌ [Build Check] ${env.TARGET_BR} 브랜치 빌드 실패"
+                    msg = "❌ **[Build Check 실패]** `${env.TARGET_BR}` 브랜치 빌드 실패"
                 } else {
                     updateGitlabCommitStatus name: 'build', state: 'failed'
-                    echo "❌ [Deploy] ${env.TARGET_BR} 브랜치 배포 실패"
+                    msg = "❌ **[Deploy 배포 실패]** `${env.TARGET_BR}` 브랜치 배포 실패"
                 }
+                sh "curl -i -X POST -H 'Content-Type: application/json' -d '{\"text\": \"${msg}\"}' ${MATTERMOST_HOOK}"
             }
         }
     }
