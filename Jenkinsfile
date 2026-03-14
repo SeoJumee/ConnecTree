@@ -3,7 +3,7 @@ pipeline {
     options {
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '10'))
-        // gitLabConnection('jenkins-api')
+        gitLabConnection('jenkins-api')
     }
     
     environment {
@@ -11,7 +11,6 @@ pipeline {
     }
 
     stages {
-        stages {
         stage('Hello Jenkins') {
             steps {
                 echo "젠킨스 파일 인식 성공"
