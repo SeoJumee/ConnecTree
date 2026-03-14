@@ -12,6 +12,12 @@ pipeline {
     }
 
     stages {
+        stage('Hello Jenkins') {
+            steps {
+                echo "🎉 드디어 젠킨스가 코드를 제대로 읽고 있습니다!"
+            }
+        }
+
         stage('Setting Environment') {
             steps {
                 script {
@@ -76,10 +82,10 @@ pipeline {
                 def msg = ""
                 if (env.gitlabMergeRequestIid != null) {
                     updateGitlabCommitStatus name: 'build', state: 'success'
-                    msg = "✅ **[Build Check 성공]** `${env.TARGET_BR}` 브랜치 빌드 성공"
+                    msg = "✅ **[Build Check 성공]** `${env.TARGET_BR}` 브랜치의 빌드 테스트가 무사히 통과되었습니다! 🎉"
                 } else {
                     updateGitlabCommitStatus name: 'build', state: 'success'
-                    msg = "🚀 **[Deploy 배포 성공]** `${env.TARGET_BR}` 브랜치 배포 성공"
+                    msg = "🚀 **[Deploy 배포 성공]** `${env.TARGET_BR}` 브랜치의 서버가 정상적으로 배포되었습니다! 🎉"
                 }
                 sh "curl -i -X POST -H 'Content-Type: application/json' -d '{\"text\": \"${msg}\"}' ${MATTERMOST_HOOK}"
             }
@@ -89,10 +95,10 @@ pipeline {
                 def msg = ""
                 if (env.gitlabMergeRequestIid != null) {
                     updateGitlabCommitStatus name: 'build', state: 'failed'
-                    msg = "❌ **[Build Check 실패]** `${env.TARGET_BR}` 브랜치 빌드 실패"
+                    msg = "❌ **[Build Check 실패]** `${env.TARGET_BR}` 브랜치의 빌드 테스트 중 에러가 발생했습니다. 🚨"
                 } else {
                     updateGitlabCommitStatus name: 'build', state: 'failed'
-                    msg = "❌ **[Deploy 배포 실패]** `${env.TARGET_BR}` 브랜치 배포 실패"
+                    msg = "❌ **[Deploy 배포 실패]** `${env.TARGET_BR}` 브랜치 배포 중 에러가 발생했습니다. 🚨"
                 }
                 sh "curl -i -X POST -H 'Content-Type: application/json' -d '{\"text\": \"${msg}\"}' ${MATTERMOST_HOOK}"
             }
