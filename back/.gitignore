@@ -15,3 +15,5 @@ Thumbs.db
 *.log
 static/
 jenkins_home/
+connectree-dev_ipfs_data/
+connectree-main_ipfs_data/

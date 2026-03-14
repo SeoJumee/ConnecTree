@@ -1,5 +1,5 @@
 # ConnecTree 프로젝트 인프라 설정
-# 구성: Nginx, Django, PostgreSQL, IPFS
+# 구성: Nginx, Django, PostgreSQL, IPFS, Next.js
 
 services:
   # 1. Database
@@ -33,7 +33,17 @@ services:
       - db
     restart: always
 
-  # 3. Nginx
+  # 3. Frontend: Next.js
+  # frontend:
+  #   build: 
+  #     context: ../front
+  #     dockerfile: Dockerfile
+  #   container_name: ${COMPOSE_PROJECT_NAME}-frontend
+  #   expose:
+  #     - "3000"
+  #   restart: always
+
+  # 4. Nginx
   nginx:
     image: nginx:latest
     container_name: ${COMPOSE_PROJECT_NAME}-nginx
@@ -48,9 +58,10 @@ services:
       - /var/www/certbot:/var/www/certbot
     depends_on:
       - web
+      # - frontend
     restart: always
 
-  # 4. IPFS
+  # 5. IPFS
   ipfs:
     image: ipfs/kubo:latest
     container_name: ${COMPOSE_PROJECT_NAME}-ipfs

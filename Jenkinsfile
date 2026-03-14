@@ -19,8 +19,8 @@ pipeline {
                         env.SSL_PORT = '443'
                     } else {
                         env.PROJ_NAME = 'connectree-dev'
-                        env.PORT = '81'
-                        env.SSL_PORT = '444'
+                        env.PORT = '8081'
+                        env.SSL_PORT = '8443'
                     }
                     echo "현재 타겟 브랜치: ${TARGET_BR}"
                     echo "설정된 포트: ${env.PORT}"
@@ -69,7 +69,27 @@ pipeline {
     }
 
     post {
-        success { echo "✅ ${env.TARGET_BR} 배포 성공" }
-        failure { echo "❌ ${env.TARGET_BR} 배포 실패" }
+        success {
+            script {
+                if (env.gitlabMergeRequestIid != null) {
+                    updateGitlabCommitStatus name: 'build', state: 'success'
+                    echo "✅ [Build Check] ${env.TARGET_BR} 브랜치 빌드 성공"
+                } else {
+                    updateGitlabCommitStatus name: 'build', state: 'success'
+                    echo "✅ [Deploy] ${env.TARGET_BR} 브랜치 배포 완료"
+                }
+            }
+        }
+        failure {
+            script {
+                if (env.gitlabMergeRequestIid != null) {
+                    updateGitlabCommitStatus name: 'build', state: 'failed'
+                    echo "❌ [Build Check] ${env.TARGET_BR} 브랜치 빌드 실패"
+                } else {
+                    updateGitlabCommitStatus name: 'build', state: 'failed'
+                    echo "❌ [Deploy] ${env.TARGET_BR} 브랜치 배포 실패"
+                }
+            }
+        }
     }
 }
