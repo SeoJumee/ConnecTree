@@ -3,6 +3,7 @@ pipeline {
     options {
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '10'))
+        gitLabConnection('jenkins-api')
     }
     
     environment {
