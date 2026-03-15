@@ -23,12 +23,19 @@ node {
         }
 
         if (env.gitlabMergeRequestIid == null) {
+
             stage('Deploy') {
-                dir('back') {
+            dir('back') {
+                withCredentials([file(credentialsId: 'connectree-env', variable: 'ENV_FILE')]) {
+                    sh "cp \$ENV_FILE .env"
+                    
                     sh """
                     COMPOSE_PROJECT_NAME=${PROJ_NAME} \
                     NGINX_PORT=${PORT} \
                     NGINX_SSL_PORT=${SSL_PORT} \
+                    DB_NAME=connectree \
+                    DB_USER=user \
+                    DB_PASSWORD=password \
                     IPFS_API=${PORT == '80' ? '5001' : '5002'} \
                     IPFS_GW=${PORT == '80' ? '8080' : '8082'} \
                     IPFS_P2P=${PORT == '80' ? '4001' : '4002'} \
