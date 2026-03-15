@@ -1,4 +1,6 @@
 node {
+    properties([gitLabConnection('gitlab-connection')])
+
     def MATTERMOST_HOOK = "https://meeting.ssafy.com/hooks/jr7dzcydcjgjzqx5znn1mg39dc"
     def TARGET_BR = env.gitlabSourceBranch ?: env.gitlabTargetBranch ?: 'dev'
     def PROJ_NAME = (TARGET_BR == 'main') ? 'connectree-main' : 'connectree-dev'
@@ -9,6 +11,8 @@ node {
     def IPFS_P2P = (TARGET_BR == 'main') ? '4001' : '4002'
 
     try {
+        updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'running')
+
         stage('Setting Environment') {
             echo "📢 빌드 시작 브랜치: ${TARGET_BR}"
             echo "📂 프로젝트 이름: ${PROJ_NAME}"
@@ -50,8 +54,10 @@ node {
         }
 
         stage('Success Notification') {
+            updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'success')
+
             def msg = (env.gitlabMergeRequestIid != null) ? 
-                "✅ **[Build Check 성공]** `${TARGET_BR}` 브랜치의 빌드 테스트가 통과되었습니다!" :
+                "✅ **[Build Check 성공]** `${TARGET_BR}` 브랜치의 빌드 테스트가 통과되었습니다! 🎉" :
                 "🚀 **[Deploy 배포 성공]** `${TARGET_BR}` 브랜치 서버가 정상 배포되었습니다! 🎉"
             
             sh "curl -i -X POST -H 'Content-Type: application/json' -d '{\"text\": \"${msg}\"}' ${MATTERMOST_HOOK}"
@@ -59,6 +65,8 @@ node {
 
     } catch (Exception e) {
         stage('Failure Notification') {
+            updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'failed')
+
             def msg = (env.gitlabMergeRequestIid != null) ?
                 "❌ **[Build Check 실패]** `${TARGET_BR}` 브랜치의 빌드 테스트 중 에러가 발생했습니다. 🚨" :
                 "❌ **[Deploy 배포 실패]** `${TARGET_BR}` 브랜치 배포 중 에러가 발생했습니다. 🚨"
