@@ -18,7 +18,7 @@ node {
 
         stage('Build Check') {
             dir('back') {
-                sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker compose build"
+                sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
             }
         }
 
@@ -32,7 +32,7 @@ node {
                     IPFS_API=${PORT == '80' ? '5001' : '5002'} \
                     IPFS_GW=${PORT == '80' ? '8080' : '8082'} \
                     IPFS_P2P=${PORT == '80' ? '4001' : '4002'} \
-                    docker compose up -d --build
+                    docker-compose up -d --build
                     """
                 }
             }
