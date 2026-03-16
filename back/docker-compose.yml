@@ -20,7 +20,6 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
     volumes:
-      - .:/app 
       - /app/.venv
       - ./media:/app/media
       - ./static:/app/static
