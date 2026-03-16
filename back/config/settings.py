@@ -28,9 +28,9 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 SECRET_KEY = env('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 
 # Application definition
@@ -44,6 +44,9 @@ INSTALLED_APPS = [
     'allauth',
     'allauth.account',
     'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
+    'allauth.socialaccount.providers.kakao',
+    'allauth.socialaccount.providers.naver',
     'django.contrib.sites',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -69,9 +72,7 @@ SITE_ID = 1
 # 이거 두 개는 배포 시 변경 해야됨
 CORS_ALLOW_CREDENTIALS = True
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000", 
-]
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=["http://localhost:3000"])
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
@@ -179,7 +180,7 @@ REST_AUTH = {
     'JWT_AUTH_REFRESH_COOKIE': 'connectree-refresh-token',
     'JWT_AUTH_HTTPONLY': True,
     'JWT_AUTH_SAMESITE' : 'Lax',
-    'JWT_AUTH_SECURE' : False, # 배포할 때 True로 바꾸세요
+    'JWT_AUTH_SECURE': env.bool('JWT_AUTH_SECURE', default=False),
     'JWT_AUTH_RETURN_EXPIRATION' : True,
 }
 
@@ -203,7 +204,37 @@ RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
 
-# ── Google OAuth 설정 ─────────────────────────────────────────────────────────
+# ── Google OAuth 설정 (캘린더/사진 연동용) ────────────────────────────────────
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
 GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
 GOOGLE_REDIRECT_URI = env('GOOGLE_REDIRECT_URI', default='http://localhost:8000/api/v1/externals/google/callback')
+
+# ── 소셜 로그인 설정 ──────────────────────────────────────────────────────────
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {
+            'client_id': env('GOOGLE_CLIENT_ID', default=''),
+            'secret': env('GOOGLE_CLIENT_SECRET', default=''),
+        },
+        'SCOPE': ['profile', 'email'],
+        'AUTH_PARAMS': {'access_type': 'online'},
+    },
+    'kakao': {
+        'APP': {
+            'client_id': env('KAKAO_CLIENT_ID', default=''),
+            'secret': env('KAKAO_CLIENT_SECRET', default=''),
+        },
+    },
+    'naver': {
+        'APP': {
+            'client_id': env('NAVER_CLIENT_ID', default=''),
+            'secret': env('NAVER_CLIENT_SECRET', default=''),
+        },
+    },
+}
+
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
+BASE_URL = env('BASE_URL', default='http://localhost:8000')
+FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:3000')
