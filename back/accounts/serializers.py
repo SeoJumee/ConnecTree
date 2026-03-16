@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Friendship
+from .models import User
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -18,12 +18,3 @@ class UserSearchSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['id', 'nickname', 'profile_image']
-
-
-class FriendshipSerializer(serializers.ModelSerializer):
-    from_user = UserSearchSerializer()
-    to_user = UserSearchSerializer()
-
-    class Meta:
-        model = Friendship
-        fields = ['id', 'from_user', 'to_user', 'status', 'created_at']

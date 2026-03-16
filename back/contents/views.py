@@ -183,7 +183,6 @@ class ContentViewSet(viewsets.ViewSet):
 
     # ── 내부 헬퍼 ────────────────────────────────────────────────────────────
     def _check_owner(self, user, content):
-        from .models import ContentPermission, ContentRole
-        if not ContentPermission.objects.filter(content=content, user=user, role=ContentRole.OWNER).exists():
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied("OWNER 권한이 필요합니다.")
+        from rest_framework.exceptions import PermissionDenied
+        if content.author_id != user.id:
+            raise PermissionDenied("작성자만 수정/삭제할 수 있습니다.")

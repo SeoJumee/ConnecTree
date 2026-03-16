@@ -13,8 +13,4 @@ urlpatterns = [
     # 유저
     path('users/me', views.UserMeView.as_view()),
     path('users', views.UserSearchView.as_view()),
-    # 친구
-    path('users/friends', views.FriendListView.as_view()),
-    path('users/friends/requests', views.FriendRequestView.as_view()),
-    path('users/friends/requests/<uuid:pk>', views.FriendRequestRespondView.as_view()),
 ]

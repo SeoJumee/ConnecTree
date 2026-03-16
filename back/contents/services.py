@@ -61,13 +61,10 @@ def create_content(*, author, data: dict) -> Content:
         onchain_sync_status=SyncStatus.PENDING,
     )
 
-    # 작성자는 항상 OWNER
-    ContentPermission.objects.create(content=content, user=author, role=ContentRole.OWNER)
-
-    # 추가 권한 (작성자 중복 제외)
+    # SPECIFIC 공개범위인 경우 허용 유저 등록
     for perm in data.get("permissions", []):
         if str(perm["user_id"]) != str(author.id):
-            _upsert_user_permission(content=content, user_id=perm["user_id"], role=perm["role"])
+            _upsert_user_permission(content=content, user_id=perm["user_id"], role=ContentRole.OWNER)
 
     # Step 2: IPFS 업로드
     from integrations.ipfs import IPFSUploadError, upload_to_ipfs

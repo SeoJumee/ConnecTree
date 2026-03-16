@@ -12,22 +12,3 @@ class User(AbstractUser):
 
     class Meta:
         db_table = 'users'
-
-
-class FriendshipStatus(models.TextChoices):
-    PENDING = 'PENDING', '대기중'
-    ACCEPTED = 'ACCEPTED', '수락됨'
-    REJECTED = 'REJECTED', '거절됨'
-
-
-class Friendship(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    from_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_requests')
-    to_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_requests')
-    status = models.CharField(max_length=10, choices=FriendshipStatus.choices, default=FriendshipStatus.PENDING)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = 'friendships'
-        unique_together = ('from_user', 'to_user')

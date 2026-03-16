@@ -10,9 +10,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 import requests as http_requests
 
 from . import selectors, services
-from .models import Friendship
 from .serializers import (
-    FriendshipSerializer,
     UserProfileSerializer,
     UserSearchSerializer,
     UserUpdateSerializer,
@@ -267,38 +265,3 @@ class UserSearchView(APIView):
             return _error("검색어를 입력하세요.", "MISSING_QUERY")
         users = selectors.search_users(query=q, exclude_user=request.user)
         return _success(UserSearchSerializer(users, many=True).data, "검색 완료")
-
-
-# ── 친구 ──────────────────────────────────────────────────────────────────────
-
-class FriendListView(APIView):
-    def get(self, request):
-        friends = selectors.get_friends(user=request.user)
-        return _success(FriendshipSerializer(friends, many=True).data, "친구 목록 조회 완료")
-
-
-class FriendRequestView(APIView):
-    def post(self, request):
-        to_user_id = request.data.get('user_id')
-        try:
-            to_user = User.objects.get(id=to_user_id)
-        except User.DoesNotExist:
-            return _error("사용자를 찾을 수 없습니다.", "NOT_FOUND", 404)
-        friendship = services.send_friend_request(from_user=request.user, to_user=to_user)
-        return _success(FriendshipSerializer(friendship).data, "친구 요청 전송 완료")
-
-    def get(self, request):
-        requests = selectors.get_received_requests(user=request.user)
-        return _success(FriendshipSerializer(requests, many=True).data, "받은 친구 요청 목록")
-
-
-class FriendRequestRespondView(APIView):
-    def patch(self, request, pk):
-        try:
-            friendship = Friendship.objects.get(id=pk, to_user=request.user)
-        except Friendship.DoesNotExist:
-            return _error("친구 요청을 찾을 수 없습니다.", "NOT_FOUND", 404)
-        accept = request.data.get('accept', True)
-        friendship = services.respond_friend_request(friendship=friendship, accept=accept)
-        msg = "친구 요청 수락 완료" if friendship.status == 'ACCEPTED' else "친구 요청 거절 완료"
-        return _success(FriendshipSerializer(friendship).data, msg)
