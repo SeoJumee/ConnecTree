@@ -1,8 +1,5 @@
 import type { Metadata } from 'next';
 import StyledComponentsRegistry from '@/providers/registry';
-import { GlobalStyle } from '@/styles/global';
-import { ThemeProvider } from 'styled-components';
-import theme from '@/app/theme';
 
 export const metadata: Metadata = {
   title: 'ConnecTree',
@@ -17,12 +14,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
-        <StyledComponentsRegistry>
-          <ThemeProvider theme={theme}>
-            <GlobalStyle />
-            {children}
-          </ThemeProvider>
-        </StyledComponentsRegistry>
+        <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
       </body>
     </html>
   );
