@@ -7,7 +7,6 @@ class AIQuestion(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ai_questions')
     content = models.ForeignKey('contents.Content', on_delete=models.SET_NULL, null=True, blank=True, related_name='ai_questions')
-    external_event = models.ForeignKey('external_accounts.ExternalEvent', on_delete=models.SET_NULL, null=True, blank=True)
     question_text = models.CharField(max_length=500)
     is_answered = models.BooleanField(default=False)
     ai_model = models.CharField(max_length=100, null=True, blank=True)
