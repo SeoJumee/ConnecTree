@@ -1,0 +1,76 @@
+# ConnecTree 프로젝트 인프라 설정
+# 구성: Nginx, Django, PostgreSQL, IPFS, Next.js
+
+services:
+  # 1. Database
+  db:
+    image: postgres:16
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    volumes:
+      - ${COMPOSE_PROJECT_NAME}_postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    restart: always
+
+  # 2. Backend: Django
+  web:
+    build: .
+    container_name: ${COMPOSE_PROJECT_NAME}-web
+    env_file: .env
+    volumes:
+      - /app/.venv
+      - ./media:/app/media
+      - ./static:/app/static
+    expose:
+      - "8000"
+    command: >
+      bash -c "uv run python manage.py migrate && 
+               uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --timeout 300"
+    depends_on:
+      - db
+    restart: always
+
+  # 3. Frontend: Next.js
+  # frontend:
+  #   build: 
+  #     context: ../front
+  #     dockerfile: Dockerfile
+  #   container_name: ${COMPOSE_PROJECT_NAME}-frontend
+  #   expose:
+  #     - "3000"
+  #   restart: always
+
+  # 4. Nginx
+  nginx:
+    build: ./nginx
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx
+    ports:
+      - "${NGINX_PORT}:80"
+      - "${NGINX_SSL_PORT}:443"
+    volumes:
+      - ./static:/app/static
+      - ./media:/app/media
+      - /etc/letsencrypt:/etc/letsencrypt
+      - /var/www/certbot:/var/www/certbot
+    depends_on:
+      - web
+      # - frontend
+    restart: always
+
+  # 5. IPFS
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: ${COMPOSE_PROJECT_NAME}-ipfs
+    ports:
+      - "${IPFS_API}:5001"
+      - "${IPFS_GW}:8080"
+      - "${IPFS_P2P}:4001"
+    volumes:
+      - ./${COMPOSE_PROJECT_NAME}_ipfs_data:/data/ipfs
+    restart: unless-stopped
+
+volumes:
+  connectree-dev_postgres_data:
+  connectree-main_postgres_data:
