@@ -1,28 +1,30 @@
-# ConnecTree 프로젝트 인프라 설정
+# ConnecTree 프로젝트 통합 인프라 설정 (Root 위치)
 # 구성: Nginx, Django, PostgreSQL, IPFS, Next.js
 
 services:
-  # 1. Database
+  # 1. Database: PostgreSQL
   db:
     image: postgres:16
     container_name: ${COMPOSE_PROJECT_NAME}-db
-    volumes:
-      - ${COMPOSE_PROJECT_NAME}_postgres_data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_DB=${DB_NAME}
-      - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
     restart: always
 
   # 2. Backend: Django
   web:
-    build: .
+    build:
+      context: ./back
+      dockerfile: Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
     volumes:
       - /app/.venv
-      - ./media:/app/media
-      - ./static:/app/static
+      - ./back/media:/app/media
+      - ./back/static:/app/static
     expose:
       - "8000"
     command: >
@@ -33,33 +35,34 @@ services:
     restart: always
 
   # 3. Frontend: Next.js
-  # frontend:
-  #   build: 
-  #     context: ../front
-  #     dockerfile: Dockerfile
-  #   container_name: ${COMPOSE_PROJECT_NAME}-frontend
-  #   expose:
-  #     - "3000"
-  #   restart: always
+  frontend:
+    build: 
+      context: ./front
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME}-frontend
+    env_file: .env
+    expose:
+      - "3000"
+    restart: always
 
   # 4. Nginx
   nginx:
-    build: ./nginx
+    build: ./nginx 
     container_name: ${COMPOSE_PROJECT_NAME}-nginx
     ports:
       - "${NGINX_PORT}:80"
       - "${NGINX_SSL_PORT}:443"
     volumes:
-      - ./static:/app/static
-      - ./media:/app/media
+      - ./back/static:/app/static
+      - ./back/media:/app/media
       - /etc/letsencrypt:/etc/letsencrypt
       - /var/www/certbot:/var/www/certbot
     depends_on:
       - web
-      # - frontend
+      - frontend
     restart: always
 
-  # 5. IPFS
+  # 5. IPFS: 블록체인 데이터 저장소
   ipfs:
     image: ipfs/kubo:latest
     container_name: ${COMPOSE_PROJECT_NAME}-ipfs
@@ -72,5 +75,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  connectree-dev_postgres_data:
-  connectree-main_postgres_data:
+  postgres_data:

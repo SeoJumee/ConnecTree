@@ -1,0 +1,8 @@
+# .dockerignore
+back/jenkins_home/
+jenkins_home/
+.git/
+.venv/
+node_modules/
+**/ipfs_data/
+**/*_data/
