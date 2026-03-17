@@ -23,6 +23,12 @@ class ContentRole(models.TextChoices):
     RECEIVER = 'RECEIVER', '수신자'
     VIEWER = 'VIEWER', '조회자'
 
+class ContentVisibility(models.TextChoices):
+    PUBLIC = 'PUBLIC', '전체공개'
+    PRIVATE = 'PRIVATE', '비공개'
+    RELATIONSHIP = 'RELATIONSHIP', '모임공개'
+    SPECIFIC = 'SPECIFIC', '특정공개'
+
 class TokenStatus(models.TextChoices):
     DRAFT = 'DRAFT', '임시 저장'
     READY = 'READY', '발행 대기'
@@ -31,11 +37,16 @@ class TokenStatus(models.TextChoices):
 class Content(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='authored_contents')
+    connection = models.ForeignKey(
+        'connections.Connection', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='contents'
+    )
     type = models.CharField(max_length=20, choices=ContentType.choices)
     title = models.CharField(max_length=255)
     cid = models.CharField(max_length=255, db_index=True)
     body_md = models.TextField()
     voice_url = models.CharField(max_length=255, null=True, blank=True)
+    visibility = models.CharField(max_length=20, choices=ContentVisibility.choices, default=ContentVisibility.PUBLIC)
     status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.ACTIVE)
     open_at = models.DateTimeField(null=True, blank=True)
     merkle_root = models.CharField(max_length=255, null=True, blank=True)
@@ -76,6 +87,7 @@ class ContentPermission(models.Model):
 class ContentReadLog(models.Model):
     content = models.ForeignKey(Content, on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    is_favorited = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
