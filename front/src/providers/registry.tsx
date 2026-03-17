@@ -15,16 +15,10 @@ export default function StyledComponentsRegistry({ children }: { children: React
     return <>{styles}</>;
   });
 
-  if (typeof window !== 'undefined')
-    return (
-      <ThemeProvider theme={theme}>
-        <GlobalStyle />
-        {children}
-      </ThemeProvider>
-    );
-
   return (
-    <StyleSheetManager sheet={styledComponentsStyleSheet.instance}>
+    <StyleSheetManager
+      sheet={typeof window === 'undefined' ? styledComponentsStyleSheet.instance : undefined}
+    >
       <ThemeProvider theme={theme}>
         <GlobalStyle />
         {children}

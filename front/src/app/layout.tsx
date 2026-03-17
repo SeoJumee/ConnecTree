@@ -1,7 +1,15 @@
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import StyledComponentsRegistry from '@/providers/registry';
 import QueryProvider from '@/providers/QueryProvider';
 import ToastProvider from '@/providers/ToastProvider';
+import Header from '@/components/common/Header/Header';
+
+const pretendard = localFont({
+  src: '../../public/fonts/PretendardVariable.ttf',
+  display: 'swap',
+  variable: '--font-pretendard',
+});
 
 export const metadata: Metadata = {
   title: 'ConnecTree',
@@ -14,10 +22,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={`${pretendard.variable}`}>
       <body>
         <QueryProvider>
-          <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
+          <StyledComponentsRegistry>
+            <Header />
+            {children}
+          </StyledComponentsRegistry>
           <ToastProvider />
         </QueryProvider>
       </body>
