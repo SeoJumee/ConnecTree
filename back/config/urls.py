@@ -27,6 +27,9 @@ urlpatterns = [
     # path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
     path('api/auth/', include('dj_rest_auth.urls')),
     path('api/auth/registration/', include('dj_rest_auth.registration.urls')),
+    path('api/v1/', include('connections.urls')),
+    path('api/v1/', include('accounts.urls')),
+    path('api/v1/', include('contents.urls')),
 ]
 
 if settings.DEBUG:
