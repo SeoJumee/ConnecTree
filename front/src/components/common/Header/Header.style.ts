@@ -21,41 +21,7 @@ export const LogoText = styled.span`
   font-size: 1.5rem;
   font-weight: 800;
   color: ${({ theme }) => theme.colors.green950};
-  font-family: var(--font-jalnan2), sans-serif;
-`;
-
-export const LogoTWrapper = styled.div`
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-`;
-
-export const LogoT = styled.div`
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: ${({ theme }) => theme.colors.green950};
-  font-family: var(--font-jalnan2), sans-serif;
-`;
-
-export const LogoIconSvg = styled.div`
-  position: absolute;
-  top: -4px;
-  right: -8px;
-  width: 16px;
-  height: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  svg {
-    width: 100%;
-    height: 100%;
-  }
-`;
-
-export const LogoTreeText = styled(LogoText)`
-  margin-left: 0.25rem;
+  font-family: var(--font-pretendard), sans-serif;
 `;
 
 export const NavLinks = styled.div`
