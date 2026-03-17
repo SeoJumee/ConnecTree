@@ -19,7 +19,7 @@ class Wallet(models.Model):
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         through='WalletMember',
-        related_name=' wallets'
+        related_name='wallets'
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
