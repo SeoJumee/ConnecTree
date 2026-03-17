@@ -114,12 +114,12 @@ export const lightTheme = {
 
 /** 반응형 사이즈 */
 const mediaSize = {
-  xs: "screen and (max-width: '400px')",
-  sm: "screen and (max-width: '640px')",
-  md: "screen and (max-width: '768px')",
-  lg: "screen and (max-width: '1024px')",
-  xl: "screen and (max-width: '1280px')",
-  '2xl': "screen and (max-width: '1536px')",
+  xs: 'screen and (max-width: 400px)',
+  sm: 'screen and (max-width: 640px)',
+  md: 'screen and (max-width: 768px)',
+  lg: 'screen and (max-width: 1024px)',
+  xl: 'screen and (max-width: 1280px)',
+  '2xl': 'screen and (max-width: 1536px)',
 };
 
 /** 폰트 크기 (base 16px) */
