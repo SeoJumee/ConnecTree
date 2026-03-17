@@ -15,11 +15,15 @@ export const GlobalStyle = createGlobalStyle`
       'Segoe UI Symbol', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: ${({ theme }) => theme.colors.bgColor};
+    color: ${({ theme }) => theme.colors.gray700};
   }
 
-  * {
-    box-sizing: border-box;
-  }
+  *, *::before, *::after {
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    }
 
   a {
     color: inherit;
