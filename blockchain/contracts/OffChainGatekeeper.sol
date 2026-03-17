@@ -15,7 +15,7 @@ contract OffChainGatekeeper is Ownable {
     event DataUpdated(bytes32 indexed newRoot, string newCid);
     event AccessVerified(address indexed user, string cid);
 
-    constructor(bytes32 _initialRoot, string memory _initialCid) Ownable(msg.sender) {
+    constructor(bytes32 _initialRoot, string memory _initialCid) Ownable() {
         merkleRoot = _initialRoot;
         masterCid = _initialCid;
     }

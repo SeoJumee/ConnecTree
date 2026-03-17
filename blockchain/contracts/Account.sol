@@ -2,6 +2,7 @@
 pragma solidity ^0.8.28;
 
 import "@account-abstraction/contracts/samples/SimpleAccount.sol";
+import "@account-abstraction/contracts/core/EntryPoint.sol";
 
 /**
  * @title Account
