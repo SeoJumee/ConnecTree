@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import StyledComponentsRegistry from '@/providers/registry';
+import QueryProvider from '@/providers/QueryProvider';
+import ToastProvider from '@/providers/ToastProvider';
 
 export const metadata: Metadata = {
   title: 'ConnecTree',
@@ -14,7 +16,10 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
-        <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
+        <QueryProvider>
+          <StyledComponentsRegistry>{children}</StyledComponentsRegistry>
+          <ToastProvider />
+        </QueryProvider>
       </body>
     </html>
   );
