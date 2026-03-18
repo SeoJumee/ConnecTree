@@ -1,74 +1,95 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import hre, { network } from "hardhat";
-import { parseEther, getAddress } from "viem";
+import { parseEther, getAddress, encodeFunctionData, concat, Hex, pad, toHex } from "viem";
 
-describe("Connectree 지갑 테스트", function () {
+describe("MultiSig 계정 및 페이마스터(AA) 통합 테스트", function () {
   
-  async function deployConnectreeFixture() {
+  async function deployFixture() {
     const { viem } = await network.connect();
-
-    // 1. 하드햇에서 전체 경로를 다 가져옵니다.
-    const allArtifacts = await hre.artifacts.getAllFullyQualifiedNames();
-    
-    // 2. 결과를 담을 빈 변수를 만들고 for문으로 직접 찾습니다.
-    let entryPointFQN = "";
-    for (const name of allArtifacts) {
-      if (name.endsWith(":EntryPoint")) {
-        entryPointFQN = name;
-        break; // 찾으면 바로 반복문 종료
-      }
-    }
-
-    if (!entryPointFQN) {
-      throw new Error("EntryPoint 아티팩트를 찾을 수 없습니다! contracts/ 폴더 안의 컨트랙트 파일 최상단에 import가 있는지 확인하세요.");
-    }
-
-    console.log("\n🔍 찾은 EntryPoint 진짜 경로:", entryPointFQN); // 터미널에서 확인용
-
     const publicClient = await viem.getPublicClient();
-    const [deployer, userEoa, receiver] = await viem.getWalletClients();
+    const [deployer, owner1, owner2, owner3, receiver] = await viem.getWalletClients();
 
-    // 3. 찾은 진짜 FQN으로 안전하게 배포합니다.
-    const entryPoint = await viem.deployContract(entryPointFQN as any);
+    // 1. EntryPoint 배포
+    const entryPoint = await viem.deployContract("EntryPoint" as any);
     
-    // 4. 팩토리 배포
-    const factory = await viem.deployContract("Factory", [
-      entryPoint.address,
+    // 2. 팩토리 배포
+    const factory = await viem.deployContract("AccountFactory", [entryPoint.address]);
+
+    // 3. 테스트용 심플 페이마스터 배포
+    const paymaster = await viem.deployContract("ServicePaymaster", [
+      entryPoint.address
     ]);
 
-    return { viem, publicClient, deployer, userEoa, receiver, entryPoint, factory };
+    // 4. 페이마스터에 가스비 예치
+    await paymaster.write.deposit({ value: parseEther("2") });
+
+    return { viem, publicClient, deployer, owner1, owner2, owner3, receiver, entryPoint, factory, paymaster };
   }
 
-  it("지갑 배포 및 송금 테스트", async function () {
-    const { viem, factory, userEoa, receiver, publicClient } = await deployConnectreeFixture();
-    const salt = 123n;
+  it("2/3 멀티시그 지갑 생성 및 페이마스터 가스 대납 테스트", async function () {
+    const { viem, factory, entryPoint, paymaster, owner1, owner2, owner3, receiver, publicClient } = await deployFixture();
     
-    // 1. 주소 예측 (TypeScript 에러를 막기 위해 명시적으로 타입 캐스팅)
-    const rawAddress = await factory.read.getAddress([userEoa.account.address, salt]);
-    const predicted = getAddress(rawAddress as string) as `0x${string}`;
+    const owners = [owner1.account.address, owner2.account.address, owner3.account.address].sort();
+    const threshold = 2n;
+    const salt = 101112n;
+
+    // 1. 지갑 주소 예측 및 생성 (지갑 잔액 0 ETH)
+    const predicted = await factory.read.getAddress([owners, threshold, salt]);
+    await factory.write.createAccount([owners, threshold, salt]);
     
-    // 2. 계정(지갑) 생성
-    await factory.write.createAccount([userEoa.account.address, salt]);
+    const walletBalance = await publicClient.getBalance({ address: predicted });
+    assert.strictEqual(walletBalance, 0n, "지갑에 돈이 없어야 합니다.");
 
-    // 3. 생성된 지갑에 이더 충전
-    await userEoa.sendTransaction({ to: predicted, value: parseEther("1") });
-
-    // 4. 지갑 객체 연결
-    const account = await viem.getContractAt("MultiSigAccount", predicted);
-
-    // 5. 실행 전 수신자 잔액 확인
-    const initialBalance = await publicClient.getBalance({ address: receiver.account.address });
-
-    // 6. 생성한 지갑을 통해 송금 실행
-    await account.write.execute([receiver.account.address, parseEther("0.1"), "0x"], {
-      account: userEoa.account
+    // 2. UserOperation 구성
+    const callData = encodeFunctionData({
+      abi: [{
+        name: 'execute',
+        type: 'function',
+        inputs: [
+          { name: 'dest', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'func', type: 'bytes' }
+        ]
+      }],
+      args: [receiver.account.address, 0n, "0x"]
     });
+
+    const userOp = {
+      sender: predicted,
+      nonce: await entryPoint.read.getNonce([predicted, 0n]),
+      initCode: "0x" as Hex,
+      callData: callData as Hex,
+      callGasLimit: 200000n,
+      verificationGasLimit: 300000n,
+      preVerificationGas: 50000n,
+      maxFeePerGas: parseEther("0.00000002"),
+      maxPriorityFeePerGas: parseEther("0.000000001"),
+      paymasterAndData: paymaster.address as Hex, // 데이터 없이 주소만 있어도 됨
+      signature: "0x" as Hex
+    };
+
+    // 3. 지갑 소유자 서명 생성 (2/3)
+    const userOpHash = await entryPoint.read.getUserOpHash([userOp]);
+    const signers = [owner1, owner2, owner3].sort((a, b) => 
+      a.account.address.toLowerCase().localeCompare(b.account.address.toLowerCase())
+    );
+    const sig1 = await signers[0].signMessage({ message: { raw: userOpHash } });
+    const sig2 = await signers[1].signMessage({ message: { raw: userOpHash } });
+    userOp.signature = concat([sig1, sig2]);
+
+    // 4. 실행 전 상태 확인
+    const paymasterDepositBefore = await entryPoint.read.balanceOf([paymaster.address]);
+
+    // 5. EntryPoint를 통해 실행 (번들러 역할)
+    await entryPoint.write.handleOps([[userOp], owner1.account.address], {
+      gas: 1000000n
+    });
+
+    // 6. 결과 검증
+    const paymasterDepositAfter = await entryPoint.read.balanceOf([paymaster.address]);
+    assert.ok(paymasterDepositAfter < paymasterDepositBefore, "페이마스터 예치금이 줄어들어야 합니다.");
     
-    // 7. 결과 검증
-    const finalBalance = await publicClient.getBalance({ address: receiver.account.address });
-    assert.strictEqual(finalBalance - initialBalance, parseEther("0.1"));
-    
-    console.log("      ✅ 테스트 성공!");
+    console.log("      ✅ 페이마스터 가스 대납 흐름 검증 성공!");
   });
 });

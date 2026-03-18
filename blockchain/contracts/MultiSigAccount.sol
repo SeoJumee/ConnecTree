@@ -80,4 +80,6 @@ contract MultiSigAccount is BaseAccount {
         (bool success, ) = dest.call{value: value}(func);
         require(success, "Transaction execution failed");
     }
+
+    receive() external payable {}
 }
