@@ -12,7 +12,7 @@ from .models import User
 _OTP_TTL = 60 * 5           # OTP 유효시간 5분
 _RESET_TOKEN_TTL = 60 * 10  # reset_token 유효시간 10분
 _RESET_SALT = 'pw_reset_confirm'
-_PASSWORD_RE = re.compile(r'^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[!@#])\S{8,30}$')
+_PASSWORD_RE = re.compile(r'^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[!@#$%^&*()])\S{8,30}$')
 
 
 def _otp_cache_key(email: str) -> str:

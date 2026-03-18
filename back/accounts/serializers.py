@@ -45,8 +45,8 @@ class CustomRegisterSerializer(RegisterSerializer):
             raise serializers.ValidationError("비밀번호에 영문자를 포함해야 합니다.")
         if not re.search(r'[0-9]', value):
             raise serializers.ValidationError("비밀번호에 숫자를 포함해야 합니다.")
-        if not re.search(r'[!@#]', value):
-            raise serializers.ValidationError("비밀번호에 특수문자(!, @, #)를 포함해야 합니다.")
+        if not re.search(r'[!@#$%^&*()]', value):
+            raise serializers.ValidationError("비밀번호에 특수문자(!@#$%^&*())를 포함해야 합니다.")
         return value
 
     def validate_nickname(self, value: str) -> str:
