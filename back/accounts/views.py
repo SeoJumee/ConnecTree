@@ -79,24 +79,41 @@ class TokenView(APIView):
 
 class PasswordResetView(APIView):
     """
-    POST  /api/v1/auth/password-resets  - 재설정 이메일 발송
-    PATCH /api/v1/auth/password-resets  - 비밀번호 변경
+    POST  /api/v1/auth/password-resets        - 이메일로 OTP 발송
+    PATCH /api/v1/auth/password-resets        - reset_token + 새 비밀번호로 변경
     """
     permission_classes = [AllowAny]
 
     def post(self, request):
-        from dj_rest_auth.serializers import PasswordResetSerializer
-        serializer = PasswordResetSerializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return _success(None, "비밀번호 재설정 이메일을 발송했습니다.")
+        email = request.data.get('email', '').strip()
+        if not email:
+            return _error("이메일을 입력하세요.", "MISSING_EMAIL")
+        services.send_password_reset_code(email=email)
+        # 존재하지 않는 이메일도 동일 메시지 (계정 노출 방지)
+        return _success(None, "인증번호가 발송되었습니다.")
 
     def patch(self, request):
-        from dj_rest_auth.serializers import PasswordResetConfirmSerializer
-        serializer = PasswordResetConfirmSerializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
+        reset_token = request.data.get('reset_token', '').strip()
+        new_password = request.data.get('new_password', '')
+        if not reset_token or not new_password:
+            return _error("reset_token과 new_password가 필요합니다.", "MISSING_FIELDS")
+        services.reset_password_with_token(reset_token=reset_token, new_password=new_password)
         return _success(None, "비밀번호가 변경되었습니다.")
+
+
+class PasswordResetVerifyView(APIView):
+    """
+    POST /api/v1/auth/password-resets/verify  - OTP 검증 → reset_token 반환
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get('email', '').strip()
+        code = request.data.get('code', '').strip()
+        if not email or not code:
+            return _error("email과 code가 필요합니다.", "MISSING_FIELDS")
+        reset_token = services.verify_password_reset_code(email=email, code=code)
+        return _success({"reset_token": reset_token}, "인증 완료")
 
 
 # ── OAuth 백엔드 콜백 ─────────────────────────────────────────────────────────
@@ -109,26 +126,6 @@ OAUTH_CONFIG = {
         'client_secret': lambda: settings.GOOGLE_CLIENT_SECRET,
         'parse': lambda info: (info.get('email'), info.get('name')),
     },
-    'kakao': {
-        'token_url': 'https://kauth.kakao.com/oauth/token',
-        'userinfo_url': 'https://kapi.kakao.com/v2/user/me',
-        'client_id': lambda: getattr(settings, 'KAKAO_CLIENT_ID', ''),
-        'client_secret': lambda: getattr(settings, 'KAKAO_CLIENT_SECRET', ''),
-        'parse': lambda info: (
-            info.get('kakao_account', {}).get('email'),
-            info.get('kakao_account', {}).get('profile', {}).get('nickname'),
-        ),
-    },
-    'naver': {
-        'token_url': 'https://nid.naver.com/oauth2.0/token',
-        'userinfo_url': 'https://openapi.naver.com/v1/nid/me',
-        'client_id': lambda: getattr(settings, 'NAVER_CLIENT_ID', ''),
-        'client_secret': lambda: getattr(settings, 'NAVER_CLIENT_SECRET', ''),
-        'parse': lambda info: (
-            info.get('response', {}).get('email'),
-            info.get('response', {}).get('nickname'),
-        ),
-    },
 }
 
 
@@ -138,13 +135,9 @@ class OAuthLoginView(APIView):
 
     AUTHORIZE_URLS = {
         'google': 'https://accounts.google.com/o/oauth2/auth',
-        'kakao': 'https://kauth.kakao.com/oauth/authorize',
-        'naver': 'https://nid.naver.com/oauth2.0/authorize',
     }
     SCOPES = {
         'google': 'email profile',
-        'kakao': '',
-        'naver': '',
     }
 
     def get(self, _request, provider):

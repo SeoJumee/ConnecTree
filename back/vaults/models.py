@@ -38,7 +38,7 @@ class AssetAccount(models.Model):
 
 class Vault(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    asset = models.ForeignKey(AssetAccount, on_delete=models.CASCADE, related_name='vaults')
+    asset = models.ForeignKey(AssetAccount, on_delete=models.CASCADE, related_name='vaults', null=True, blank=True)
     connection = models.ForeignKey('connections.Connection', on_delete=models.CASCADE, related_name='vaults')
     vault_name = models.CharField(max_length=255)
     vault_address = models.CharField(max_length=255, db_index=True)

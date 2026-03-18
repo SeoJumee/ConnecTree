@@ -11,6 +11,7 @@ from .serializers import (
     ContentListSerializer,
     ContentUpdateSerializer,
     MediaUploadResultSerializer,
+    MerkleProofSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
     UpcomingCapsuleSerializer,
@@ -180,6 +181,19 @@ class ContentViewSet(viewsets.ViewSet):
             {"is_favorited": is_favorited},
             "즐겨찾기 추가 완료" if is_favorited else "즐겨찾기 해제 완료",
         )
+
+    # ── 15. 머클 Proof 조회 ───────────────────────────────────────────────────
+    @action(detail=True, methods=["get"], url_path="merkle-proof")
+    def merkle_proof(self, request, pk=None):
+        content = selectors.get_content_or_403(user=request.user, content_id=pk)
+        if not content.merkle_root or content.merkle_proof is None:
+            return _error(
+                "PROOF_NOT_READY",
+                "아직 배치 처리가 완료되지 않았습니다. (PENDING 상태)",
+                status.HTTP_404_NOT_FOUND,
+            )
+        serializer = MerkleProofSerializer(content)
+        return _success(serializer.data, "머클 proof 조회 완료")
 
     # ── 내부 헬퍼 ────────────────────────────────────────────────────────────
     def _check_owner(self, user, content):
