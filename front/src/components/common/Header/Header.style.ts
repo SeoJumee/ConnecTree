@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import Link from 'next/link';
 
 export const Nav = styled.nav`
   position: sticky;
@@ -74,14 +75,14 @@ export const AuthButtons = styled.div`
   gap: 0.75rem;
 `;
 
-export const LoginButton = styled.button`
+export const LoginButton = styled(Link)`
   padding: 0.5rem 1.25rem;
   background-color: ${({ theme }) => theme.colors.green800};
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
   border-radius: 0.5rem;
-  border: none;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 200ms;
 
@@ -90,14 +91,14 @@ export const LoginButton = styled.button`
   }
 `;
 
-export const SignupButton = styled.button`
+export const SignupButton = styled(Link)`
   padding: 0.5rem 1.25rem;
   background-color: ${({ theme }) => theme.colors.gray100};
   color: ${({ theme }) => theme.colors.gray700};
   font-size: 12px;
   font-weight: 700;
   border-radius: 0.5rem;
-  border: none;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 200ms;
 

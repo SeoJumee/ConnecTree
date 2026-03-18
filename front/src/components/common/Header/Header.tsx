@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Shrub, BookOpen, Wallet, AudioLines } from 'lucide-react';
 import logo from '@/assets/logos/logo.png';
 import * as S from './Header.style';
@@ -16,7 +16,6 @@ const iconComponents = {
 };
 
 const Header = () => {
-  const router = useRouter();
   const pathname = usePathname();
 
   const menuItems = [
@@ -38,7 +37,7 @@ const Header = () => {
       {/* Navigation Links */}
       <S.NavLinks>
         {menuItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname.startsWith(item.href);
           const Icon = iconComponents[item.id];
 
           return (
@@ -58,8 +57,8 @@ const Header = () => {
 
       {/* Auth Buttons */}
       <S.AuthButtons>
-        <S.LoginButton onClick={() => router.push('/login')}>로그인</S.LoginButton>
-        <S.SignupButton onClick={() => router.push('/signup')}>회원가입</S.SignupButton>
+        <S.LoginButton href="/login">로그인</S.LoginButton>
+        <S.SignupButton href="/signup">회원가입</S.SignupButton>
       </S.AuthButtons>
     </S.Nav>
   );
