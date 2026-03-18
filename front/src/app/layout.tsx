@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
-import './globals.css';
+import localFont from 'next/font/local';
+import StyledComponentsRegistry from '@/providers/registry';
+import QueryProvider from '@/providers/QueryProvider';
+import ToastProvider from '@/providers/ToastProvider';
+import Header from '@/components/common/Header/Header';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
+const pretendard = localFont({
+  src: '../../public/fonts/PretendardVariable.ttf',
+  display: 'swap',
+  variable: '--font-pretendard',
 });
 
 export const metadata: Metadata = {
@@ -23,8 +22,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>{children}</body>
+    <html lang="ko" className={`${pretendard.variable}`}>
+      <body>
+        <QueryProvider>
+          <StyledComponentsRegistry>
+            <Header />
+            {children}
+          </StyledComponentsRegistry>
+          <ToastProvider />
+        </QueryProvider>
+      </body>
     </html>
   );
 }
