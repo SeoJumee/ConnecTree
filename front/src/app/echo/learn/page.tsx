@@ -5,6 +5,7 @@ import { ArrowLeft, Mic, Square, Play, RotateCcw, Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as S from './learn.style';
 import ExitModal from './ExitModal';
+import { CenteredPageWrapper } from '@/components/common/common.style';
 
 type SentenceStatus = 'idle' | 'recording' | 'recorded' | 'playing';
 
@@ -163,100 +164,105 @@ const VoiceLearnPage = () => {
   };
 
   return (
-    <S.Container>
-      <S.BackButton onClick={() => setShowExitModal(true)}>
-        <ArrowLeft size={16} />
-        이전으로
-      </S.BackButton>
+    <CenteredPageWrapper>
+      <S.Container>
+        <S.BackButton onClick={() => setShowExitModal(true)}>
+          <ArrowLeft size={16} />
+          이전으로
+        </S.BackButton>
 
-      <S.PageTitle>내 목소리 학습하기</S.PageTitle>
-      <S.PageDescription>안내에 따라 문장을 읽어 녹음해 주세요.</S.PageDescription>
+        <S.PageTitle>내 목소리 학습하기</S.PageTitle>
+        <S.PageDescription>안내에 따라 문장을 읽어 녹음해 주세요.</S.PageDescription>
 
-      <S.ProgressWrapper>
-        <S.ProgressBarTrack>
-          <S.ProgressBarFill $percent={totalCount > 0 ? (recordedCount / totalCount) * 100 : 0} />
-        </S.ProgressBarTrack>
-        <S.ProgressLabel>
-          {recordedCount} / {totalCount} 문장
-        </S.ProgressLabel>
-      </S.ProgressWrapper>
+        <S.ProgressWrapper>
+          <S.ProgressBarTrack>
+            <S.ProgressBarFill $percent={totalCount > 0 ? (recordedCount / totalCount) * 100 : 0} />
+          </S.ProgressBarTrack>
+          <S.ProgressLabel>
+            {recordedCount} / {totalCount} 문장
+          </S.ProgressLabel>
+        </S.ProgressWrapper>
 
-      {sections.map((section, sectionIdx) => (
-        <S.Section key={sectionIdx}>
-          <S.SectionTitle>{section.title}</S.SectionTitle>
-          <S.SectionDescription>{section.description}</S.SectionDescription>
+        {sections.map((section, sectionIdx) => (
+          <S.Section key={sectionIdx}>
+            <S.SectionTitle>{section.title}</S.SectionTitle>
+            <S.SectionDescription>{section.description}</S.SectionDescription>
 
-          <S.SentenceList>
-            {section.sentences.map((sentence, sentenceIdx) => (
-              <S.SentenceCard key={sentenceIdx} $status={sentence.status}>
-                <S.SentenceLeft>
-                  {(sentence.status === 'recorded' || sentence.status === 'playing') && (
-                    <S.StatusIcon $status={sentence.status}>
-                      <Check size={18} />
-                    </S.StatusIcon>
-                  )}
-                  {sentence.status === 'recording' && (
-                    <S.StatusIcon $status="recording">
-                      <S.RecordingDot />
-                    </S.StatusIcon>
-                  )}
-                  <S.SentenceText>{sentence.text}</S.SentenceText>
-                </S.SentenceLeft>
+            <S.SentenceList>
+              {section.sentences.map((sentence, sentenceIdx) => (
+                <S.SentenceCard key={sentenceIdx} $status={sentence.status}>
+                  <S.SentenceLeft>
+                    {(sentence.status === 'recorded' || sentence.status === 'playing') && (
+                      <S.StatusIcon $status={sentence.status}>
+                        <Check size={18} />
+                      </S.StatusIcon>
+                    )}
+                    {sentence.status === 'recording' && (
+                      <S.StatusIcon $status="recording">
+                        <S.RecordingDot />
+                      </S.StatusIcon>
+                    )}
+                    <S.SentenceText>{sentence.text}</S.SentenceText>
+                  </S.SentenceLeft>
 
-                <S.Controls>
-                  {sentence.status === 'idle' && (
-                    <S.MicButton
-                      onClick={() => handleMicClick(sectionIdx, sentenceIdx)}
-                      $isActive={false}
-                    >
-                      <Mic size={16} />
-                    </S.MicButton>
-                  )}
-
-                  {sentence.status === 'recording' && (
-                    <S.IconButton $variant="recording" onClick={stopRecording}>
-                      <Square size={14} fill="currentColor" />
-                    </S.IconButton>
-                  )}
-
-                  {(sentence.status === 'recorded' || sentence.status === 'playing') && (
-                    <>
-                      <S.IconButton
-                        $variant="success"
-                        onClick={() =>
-                          sentence.audioUrl && playAudio(sectionIdx, sentenceIdx, sentence.audioUrl)
-                        }
+                  <S.Controls>
+                    {sentence.status === 'idle' && (
+                      <S.MicButton
+                        onClick={() => handleMicClick(sectionIdx, sentenceIdx)}
+                        $isActive={false}
                       >
-                        <Play size={14} fill="currentColor" />
-                      </S.IconButton>
-                      <S.IconButton
-                        $variant="default"
-                        onClick={() => reRecord(sectionIdx, sentenceIdx)}
-                      >
-                        <RotateCcw size={14} />
-                      </S.IconButton>
-                    </>
-                  )}
-                </S.Controls>
-              </S.SentenceCard>
-            ))}
-          </S.SentenceList>
-        </S.Section>
-      ))}
+                        <Mic size={16} />
+                      </S.MicButton>
+                    )}
 
-      <S.BottomBar>
-        <S.CancelButton onClick={() => setShowExitModal(true)}>저장하지 않고 나가기</S.CancelButton>
-        <S.CompleteButton $isActive={isComplete} onClick={handleComplete}>
-          완료하기
-        </S.CompleteButton>
-      </S.BottomBar>
+                    {sentence.status === 'recording' && (
+                      <S.IconButton $variant="recording" onClick={stopRecording}>
+                        <Square size={14} fill="currentColor" />
+                      </S.IconButton>
+                    )}
 
-      <ExitModal
-        isOpen={showExitModal}
-        onCancel={() => setShowExitModal(false)}
-        onExit={() => router.push('/echo')}
-      />
-    </S.Container>
+                    {(sentence.status === 'recorded' || sentence.status === 'playing') && (
+                      <>
+                        <S.IconButton
+                          $variant="success"
+                          onClick={() =>
+                            sentence.audioUrl &&
+                            playAudio(sectionIdx, sentenceIdx, sentence.audioUrl)
+                          }
+                        >
+                          <Play size={14} fill="currentColor" />
+                        </S.IconButton>
+                        <S.IconButton
+                          $variant="default"
+                          onClick={() => reRecord(sectionIdx, sentenceIdx)}
+                        >
+                          <RotateCcw size={14} />
+                        </S.IconButton>
+                      </>
+                    )}
+                  </S.Controls>
+                </S.SentenceCard>
+              ))}
+            </S.SentenceList>
+          </S.Section>
+        ))}
+
+        <S.BottomBar>
+          <S.CancelButton onClick={() => setShowExitModal(true)}>
+            저장하지 않고 나가기
+          </S.CancelButton>
+          <S.CompleteButton $isActive={isComplete} onClick={handleComplete}>
+            완료하기
+          </S.CompleteButton>
+        </S.BottomBar>
+
+        <ExitModal
+          isOpen={showExitModal}
+          onCancel={() => setShowExitModal(false)}
+          onExit={() => router.push('/echo')}
+        />
+      </S.Container>
+    </CenteredPageWrapper>
   );
 };
 

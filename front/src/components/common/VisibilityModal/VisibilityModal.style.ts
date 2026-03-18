@@ -206,18 +206,6 @@ export const SearchInput = styled.input`
   }
 `;
 
-export const SearchTagInInput = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.5rem;
-  border: 1.5px solid ${({ theme }) => theme.colors.green700};
-  color: ${({ theme }) => theme.colors.green700};
-  border-radius: 9999px;
-  ${({ theme }) => theme.typography.caption}
-  margin-right: 0.25rem;
-`;
-
 /* User list for search results */
 export const UserListContainer = styled.div`
   display: flex;

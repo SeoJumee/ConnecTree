@@ -1,9 +1,8 @@
 import styled from 'styled-components';
 
 export const Container = styled.div`
-  max-width: 64rem;
+  width: 100%;
   margin: 0 auto;
-  padding: 1.5rem;
   font-family: sans-serif;
 `;
 
@@ -15,7 +14,7 @@ export const PageHeader = styled.header`
 `;
 
 export const PageTitle = styled.h1`
-  ${({ theme }) => theme.typography.h4}
+  ${({ theme }) => theme.typography.h3}
   color: ${({ theme }) => theme.colors.gray900};
 `;
 

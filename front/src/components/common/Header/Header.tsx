@@ -1,8 +1,12 @@
 'use client';
 
+import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Shrub, BookOpen, Wallet, AudioLines } from 'lucide-react';
+import logo from '@/assets/logos/logo.png';
 import * as S from './Header.style';
+import theme from '@/app/theme';
 
 const iconComponents = {
   forest: Shrub,
@@ -25,9 +29,11 @@ const Header = () => {
   return (
     <S.Nav>
       {/* Logo Section */}
-      <S.LogoWrapper onClick={() => router.push('/')}>
-        <S.LogoText>ConnecTree</S.LogoText>
-      </S.LogoWrapper>
+      <Link href="/" style={{ textDecoration: 'none' }}>
+        <S.LogoWrapper>
+          <Image src={logo} alt="ConnecTree" height={28} priority />
+        </S.LogoWrapper>
+      </Link>
 
       {/* Navigation Links */}
       <S.NavLinks>
@@ -36,22 +42,24 @@ const Header = () => {
           const Icon = iconComponents[item.id];
 
           return (
-            <S.MenuItem key={item.id} onClick={() => router.push(item.href)}>
-              <S.IconWrapper $isActive={isActive}>
-                <S.MenuIconWrapper>
-                  <Icon color={isActive ? '#14532d' : '#999999'} />
-                </S.MenuIconWrapper>
-              </S.IconWrapper>
-              <S.MenuLabel $isActive={isActive}>{item.label}</S.MenuLabel>
-            </S.MenuItem>
+            <Link key={item.id} href={item.href} style={{ textDecoration: 'none' }}>
+              <S.MenuItem>
+                <S.IconWrapper $isActive={isActive}>
+                  <S.MenuIconWrapper>
+                    <Icon color={isActive ? theme.colors.green900 : theme.colors.gray400} />
+                  </S.MenuIconWrapper>
+                </S.IconWrapper>
+                <S.MenuLabel $isActive={isActive}>{item.label}</S.MenuLabel>
+              </S.MenuItem>
+            </Link>
           );
         })}
       </S.NavLinks>
 
       {/* Auth Buttons */}
       <S.AuthButtons>
-        <S.LoginButton>로그인</S.LoginButton>
-        <S.SignupButton>회원가입</S.SignupButton>
+        <S.LoginButton onClick={() => router.push('/login')}>로그인</S.LoginButton>
+        <S.SignupButton onClick={() => router.push('/signup')}>회원가입</S.SignupButton>
       </S.AuthButtons>
     </S.Nav>
   );

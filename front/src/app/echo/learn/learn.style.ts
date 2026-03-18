@@ -1,9 +1,8 @@
 import styled, { css, keyframes } from 'styled-components';
 
 export const Container = styled.div`
-  max-width: 48rem;
+  width: 100%;
   margin: 0 auto;
-  padding: 1.5rem;
   font-family: sans-serif;
 `;
 
@@ -41,7 +40,7 @@ export const ProgressWrapper = styled.div`
   align-items: center;
   gap: 0.75rem;
   position: sticky;
-  top: 4.25rem;
+  top: 4rem;
   z-index: 10;
   background-color: ${({ theme }) => theme.colors.white ?? '#ffffff'};
   padding: 0.75rem 0;
