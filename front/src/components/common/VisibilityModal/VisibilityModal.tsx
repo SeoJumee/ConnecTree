@@ -5,8 +5,12 @@ import { X, Search, User, Check } from 'lucide-react';
 import * as S from './VisibilityModal.style';
 import type { VisibilityType, GroupInfo, VisibilityModalProps } from './VisibilityModal.type';
 
-const VisibilityModal = ({
-  isOpen,
+const VisibilityModal = (props: VisibilityModalProps) => {
+  if (!props.isOpen) return null;
+  return <VisibilityModalContent {...props} />;
+};
+
+const VisibilityModalContent = ({
   onClose,
   onSave,
   initialSettings,
@@ -90,8 +94,6 @@ const VisibilityModal = ({
       onClose();
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <S.Overlay onClick={handleOverlayClick}>
@@ -187,24 +189,28 @@ const VisibilityModal = ({
 
                 {/* User list */}
                 <S.UserListContainer>
-                  {filteredPeople.map((person) => {
-                    const isSelected = selectedPersonIds.has(person.id);
-                    return (
-                      <S.UserRow
-                        key={person.id}
-                        $isSelected={isSelected}
-                        onClick={() => handleTogglePerson(person.id)}
-                      >
-                        <S.Checkbox $checked={isSelected}>
-                          {isSelected && <Check size={14} />}
-                        </S.Checkbox>
-                        <S.UserAvatar>
-                          <User size={16} />
-                        </S.UserAvatar>
-                        <S.UserName $isSelected={isSelected}>{person.name}</S.UserName>
-                      </S.UserRow>
-                    );
-                  })}
+                  {filteredPeople.length > 0 ? (
+                    filteredPeople.map((person) => {
+                      const isSelected = selectedPersonIds.has(person.id);
+                      return (
+                        <S.UserRow
+                          key={person.id}
+                          $isSelected={isSelected}
+                          onClick={() => handleTogglePerson(person.id)}
+                        >
+                          <S.Checkbox $checked={isSelected}>
+                            {isSelected && <Check size={14} />}
+                          </S.Checkbox>
+                          <S.UserAvatar>
+                            <User size={16} />
+                          </S.UserAvatar>
+                          <S.UserName $isSelected={isSelected}>{person.name}</S.UserName>
+                        </S.UserRow>
+                      );
+                    })
+                  ) : (
+                    <S.EmptyMessage>검색 결과가 없습니다.</S.EmptyMessage>
+                  )}
                 </S.UserListContainer>
               </>
             )}

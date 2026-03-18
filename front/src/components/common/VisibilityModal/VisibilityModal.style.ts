@@ -278,6 +278,13 @@ export const UserName = styled.span<{ $isSelected: boolean }>`
     $isSelected ? theme.colors.green700 : theme.colors.gray700};
 `;
 
+export const EmptyMessage = styled.p`
+  text-align: center;
+  padding: 1.5rem 0;
+  color: ${({ theme }) => theme.colors.gray400};
+  ${({ theme }) => theme.typography.body2}
+`;
+
 /* Add button (+ 추가하기) */
 export const AddButton = styled.button`
   width: 100%;
