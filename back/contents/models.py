@@ -43,7 +43,6 @@ class Content(models.Model):
     status = models.CharField(max_length=20, choices=ContentStatus.choices, default=ContentStatus.ACTIVE)
     open_at = models.DateTimeField(null=True, blank=True)
     merkle_root = models.CharField(max_length=255, null=True, blank=True)
-    merkle_proof = models.JSONField(null=True, blank=True)  # 배치 처리 시 계산된 proof path
     onchain_sync_status = models.CharField(max_length=20, choices=SyncStatus.choices, default=SyncStatus.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

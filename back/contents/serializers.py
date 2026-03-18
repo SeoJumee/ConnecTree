@@ -194,14 +194,3 @@ class ValueTokenSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
-# ── 머클 Proof 응답 ───────────────────────────────────────────────────────────
-
-class MerkleProofSerializer(serializers.Serializer):
-    content_id = serializers.UUIDField(source="id")
-    cid = serializers.CharField()
-    merkle_root = serializers.CharField(allow_null=True)
-    merkle_proof = serializers.ListField(
-        child=serializers.CharField(),
-        allow_null=True,
-    )
-    onchain_sync_status = serializers.CharField()

@@ -130,14 +130,11 @@ def process_merkle_batch() -> str | None:
     except Exception as e:
         logger.warning("온체인 제출 실패 (DB만 업데이트): %s", e)
 
-    # 각 콘텐츠의 proof path 계산 후 개별 업데이트
-    for content in pending:
-        proof = compute_merkle_proof(cids, content.cid)
-        Content.objects.filter(id=content.id).update(
-            merkle_root=merkle_root,
-            merkle_proof=proof,
-            onchain_sync_status=SyncStatus.SYNCED,
-        )
+    # merkle_root + SYNCED 상태 일괄 업데이트 (proof는 온디맨드 계산)
+    Content.objects.filter(id__in=[c.id for c in pending]).update(
+        merkle_root=merkle_root,
+        onchain_sync_status=SyncStatus.SYNCED,
+    )
 
-    logger.info("머클 proof 저장 완료: %d개 콘텐츠", len(pending))
+    logger.info("머클 배치 완료: %d개 콘텐츠, root=%s", len(pending), merkle_root)
     return merkle_root

@@ -11,7 +11,6 @@ from .serializers import (
     ContentListSerializer,
     ContentUpdateSerializer,
     MediaUploadResultSerializer,
-    MerkleProofSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
     UpcomingCapsuleSerializer,
@@ -185,15 +184,30 @@ class ContentViewSet(viewsets.ViewSet):
     # ── 15. 머클 Proof 조회 ───────────────────────────────────────────────────
     @action(detail=True, methods=["get"], url_path="merkle-proof")
     def merkle_proof(self, request, pk=None):
+        from .models import Content
+        from integrations.merkle import compute_merkle_proof
+
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        if not content.merkle_root or content.merkle_proof is None:
+        if not content.merkle_root:
             return _error(
                 "PROOF_NOT_READY",
                 "아직 배치 처리가 완료되지 않았습니다. (PENDING 상태)",
                 status.HTTP_404_NOT_FOUND,
             )
-        serializer = MerkleProofSerializer(content)
-        return _success(serializer.data, "머클 proof 조회 완료")
+
+        batch_cids = list(
+            Content.objects.filter(merkle_root=content.merkle_root)
+            .values_list("cid", flat=True)
+        )
+        proof = compute_merkle_proof(batch_cids, content.cid)
+
+        return _success({
+            "content_id": str(content.id),
+            "cid": content.cid,
+            "merkle_root": content.merkle_root,
+            "merkle_proof": proof,
+            "onchain_sync_status": content.onchain_sync_status,
+        }, "머클 proof 조회 완료")
 
     # ── 내부 헬퍼 ────────────────────────────────────────────────────────────
     def _check_owner(self, user, content):
