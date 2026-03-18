@@ -6,20 +6,8 @@ import { useRouter } from 'next/navigation';
 import * as S from './learn.style';
 import ExitModal from './ExitModal';
 import { CenteredPageWrapper } from '@/components/common/common.style';
-
-type SentenceStatus = 'idle' | 'recording' | 'recorded' | 'playing';
-
-interface Sentence {
-  text: string;
-  status: SentenceStatus;
-  audioUrl?: string;
-}
-
-interface SentenceSection {
-  title: string;
-  description: string;
-  sentences: Sentence[];
-}
+import type { SentenceStatus, SentenceSection } from './learn.type';
+import { toast } from 'react-toastify';
 
 const initialSections: SentenceSection[] = [
   {
@@ -108,7 +96,7 @@ const VoiceLearnPage = () => {
       setCurrentlyRecording({ sectionIdx, sentenceIdx });
       updateSentenceStatus(sectionIdx, sentenceIdx, 'recording');
     } catch {
-      // 마이크 접근 권한이 필요합니다
+      toast.error('마이크를 사용할 수 없습니다. 권한 설정을 확인해 주세요.');
     }
   };
 
