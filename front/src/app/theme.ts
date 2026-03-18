@@ -2,6 +2,9 @@ import { css } from 'styled-components';
 
 /** 자주 사용하는 색상들 */
 const colors = {
+  white: '#FFFFFF',
+  black: '#000000',
+  bgColor: '#FBFDFF',
   gray25: '#FDFDFD',
   gray50: '#FAFAFA',
   gray100: '#F5F5F5',
@@ -92,24 +95,6 @@ const colors = {
   green800: '#27A918',
   green900: '#198519',
   green950: '#105615',
-
-  /* 아래 부분을 비워둔 이유는 타입때문 ( "<ThemeProvider>"에서 조건에 따라 다르게 값을 채움 ) */
-  color: '',
-  bgColor: '',
-  gray: '',
-};
-
-/** 검정 배경 */
-export const darkTheme = {
-  color: '#000000',
-  bgColor: '#FFFFFF',
-  gray: '#343434',
-};
-/** 흰색 배경 */
-export const lightTheme = {
-  color: '#FFFFFF',
-  bgColor: '#000000',
-  gray: '#D9D9D9',
 };
 
 /** 반응형 사이즈 */
