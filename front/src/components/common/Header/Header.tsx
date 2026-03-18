@@ -19,7 +19,7 @@ const Header = () => {
   const pathname = usePathname();
 
   const menuItems = [
-    { id: 'forest' as const, href: '/forest', label: '관계의 숲' },
+    { id: 'forest' as const, href: '/', label: '관계의 숲' },
     { id: 'story' as const, href: '/story', label: '우리의 이야기' },
     { id: 'worth' as const, href: '/worth', label: '같이의 가치' },
     { id: 'echo' as const, href: '/echo', label: '추억의 메아리' },
@@ -37,7 +37,7 @@ const Header = () => {
       {/* Navigation Links */}
       <S.NavLinks>
         {menuItems.map((item) => {
-          const isActive = pathname.startsWith(item.href);
+          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
           const Icon = iconComponents[item.id];
 
           return (
