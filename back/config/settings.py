@@ -237,8 +237,9 @@ EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@connectree.io>')
 
 # ssafy 네트워크
-RPC_URL = env('SSAFY_RPC_URL')
-PRIVATE_CHAIN_RPC_URL = RPC_URL
+PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
+RPC_URL = PRIVATE_CHAIN_RPC_URL
+ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
 
 DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
 
@@ -256,10 +257,18 @@ else:
     print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
 
 HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
-ENTRY_POINT_ABI_PATH = HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'
-ACCOUNT_FACTORY_ABI_PATH = HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'
+ENTRY_POINT_ABI_PATH = env('ENTRY_POINT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'))
+ACCOUNT_FACTORY_ABI_PATH = env('ACCOUNT_FACTORY_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'))
 
 CELERY_BROKER_URL = 'redis://localhost:6379/0'
 CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
+
+# Celery Beat Schedule
+CELERY_BEAT_SCHEDULE = {
+    'process-bundle-every-5-seconds': {
+        'task': 'relayer.tasks.process_bundle_and_send',
+        'schedule': 5.0,
+    },
+}
