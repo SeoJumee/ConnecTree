@@ -14,15 +14,25 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+import os
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+from django.http import HttpResponse
+from drf_spectacular.views import SpectacularSwaggerView
+
+
+def openapi_schema(_request):
+    schema_path = os.path.join(settings.BASE_DIR, 'openapi.yaml')
+    with open(schema_path, encoding='utf-8') as f:
+        content = f.read()
+    return HttpResponse(content, content_type='application/vnd.oai.openapi; charset=utf-8')
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/schema', SpectacularAPIView.as_view(), name='schema'),
+    path('api/schema', openapi_schema, name='schema'),
     path('api/docs', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/v1/', include('contents.urls')),
     path('api/v1/', include('accounts.urls')),
