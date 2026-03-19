@@ -227,4 +227,4 @@ class UserSearchView(APIView):
         if not q:
             return _error("검색어를 입력하세요.", "MISSING_QUERY")
         users = selectors.search_users(query=q, exclude_user=request.user)
-        return _success(UserSearchSerializer(users, many=True).data, "검색 완료")
+        return _success(UserSearchSerializer(users, many=True, context={'requesting_user': request.user}).data, "검색 완료")

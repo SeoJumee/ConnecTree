@@ -97,6 +97,15 @@ class UserUpdateSerializer(serializers.Serializer):
 
 
 class UserSearchSerializer(serializers.ModelSerializer):
+    shared_connections = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ['id', 'nickname', 'profile_image']
+        fields = ['id', 'nickname', 'profile_image', 'shared_connections']
+
+    def get_shared_connections(self, obj):
+        requesting_user = self.context.get('requesting_user')
+        if not requesting_user:
+            return []
+        from . import selectors
+        return selectors.get_shared_connections(user1=requesting_user, user2=obj)

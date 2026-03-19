@@ -67,6 +67,15 @@ components:
           type: string
           format: date-time
 
+    ConnectionBrief:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
     UserSearch:
       type: object
       properties:
@@ -78,6 +87,11 @@ components:
         profile_image:
           type: string
           nullable: true
+        shared_connections:
+          type: array
+          description: 나와 이 유저가 함께 속한 모임 목록 (없으면 빈 배열)
+          items:
+            $ref: '#/components/schemas/ConnectionBrief'
 
     UserBrief:
       type: object
@@ -677,7 +691,7 @@ paths:
           required: true
           schema:
             type: string
-          description: 검색어 (닉네임 또는 username)
+          description: "검색어 (닉네임·이메일: 부분 일치 / UUID: 정확히 일치)"
       responses:
         '200':
           description: 검색 완료
@@ -688,9 +702,16 @@ paths:
               example:
                 status: success
                 data:
-                  - id: uuid
+                  - id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
                     nickname: 홍길동
                     profile_image: null
+                    shared_connections:
+                      - id: 550e8400-e29b-41d4-a716-446655440000
+                        name: 우리 가족
+                  - id: b2c3d4e5-f6a7-8901-bcde-f12345678901
+                    nickname: 김철수
+                    profile_image: null
+                    shared_connections: []
                 message: 검색 완료
 
   # ═══════════════════════════════════════════════════════════════════════
