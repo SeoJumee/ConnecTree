@@ -57,7 +57,6 @@ class VaultMember(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     role = models.CharField(max_length=20, choices=VaultRole.choices)
     joined_at = models.DateTimeField(auto_now_add=True)
-
     class Meta:
         db_table = 'vault_members'
         unique_together = ('vault', 'user')
