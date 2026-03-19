@@ -20,8 +20,12 @@ class SyncStatus(models.TextChoices):
 
 class ContentRole(models.TextChoices):
     OWNER = 'OWNER', '소유자'
-    RECEIVER = 'RECEIVER', '수신자'
-    VIEWER = 'VIEWER', '조회자'
+
+class ContentVisibility(models.TextChoices):
+    PUBLIC = 'PUBLIC', '전체공개'
+    PRIVATE = 'PRIVATE', '비공개'
+    RELATIONSHIP = 'RELATIONSHIP', '관계공개'
+    SPECIFIC = 'SPECIFIC', '특정공개'
 
 class ContentVisibility(models.TextChoices):
     PUBLIC = 'PUBLIC', '전체공개'
@@ -42,7 +46,7 @@ class Content(models.Model):
         null=True, blank=True, related_name='contents'
     )
     type = models.CharField(max_length=20, choices=ContentType.choices)
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=100)
     cid = models.CharField(max_length=255, db_index=True)
     body_md = models.TextField()
     voice_url = models.CharField(max_length=255, null=True, blank=True)
@@ -95,14 +99,21 @@ class ContentReadLog(models.Model):
         db_table = 'content_read_logs'
         unique_together = ('content', 'user')
 
+class ValueTokenStatus(models.TextChoices):
+    DRAFT = 'DRAFT', '초안'
+    READY = 'READY', '준비 완료'
+    MINTED = 'MINTED', '민팅 완료'
+
+
 class ValueToken(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='nft_token')
-    vault = models.ForeignKey('vaults.Vault', on_delete=models.CASCADE, related_name='nft_token')
-    content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='nft_token')
-    nft_token_id = models.CharField(max_length=255, db_index=True)
-    contract_address = models.CharField(max_length=255)
-    status = models.CharField(max_length=20, choices=TokenStatus.choices, default=TokenStatus.DRAFT,)
-    
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='value_tokens')
+    vault = models.ForeignKey('vaults.Vault', on_delete=models.SET_NULL, null=True, blank=True, related_name='value_tokens')
+    content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='tokens')
+    nft_token_id = models.CharField(max_length=255, db_index=True, null=True, blank=True)
+    contract_address = models.CharField(max_length=255, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=ValueTokenStatus.choices, default=ValueTokenStatus.DRAFT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
     class Meta:
         db_table = 'value_tokens'

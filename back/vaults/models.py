@@ -34,11 +34,11 @@ class AssetAccount(models.Model):
     last_synced_block = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        db_table = 'Assets'
+        db_table = 'asset_accounts'
 
 class Vault(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    asset = models.ForeignKey(AssetAccount, on_delete=models.CASCADE, related_name='vaults')
+    asset = models.ForeignKey(AssetAccount, on_delete=models.CASCADE, related_name='vaults', null=True, blank=True)
     connection = models.ForeignKey('connections.Connection', on_delete=models.CASCADE, related_name='vaults')
     vault_name = models.CharField(max_length=255)
     vault_address = models.CharField(max_length=255, db_index=True)
@@ -84,7 +84,11 @@ class VaultDetail(models.Model):
     safe_tx_hash = models.CharField(max_length=255)
 
     class Meta:
+<<<<<<< HEAD
         db_table = 'vault_transactions'
+=======
+        db_table = 'vault_details'
+>>>>>>> be
 
 class TransactionApproval(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -98,4 +102,7 @@ class TransactionApproval(models.Model):
 
     class Meta:
         db_table = 'transaction_approvals'
+<<<<<<< HEAD
 
+=======
+>>>>>>> be
