@@ -69,7 +69,11 @@ class CustomRegisterSerializer(RegisterSerializer):
     def save(self, request):
         user = super().save(request)
         user.nickname = self.validated_data.get('nickname', '')
-        user.save(update_fields=['nickname'])
+        # allauth 65+는 save_user()에서 password1 키를 인식 못해 비밀번호 미저장 → 직접 설정
+        password = self.validated_data.get('password1')
+        if password and not user.has_usable_password():
+            user.set_password(password)
+        user.save(update_fields=['nickname', 'password'])
         return user
 
 

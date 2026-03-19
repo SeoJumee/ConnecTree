@@ -84,11 +84,7 @@ class VaultDetail(models.Model):
     safe_tx_hash = models.CharField(max_length=255)
 
     class Meta:
-<<<<<<< HEAD
-        db_table = 'vault_transactions'
-=======
         db_table = 'vault_details'
->>>>>>> be
 
 class TransactionApproval(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -102,7 +98,3 @@ class TransactionApproval(models.Model):
 
     class Meta:
         db_table = 'transaction_approvals'
-<<<<<<< HEAD
-
-=======
->>>>>>> be
