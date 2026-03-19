@@ -1,18 +1,15 @@
 import uuid as uuid_lib
 
-from django.db.models import Q
-
 from .models import User
 
 
-def search_users(*, query: str, exclude_user) -> list:
-    q = Q(nickname__icontains=query) | Q(email__icontains=query)
+def search_users(*, query: str, exclude_user):
+    """UUID로만 유저를 조회한다."""
     try:
         uuid_lib.UUID(query)
-        q |= Q(id=query)
     except ValueError:
-        pass
-    return User.objects.filter(q).exclude(id=exclude_user.id)[:20]
+        return User.objects.none()
+    return User.objects.filter(id=query).exclude(id=exclude_user.id)
 
 
 def get_shared_connections(*, user1, user2) -> list:
