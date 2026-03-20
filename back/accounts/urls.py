@@ -10,6 +10,7 @@ urlpatterns = [
     path('auth/password-resets/verify', views.PasswordResetVerifyView.as_view()),
     path('auth/oauth/<str:provider>', views.OAuthLoginView.as_view()),
     path('auth/oauth/<str:provider>/callback', views.OAuthCallbackView.as_view()),
+    path('auth/check-username/', views.CheckUsernameView.as_view()),
     # 유저
     path('users/me', views.UserMeView.as_view()),
     path('users', views.UserSearchView.as_view()),
