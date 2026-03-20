@@ -9,6 +9,7 @@ import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import { toast } from 'react-toastify';
 import { SignupFormData } from './types';
+import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/auth';
 
 const idRegex = /^[a-z][a-z0-9]{3,11}$/;
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -53,6 +54,9 @@ const validateField = (
 };
 
 const Signup = () => {
+  const { mutate: signUp, isPending: isSigningUp } = useSignUpMutation();
+  const { mutate: checkUsername, isPending: isCheckingUsername } = useCheckUsernameMutation();
+
   const [isPwVisible, setIsPwVisible] = useState(false);
   const [isPwConfirmVisible, setIsPwConfirmVisible] = useState(false);
   const [isIdChecked, setIsIdChecked] = useState(false);
@@ -110,7 +114,8 @@ const Signup = () => {
       toast.error('올바른 형식의 아이디를 입력해 주세요.');
       return;
     }
-    // TODO: ID 중복 확인 API 연동
+
+    // checkUsername({ username: formData.id });
     setIsIdChecked(true);
     toast.success('사용 가능한 아이디입니다.');
   };
@@ -118,7 +123,13 @@ const Signup = () => {
   const handleSignup: SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
     if (isFormValid) {
-      toast.success('회원가입 요청 성공!');
+      signUp({
+        username: formData.id,
+        email: formData.email,
+        password1: formData.password,
+        password2: formData.passwordConfirm,
+        nickname: formData.nickname,
+      });
     }
   };
 
@@ -245,9 +256,8 @@ const Signup = () => {
             </S.InputWrapper>
             {errors.nickname && <S.ErrorMessage>{errors.nickname}</S.ErrorMessage>}
           </S.InputGroup>
-
-          <S.MainButton type="submit" disabled={!isFormValid}>
-            가입하기
+          <S.MainButton type="submit" disabled={!isFormValid || isSigningUp}>
+            {isSigningUp ? '가입 중...' : '가입하기'}
           </S.MainButton>
         </S.Form>
 

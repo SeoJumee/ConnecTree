@@ -6,32 +6,38 @@ import * as S from './login.style';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
-import { toast } from 'react-toastify';
 import Link from 'next/link';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useLoginMutation } from '@/hooks/auth';
 
 const Login = () => {
   const [isPwVisible, setIsPwVisible] = useState(false);
   const [formData, setFormData] = useState({
-    idOrEmail: '',
+    id: '',
     password: '',
-    keepLoggedIn: false,
   });
 
-  const isFormValid = formData.idOrEmail.length > 0 && formData.password.length > 0;
+  const { mutate: loginMutate, isPending } = useLoginMutation();
+
+  const isFormValid = formData.id.length > 0 && formData.password.length > 0;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type, checked } = e.target;
+    const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: value,
     }));
   };
 
   const handleLogin: SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
-    // TODO: 로그인 API 연동
-    toast.success('로그인 성공');
+
+    if (!isFormValid) return;
+
+    loginMutate({
+      username: formData.id,
+      password: formData.password,
+    });
   };
 
   return (
@@ -45,11 +51,12 @@ const Login = () => {
             <S.InputWrapper>
               <Mail size={20} strokeWidth={1.5} />
               <S.Input
-                name="idOrEmail"
+                name="id"
                 type="text"
-                placeholder="아이디나 이메일을 입력하세요."
+                placeholder="아이디를 입력하세요."
                 onChange={handleChange}
-                value={formData.idOrEmail}
+                value={formData.id}
+                disabled={isPending}
               />
             </S.InputWrapper>
           </S.InputGroup>
@@ -64,6 +71,7 @@ const Login = () => {
                 onChange={handleChange}
                 value={formData.password}
                 maxLength={30}
+                disabled={isPending}
               />
               {isPwVisible ? (
                 <EyeOff
@@ -83,8 +91,9 @@ const Login = () => {
             </S.InputWrapper>
           </S.InputGroup>
           <S.FindAccountLink href="/find-account">아이디/비밀번호 찾기</S.FindAccountLink>
-          <S.MainButton type="submit" disabled={!isFormValid}>
-            로그인
+
+          <S.MainButton type="submit" disabled={!isFormValid || isPending}>
+            {isPending ? '로그인 중...' : '로그인'}
           </S.MainButton>
         </S.Form>
 
