@@ -31,28 +31,6 @@ node {
                 checkout scm
             }
 
-            stage('Compile Contracts') {
-                echo "⚙️ artifacts 폴더를 생성합니다."
-                sh '''
-                cat <<EOF > Dockerfile.compile
-FROM node:22
-WORKDIR /app
-COPY blockchain/ ./
-RUN touch .env 
-RUN npm install && npx hardhat compile
-EOF
-                
-                docker build -t temp-compile-image -f Dockerfile.compile .
-                
-                docker create --name temp-compile-container temp-compile-image
-                docker cp temp-compile-container:/app/artifacts ./blockchain/artifacts
-                
-                docker rm temp-compile-container
-                docker rmi temp-compile-image
-                rm Dockerfile.compile
-                '''
-            }
-
             stage('Build Check') {
                 echo "🛠️ 전체 이미지 빌드 테스트 중..."
                 sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
