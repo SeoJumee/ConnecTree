@@ -290,7 +290,57 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════
   # AUTH
   # ═══════════════════════════════════════════════════════════════════════
-
+  /api/v1/auth/check-username/:
+    post:
+      summary: "아이디 중복 및 유효성 확인"
+      description: "입력받은 아이디가 정규식에 맞는지, 예약어인지, 이미 사용 중인지 검사합니다."
+      tags:
+        - Auth  # 스웨거 화면에서 묶어줄 카테고리 이름
+      
+      # 1. 파라미터 (Request Body) 설정
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+              properties:
+                username:
+                  type: string
+                  description: "검사할 아이디 (소문자, 숫자 포함 4~12자)"
+                  example: "testuser123"
+                  
+      # 2. 응답 (Responses) 설정
+      responses:
+        '200':
+          description: "검사 완료 (사용 가능 또는 불가능)"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_available:
+                    type: boolean
+                    description: "사용 가능 여부"
+                    example: true
+                  message:
+                    type: string
+                    description: "결과 메시지"
+                    example: "사용 가능한 아이디입니다."
+        '400':
+          description: "잘못된 요청 (정규식 실패, 예약어 등)"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  username:
+                    type: array
+                    items:
+                      type: string
+                    example: ["아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."]
   /auth/registrations:
     post:
       tags: [Auth]
