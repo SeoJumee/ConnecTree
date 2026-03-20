@@ -25,6 +25,7 @@ services:
       - /app/.venv
       - ./back/media:/app/media
       - ./back/static:/app/static
+      - ./blockchain:/blockchain
     expose:
       - "8000"
     command: >
