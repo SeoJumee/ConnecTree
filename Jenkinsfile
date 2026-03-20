@@ -32,16 +32,16 @@ node {
             }
 
             stage('Compile Contracts') {
-                echo "⚙️ 스마트 컨트랙트 컴파일 시작"
+                echo "⚙️ artifacts 폴더를 생성합니다."
                 sh '''
                 cat <<EOF > Dockerfile.compile
 FROM node:22
 WORKDIR /app
-COPY .env ./ 
 COPY blockchain/ ./
+RUN touch .env 
 RUN npm install && npx hardhat compile
 EOF
-                                
+                
                 docker build -t temp-compile-image -f Dockerfile.compile .
                 
                 docker create --name temp-compile-container temp-compile-image
