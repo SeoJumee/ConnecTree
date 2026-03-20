@@ -16,7 +16,7 @@ COPY . .
 RUN cd blockchain && \
     npm install && \
     touch .env && \
-    npx hardhat compile
+    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
 
 ENV PATH="/app/.venv/bin:$PATH"
 
