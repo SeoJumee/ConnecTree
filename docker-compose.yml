@@ -17,7 +17,7 @@ services:
   # 2. Backend: Django
   web:
     build:
-      context: ./back
+      context: .
       dockerfile: Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
