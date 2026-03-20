@@ -33,9 +33,24 @@ node {
 
             stage('Compile Contracts') {
                 echo "⚙️ 스마트 컨트랙트 컴파일 시작"
-                sh """
-                docker run --rm -v "\${WORKSPACE}/blockchain":/app -w /app node:22 sh -c "npm install && npx hardhat compile"
-                """
+                sh '''
+                # 1. 컴파일 전용 일회용 Dockerfile 만들기
+                cat <<EOF > Dockerfile.compile
+FROM node:22
+WORKDIR /app
+COPY blockchain/ ./
+RUN npm install && npx hardhat compile
+EOF
+                                
+                docker build -t temp-compile-image -f Dockerfile.compile .
+                
+                docker create --name temp-compile-container temp-compile-image
+                docker cp temp-compile-container:/app/artifacts ./blockchain/artifacts
+                
+                docker rm temp-compile-container
+                docker rmi temp-compile-image
+                rm Dockerfile.compile
+                '''
             }
 
             stage('Build Check') {
