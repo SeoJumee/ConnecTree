@@ -8,22 +8,24 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 import requests as http_requests
+from rest_framework import status
 
 from . import selectors, services
 from .serializers import (
     UserProfileSerializer,
     UserSearchSerializer,
     UserUpdateSerializer,
+    CheckUsernameInputSerializer,
 )
 
 User = get_user_model()
 
 
-def _success(data=None, message=""):
-    return Response({"status": "success", "data": data, "message": message})
+def _success(data=None, message="", status_code=status.HTTP_200_OK):
+    return Response({"status": "success", "data": data, "message": message}, status_code)
 
 
-def _error(message, code="ERROR", status_code=400):
+def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
     return Response(
         {"status": "error", "error_code": code, "message": message},
         status=status_code
@@ -107,6 +109,19 @@ OAUTH_CONFIG = {
         'parse': lambda info: (info.get('email'), info.get('name')),
     },
 }
+
+
+class CheckUsernameView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = CheckUsernameInputSerializer(data=request.data)
+        
+        serializer.is_valid(raise_exception=True)
+        
+        return _success(
+            {"is_available": True}, "사용 가능한 아이디입니다."
+        )
 
 
 class OAuthLoginView(APIView):
