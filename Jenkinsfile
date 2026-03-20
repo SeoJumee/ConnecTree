@@ -42,7 +42,7 @@ node {
                     
                     sh """
                     rm -rf .env
-                    cp ${ENV_FILE} .env
+                    cp '${ENV_FILE}' .env
                     
                     COMPOSE_PROJECT_NAME=${PROJ_NAME} \
                     NGINX_PORT=${PORT} \
