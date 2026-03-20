@@ -31,15 +31,6 @@ node {
                 checkout scm
             }
 
-            stage('Compile Contracts') {
-                echo "⚙️ 스마트 컨트랙트 컴파일 시작"
-                sh """
-                cd blockchain
-                npm install
-                npx hardhat compile
-                """
-            }
-
             stage('Build Check') {
                 echo "🛠️ 전체 이미지 빌드 테스트 중..."
                 sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
