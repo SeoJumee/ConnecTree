@@ -34,10 +34,10 @@ node {
             stage('Compile Contracts') {
                 echo "⚙️ 스마트 컨트랙트 컴파일 시작"
                 sh '''
-                # 1. 컴파일 전용 일회용 Dockerfile 만들기
                 cat <<EOF > Dockerfile.compile
 FROM node:22
 WORKDIR /app
+COPY .env ./ 
 COPY blockchain/ ./
 RUN npm install && npx hardhat compile
 EOF
