@@ -34,9 +34,7 @@ node {
             stage('Compile Contracts') {
                 echo "⚙️ 스마트 컨트랙트 컴파일 시작"
                 sh """
-                cd blockchain
-                npm install
-                npx hardhat compile
+                docker run --rm -v "\${WORKSPACE}/blockchain":/app -w /app node:22 sh -c "npm install && npx hardhat compile"
                 """
             }
 
