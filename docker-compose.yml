@@ -18,7 +18,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: back/Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
     volumes:
