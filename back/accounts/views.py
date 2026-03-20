@@ -30,15 +30,7 @@ def _error(message, code="ERROR", status_code=400):
     )
 
 
-# ── 토큰 (로그인/갱신/로그아웃) ──────────────────────────────────────────────
-
 class TokenView(APIView):
-    """
-    POST   /api/v1/auth/tokens  - 로그인
-    PUT    /api/v1/auth/tokens  - 액세스 토큰 갱신
-    DELETE /api/v1/auth/tokens  - 로그아웃
-    """
-
     def get_permissions(self):
         if self.request.method == 'DELETE':
             return [IsAuthenticated()]
@@ -75,13 +67,7 @@ class TokenView(APIView):
         return _success(None, "로그아웃 완료")
 
 
-# ── 비밀번호 재설정 ───────────────────────────────────────────────────────────
-
 class PasswordResetView(APIView):
-    """
-    POST  /api/v1/auth/password-resets        - 이메일로 OTP 발송
-    PATCH /api/v1/auth/password-resets        - reset_token + 새 비밀번호로 변경
-    """
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -89,7 +75,6 @@ class PasswordResetView(APIView):
         if not email:
             return _error("이메일을 입력하세요.", "MISSING_EMAIL")
         services.send_password_reset_code(email=email)
-        # 존재하지 않는 이메일도 동일 메시지 (계정 노출 방지)
         return _success(None, "인증번호가 발송되었습니다.")
 
     def patch(self, request):
@@ -102,9 +87,6 @@ class PasswordResetView(APIView):
 
 
 class PasswordResetVerifyView(APIView):
-    """
-    POST /api/v1/auth/password-resets/verify  - OTP 검증 → reset_token 반환
-    """
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -115,8 +97,6 @@ class PasswordResetVerifyView(APIView):
         reset_token = services.verify_password_reset_code(email=email, code=code)
         return _success({"reset_token": reset_token}, "인증 완료")
 
-
-# ── OAuth 백엔드 콜백 ─────────────────────────────────────────────────────────
 
 OAUTH_CONFIG = {
     'google': {
@@ -130,7 +110,6 @@ OAUTH_CONFIG = {
 
 
 class OAuthLoginView(APIView):
-    """GET /api/v1/auth/oauth/{provider} - 소셜 로그인 인가 URL 반환"""
     permission_classes = [AllowAny]
 
     AUTHORIZE_URLS = {
@@ -167,7 +146,6 @@ class OAuthLoginView(APIView):
 
 
 class OAuthCallbackView(APIView):
-    """GET /api/v1/auth/oauth/{provider}/callback - 백엔드에서 OAuth 콜백 처리 후 프론트로 리다이렉트"""
     permission_classes = [AllowAny]
 
     def get(self, request, provider):
@@ -182,7 +160,6 @@ class OAuthCallbackView(APIView):
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
         redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback"
 
-        # 1. 코드 → 액세스 토큰 교환
         token_resp = http_requests.post(config['token_url'], data={
             'code': code,
             'client_id': config['client_id'](),
@@ -194,7 +171,6 @@ class OAuthCallbackView(APIView):
         if not access_token:
             return _error("소셜 로그인에 실패했습니다.", "OAUTH_FAILED", 400)
 
-        # 2. 사용자 정보 조회
         userinfo = http_requests.get(
             config['userinfo_url'],
             headers={'Authorization': f'Bearer {access_token}'},
@@ -203,7 +179,6 @@ class OAuthCallbackView(APIView):
         if not email:
             return _error("이메일 정보를 가져올 수 없습니다.", "NO_EMAIL", 400)
 
-        # 3. 유저 생성 또는 조회
         user, created = User.objects.get_or_create(
             email=email.lower(),
             defaults={
@@ -212,7 +187,6 @@ class OAuthCallbackView(APIView):
             },
         )
 
-        # 4. JWT 발급 후 프론트엔드로 리다이렉트
         refresh = RefreshToken.for_user(user)
         frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
         return django_redirect(
@@ -223,10 +197,7 @@ class OAuthCallbackView(APIView):
         )
 
 
-# ── 유저 프로필 ───────────────────────────────────────────────────────────────
-
 class UserMeView(APIView):
-    """GET/PATCH/DELETE /api/v1/users/me"""
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request):
@@ -250,11 +221,10 @@ class UserMeView(APIView):
 
 
 class UserSearchView(APIView):
-    """GET /api/v1/users?q="""
 
     def get(self, request):
         q = request.query_params.get('q', '').strip()
         if not q:
-            return _error("검색어를 입력하세요.", "MISSING_QUERY")
+            return _error("UUID를 입력하세요.", "MISSING_QUERY")
         users = selectors.search_users(query=q, exclude_user=request.user)
-        return _success(UserSearchSerializer(users, many=True).data, "검색 완료")
+        return _success(UserSearchSerializer(users, many=True, context={'requesting_user': request.user}).data, "검색 완료")

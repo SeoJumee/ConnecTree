@@ -41,6 +41,14 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # Application definition
 INSTALLED_APPS = [
+    'accounts',
+    'connections',
+    'contents',
+    'payments',
+    'vaults',
+    'voices',
+    'wallets',
+
     'drf_spectacular',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
@@ -51,7 +59,6 @@ INSTALLED_APPS = [
     'allauth.account',
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
-    # 카카오/네이버 미사용
     'django.contrib.sites',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -59,14 +66,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # local apps
-    'accounts',
-    'connections',
-    'contents',
-    'vaults',
-    'wallets',
-    'payments',
-    'voices',
     'ai',
     'relayer',
 ]

@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class VoiceOrigin(models.Model):
@@ -33,10 +34,13 @@ class VoiceModel(models.Model):
 class VoiceAsset(models.Model):
     """콘텐츠에 첨부된 음성 파일"""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    content = models.ForeignKey('contents.Content', on_delete=models.CASCADE, related_name='voice_assets')
-    file_url = models.CharField(max_length=500)
+    content = models.ForeignKey('contents.Content', on_delete=models.CASCADE, related_name='voice_asset')
+    file_url = models.CharField(max_length=255)
     file_hash = models.CharField(max_length=255)
-    duration = models.IntegerField(null=True, blank=True)
+    duration_ms = models.PositiveIntegerField(default=0, validators=[
+        MinValueValidator(1),
+        MaxValueValidator(1800000),
+    ])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
