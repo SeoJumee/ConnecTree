@@ -27,17 +27,6 @@ class CustomRegisterSerializer(RegisterSerializer):
     """
     nickname = serializers.CharField(min_length=2, max_length=20)
 
-    def validate_username(self, value: str) -> str:
-        if not re.fullmatch(r'[a-z][a-z0-9]{3,11}', value):
-            raise serializers.ValidationError(
-                "아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."
-            )
-        if value in _RESERVED_USERNAMES:
-            raise serializers.ValidationError("사용할 수 없는 아이디입니다.")
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("이미 사용 중인 아이디입니다.")
-        return value
-
     def validate_password1(self, value: str) -> str:
         if ' ' in value:
             raise serializers.ValidationError("비밀번호에 공백을 포함할 수 없습니다.")
@@ -81,7 +70,26 @@ class CustomRegisterSerializer(RegisterSerializer):
     
     def custom_signup(self, request, user):
         super().custom_signup(request, user)
-        create_wallet(user)
+        
+        raw_password = self.validated_data.get('password1')
+        
+        create_wallet(user, raw_password)
+
+
+class CheckUsernameInputSerializer(serializers.Serializer):
+    username = serializers.CharField()
+
+    def validate_username(self, value: str) -> str:
+        """아이디 정규식, 예약어, 중복 검사를 수행하는 공통 함수"""
+        if not re.fullmatch(r'[a-z][a-z0-9]{3,11}', value):
+            raise serializers.ValidationError(
+                "아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."
+            )
+        if value in _RESERVED_USERNAMES:
+            raise serializers.ValidationError("사용할 수 없는 아이디입니다.")
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("이미 사용 중인 아이디입니다.")
+        return value
 
 
 class UserProfileSerializer(serializers.ModelSerializer):

@@ -32,8 +32,8 @@ def openapi_schema(_request):
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/schema', openapi_schema, name='schema'),
-    path('api/docs', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path('api/schema/', openapi_schema, name='schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/v1/', include('contents.urls')),
     path('api/v1/', include('accounts.urls')),
     path('api/v1/', include('connections.urls')),
