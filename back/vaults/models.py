@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericRelation
 
 class VaultStatus(models.TextChoices):
     ACTIVE = 'ACTIVE', '활성'
@@ -26,7 +27,7 @@ class TransactionStatus(models.TextChoices):
 class AssetAccount(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    network = models.ForeignKey("wallets.Network", on_delete=models.CASCADE)
+    network = models.ForeignKey("relayer.Network", on_delete=models.CASCADE)
     wallet = models.ForeignKey("wallets.Wallet", on_delete=models.CASCADE, related_name='assets')
     balance = models.DecimalField(max_digits=30, decimal_places=18, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -68,9 +69,13 @@ class AssetTransaction(models.Model):
     amount = models.DecimalField(max_digits=30, decimal_places=0)
     nonce = models.IntegerField()
     type = models.CharField(max_length=20, choices=TransactionType.choices)
+    status = models.CharField(max_length=20, choices=TransactionStatus.choices, default=TransactionStatus.PENDING)
+    user_op_data = models.JSONField(null=True, blank=True)
     tx_hash = models.CharField(max_length=255, null=True, blank=True)
     description = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    relayer_logs = GenericRelation('relayer.RelayerLog', related_query_name='asset_transaction')
 
     class Meta:
         db_table = 'vault_transactions'

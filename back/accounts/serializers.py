@@ -2,6 +2,8 @@ import re
 
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
+from wallets.services import create_wallet
+from django.db import transaction
 
 from .models import User
 
@@ -65,7 +67,8 @@ class CustomRegisterSerializer(RegisterSerializer):
                 {"password1": "비밀번호에 아이디를 포함할 수 없습니다."}
             )
         return data
-
+    
+    @transaction.atomic
     def save(self, request):
         user = super().save(request)
         user.nickname = self.validated_data.get('nickname', '')
@@ -75,6 +78,10 @@ class CustomRegisterSerializer(RegisterSerializer):
             user.set_password(password)
         user.save(update_fields=['nickname', 'password'])
         return user
+    
+    def custom_signup(self, request, user):
+        super().custom_signup(request, user)
+        create_wallet(user)
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
