@@ -4,7 +4,16 @@ import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { Search, Palette, Save } from 'lucide-react';
+import {
+  Search,
+  Palette,
+  Save,
+  Users,
+  ChevronRight,
+  ChevronLeft,
+  UserPlus,
+  User,
+} from 'lucide-react';
 import Environment from '@/components/3D/Environment';
 import Bunny from '@/components/3D/Bunny';
 import Particles from '@/components/3D/Particles';
@@ -115,24 +124,24 @@ export default function App() {
 
   useEffect(() => {
     const mockUsers = {
-      me: { id: 'me', name: '김이든', color: TREE_COLORS.green, type: 1 },
-      f2: { id: 'f2', name: '김철수', color: TREE_COLORS.blue, type: 2 },
-      f3: { id: 'f3', name: '이영희', color: TREE_COLORS.red, type: 3 },
-      f4: { id: 'f4', name: '김할머니', color: TREE_COLORS.purple, type: 1 },
-      f5: { id: 'f5', name: '김할아버지', color: TREE_COLORS.navy, type: 2 },
-      f6: { id: 'f6', name: '박고모', color: TREE_COLORS.orange, type: 1 },
-      f7: { id: 'f7', name: '이이모', color: TREE_COLORS.pink, type: 3 },
-      f8: { id: 'f8', name: '김삼촌', color: TREE_COLORS.yellow, type: 2 },
-      f9: { id: 'f9', name: '박사촌', color: TREE_COLORS.green, type: 1 },
-      f10: { id: 'f10', name: '최동생', color: TREE_COLORS.blue, type: 3 },
-      friend1: { id: 'friend1', name: '박지훈', color: TREE_COLORS.yellow, type: 2 },
-      friend2: { id: 'friend2', name: '최수민', color: TREE_COLORS.purple, type: 1 },
-      lv1: { id: 'lv1', name: '최보미', color: TREE_COLORS.pink, type: 2 },
+      me: { id: 'me', name: '유저네임', color: TREE_COLORS.green, type: 1 },
+      f2: { id: 'f2', name: '유저네임', color: TREE_COLORS.blue, type: 2 },
+      f3: { id: 'f3', name: '유저네임', color: TREE_COLORS.red, type: 3 },
+      f4: { id: 'f4', name: '유저네임', color: TREE_COLORS.purple, type: 1 },
+      f5: { id: 'f5', name: '유저네임', color: TREE_COLORS.navy, type: 2 },
+      f6: { id: 'f6', name: '유저네임', color: TREE_COLORS.orange, type: 1 },
+      f7: { id: 'f7', name: '유저네임', color: TREE_COLORS.pink, type: 3 },
+      f8: { id: 'f8', name: '유저네임', color: TREE_COLORS.yellow, type: 2 },
+      friend1: { id: 'friend1', name: '유저네임', color: TREE_COLORS.yellow, type: 2 },
+      lv1: { id: 'lv1', name: '유저네임', color: TREE_COLORS.pink, type: 2 },
     };
     const mockCats = {
-      가족: ['me', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10'],
-      친구: ['me', 'friend1', 'friend2'],
+      가족: ['me', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'],
+      친구: ['me', 'friend1'],
       연인: ['me', 'lv1'],
+      동아리: ['me'],
+      회사: ['me'],
+      스터디: ['me'],
     };
     setUsers(mockUsers);
     setCategories(mockCats);
@@ -161,7 +170,6 @@ export default function App() {
 
   const handleMyTreeChange = (newType: number | null, newColor: string | null) => {
     if (!users) return;
-
     setUsers((prev: any) => ({
       ...prev,
       me: {
@@ -170,21 +178,15 @@ export default function App() {
         color: newColor !== null ? newColor : prev.me.color,
       },
     }));
-
-    setCamTarget({
-      pos: new THREE.Vector3(150, 100, 150),
-      lookAt: new THREE.Vector3(0, 20, 0),
-    });
+    setCamTarget({ pos: new THREE.Vector3(150, 100, 150), lookAt: new THREE.Vector3(0, 20, 0) });
   };
 
   const handleSave = async () => {
     if (!users) return;
     setIsSaving(true);
-
     try {
       toast.success('트리 설정이 저장되었습니다.');
     } catch (error) {
-      console.error(error);
       toast.error('저장 중 오류가 발생했습니다.');
     } finally {
       setIsSaving(false);
@@ -227,36 +229,79 @@ export default function App() {
         </Canvas>
       </S.CanvasWrapper>
 
-      <S.TopUIContainer>
-        <S.SearchContainer>
+      <S.RightSidePanel>
+        <S.HeaderBar>
+          <S.TabsScrollArea>
+            {Object.keys(categories).map((cat) => (
+              <S.TabButton
+                key={cat}
+                $isActive={subTab === cat}
+                onClick={() => {
+                  setSubTab(cat);
+                  setCamTarget(null);
+                }}
+              >
+                {cat} <S.TabCount $isActive={subTab === cat}>{categories[cat].length}</S.TabCount>
+              </S.TabButton>
+            ))}
+          </S.TabsScrollArea>
+          <S.AddGroupButton>
+            <Users size={16} /> 그룹 추가
+          </S.AddGroupButton>
+        </S.HeaderBar>
+
+        <S.FloatingCard>
+          <S.WalletHeader>{subTab} 그룹의 공동 지갑</S.WalletHeader>
+          <S.WalletContent>
+            <ChevronLeft size={20} color="#cbd5e1" cursor="pointer" />
+            <S.WalletInfo>
+              <S.WalletTitle>2016 우리 가족 첫 해외여..</S.WalletTitle>
+              <S.WalletDate>목표일: 2016-06-12</S.WalletDate>
+            </S.WalletInfo>
+            <ChevronRight size={20} color="#cbd5e1" cursor="pointer" />
+          </S.WalletContent>
+          <S.PaginationDots>
+            <S.Dot $active />
+            <S.Dot />
+            <S.Dot />
+            <span style={{ color: '#cbd5e1', fontSize: '12px' }}>+</span>
+          </S.PaginationDots>
+        </S.FloatingCard>
+        <S.MyIdContainer>아이디</S.MyIdContainer>
+        <S.SearchCard>
           <S.SearchForm onSubmit={handleSearch}>
-            <S.SearchIconWrapper>
-              <Search size={20} strokeWidth={2.5} />
-            </S.SearchIconWrapper>
+            <Search size={18} color="#94a3b8" />
             <S.SearchInput
               type="text"
-              placeholder="친구 검색..."
+              placeholder="친구 검색"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </S.SearchForm>
-        </S.SearchContainer>
+          <UserPlus size={20} color="#16a34a" cursor="pointer" />
+        </S.SearchCard>
 
-        <S.TabsContainer>
-          {Object.keys(categories).map((cat) => (
-            <S.TabButton
-              key={cat}
-              $isActive={subTab === cat}
-              onClick={() => {
-                setSubTab(cat);
-                setCamTarget(null);
-              }}
-            >
-              {cat} <S.TabCount>{categories[cat].length}</S.TabCount>
-            </S.TabButton>
-          ))}
-        </S.TabsContainer>
-      </S.TopUIContainer>
+        <S.UserListCard>
+          {categories[subTab].length > 1 ? (
+            <S.UserList>
+              {categories[subTab].map((userId) => {
+                const user = users[userId];
+                if (userId === 'me') return null;
+                return (
+                  <S.UserItem key={userId}>
+                    <S.UserAvatar>
+                      <User size={16} color="#64748b" />
+                    </S.UserAvatar>
+                    <S.UserName>{user.name}</S.UserName>
+                  </S.UserItem>
+                );
+              })}
+            </S.UserList>
+          ) : (
+            <S.EmptyState>아직 추가된 친구가 없어요!</S.EmptyState>
+          )}
+        </S.UserListCard>
+      </S.RightSidePanel>
 
       <S.CustomizerContainer>
         <S.CustomizerTitle>
@@ -291,7 +336,6 @@ export default function App() {
             ))}
           </S.ColorContainer>
         </S.CustomizerSection>
-
         <S.SaveButton onClick={handleSave} disabled={isSaving}>
           <Save size={16} style={{ marginRight: '8px' }} />
           {isSaving ? '저장 중...' : '설정 저장하기'}

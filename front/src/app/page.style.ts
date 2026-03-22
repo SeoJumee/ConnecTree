@@ -6,106 +6,260 @@ export const Container = styled.div`
   height: calc(100vh - 80px);
   background: linear-gradient(to bottom, #aad3fe, #73a7df);
   overflow: hidden;
-  font-family: sans-serif;
+  font-family: 'Pretendard', sans-serif;
 `;
 
 export const CanvasWrapper = styled.div`
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
   width: 100%;
   height: 100%;
 `;
-export const TopUIContainer = styled.div`
+
+export const RightSidePanel = styled.div`
   position: absolute;
-  top: 1.5rem;
-  left: 1.5rem;
-  right: 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  pointer-events: none;
-  z-index: 10;
-`;
-export const SearchContainer = styled.div`
+  top: 2rem;
+  right: 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  pointer-events: auto;
+  align-items: flex-end;
+  gap: 1.25rem;
+  pointer-events: none;
+  z-index: 10;
+  width: 380px;
 `;
-export const SearchForm = styled.form`
-  position: relative;
-`;
-export const SearchIconWrapper = styled.div`
-  position: absolute;
-  left: 1.25rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-`;
-export const SearchInput = styled.input`
-  width: 18rem;
-  background-color: rgba(255, 255, 255, 0.95);
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-radius: 1rem;
-  padding: 1rem 1.5rem 1rem 3.5rem;
-  font-size: 0.875rem;
-  font-weight: 900;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-  transition: all 0.3s;
-  outline: none;
-  &:focus {
-    box-shadow: 0 0 0 8px #dcfce3;
-  }
-`;
-export const TabsContainer = styled.div`
+
+export const HeaderBar = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  background-color: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 3rem;
+  padding: 0.35rem;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
   pointer-events: auto;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  width: 100%;
+  max-width: 480px;
 `;
+
+export const TabsScrollArea = styled.div`
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow-x: auto;
+  padding-left: 0.25rem;
+  gap: 0.25rem;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+`;
+
 export const TabButton = styled.button<{ $isActive: boolean }>`
-  padding: 0.625rem 1.5rem;
-  border-radius: 1rem;
-  font-size: 0.75rem;
-  font-weight: 900;
-  transition: all 0.3s;
-  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 0.75rem 1.25rem;
+  border-radius: 2rem;
+  font-size: 0.95rem;
+  font-weight: 700;
   cursor: pointer;
+  border: none;
   background-color: ${({ $isActive }) => ($isActive ? '#ffffff' : 'transparent')};
   color: ${({ $isActive }) => ($isActive ? '#16a34a' : '#64748b')};
-  box-shadow: ${({ $isActive }) =>
-    $isActive
-      ? '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-      : 'none'};
-  transform: ${({ $isActive }) => ($isActive ? 'scale(1.05)' : 'none')};
+  box-shadow: ${({ $isActive }) => ($isActive ? '0 4px 10px rgba(0, 0, 0, 0.05)' : 'none')};
+  transition: all 0.2s ease;
+
   &:hover {
     color: ${({ $isActive }) => ($isActive ? '#16a34a' : '#1e293b')};
   }
 `;
-export const TabCount = styled.span`
-  opacity: 0.4;
-  margin-left: 0.25rem;
+
+export const TabCount = styled.span<{ $isActive: boolean }>`
+  margin-left: 0.35rem;
+  opacity: ${({ $isActive }) => ($isActive ? '0.4' : '0.6')};
+  font-weight: 600;
 `;
+
+export const AddGroupButton = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background-color: #16a34a;
+  color: white;
+  padding: 0.85rem 1.25rem;
+  border-radius: 2rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+
+  &:hover {
+    transform: scale(1.02);
+    background-color: #15803d;
+  }
+`;
+
+export const FloatingCard = styled.div`
+  width: 320px;
+  background: #ffffff;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  pointer-events: auto;
+`;
+
+export const WalletHeader = styled.div`
+  font-size: 0.85rem;
+  color: #16a34a;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 1rem;
+`;
+
+export const WalletContent = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`;
+
+export const WalletInfo = styled.div`
+  text-align: center;
+`;
+
+export const WalletTitle = styled.div`
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 0.3rem;
+`;
+
+export const WalletDate = styled.div`
+  font-size: 0.75rem;
+  color: #94a3b8;
+`;
+
+export const PaginationDots = styled.div`
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1rem;
+`;
+
+export const Dot = styled.div<{ $active?: boolean }>`
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: ${({ $active }) => ($active ? '#16a34a' : '#e2e8f0')};
+`;
+
+export const MyIdContainer = styled.div`
+  display: flex;
+`;
+
+export const SearchCard = styled(FloatingCard)`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.25rem;
+`;
+
+export const SearchForm = styled.form`
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+`;
+
+export const SearchInput = styled.input`
+  border: none;
+  outline: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #1e293b;
+  width: 100%;
+  background: transparent;
+
+  &::placeholder {
+    color: #94a3b8;
+  }
+`;
+
+export const UserListCard = styled(FloatingCard)`
+  padding: 0.5rem 0;
+  max-height: 350px;
+  overflow-y: auto;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+  }
+`;
+
+export const UserList = styled.div`
+  display: flex;
+  flex-direction: column;
+`;
+
+export const UserItem = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1.25rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+
+  &:hover {
+    background-color: #f8fafc;
+  }
+`;
+
+export const UserAvatar = styled.div`
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+export const UserName = styled.span`
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+`;
+
+export const EmptyState = styled.div`
+  padding: 2rem;
+  text-align: center;
+  color: #94a3b8;
+  font-weight: 600;
+  font-size: 0.9rem;
+`;
+
 export const CustomizerContainer = styled.div`
   position: absolute;
   bottom: 2rem;
-  right: 2rem;
-  background-color: rgba(255, 255, 255, 0.8);
+  left: 2rem;
+  background-color: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(12px);
   padding: 1.5rem;
-  border-radius: 2rem;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.6);
   display: flex;
   flex-direction: column;
@@ -120,21 +274,12 @@ export const CustomizerTitle = styled.h3`
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   margin: 0;
 `;
 export const CustomizerSection = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-`;
-export const CustomizerLabel = styled.span`
-  font-size: 11px;
-  font-weight: bold;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 `;
 export const ShapeContainer = styled.div`
   display: flex;
@@ -150,12 +295,11 @@ export const ShapeButton = styled.button<{ $isActive: boolean }>`
   font-size: 1.5rem;
   transition: all 0.3s;
   cursor: pointer;
-  border: 2px solid ${({ $isActive }) => ($isActive ? '#16a34a' : '#ffffff')};
-  background-color: ${({ $isActive }) => ($isActive ? '#f0fdf4' : '#ffffff')};
-  transform: ${({ $isActive }) => ($isActive ? 'scale(1.1)' : 'none')};
-  box-shadow: ${({ $isActive }) => ($isActive ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : 'none')};
+  border: 2px solid ${({ $isActive }) => ($isActive ? '#16a34a' : 'transparent')};
+  background-color: ${({ $isActive }) => ($isActive ? '#f0fdf4' : '#f1f5f9')};
+  transform: ${({ $isActive }) => ($isActive ? 'scale(1.05)' : 'none')};
   &:hover {
-    background-color: ${({ $isActive }) => ($isActive ? '#f0fdf4' : '#f8fafc')};
+    background-color: ${({ $isActive }) => ($isActive ? '#f0fdf4' : '#e2e8f0')};
   }
 `;
 export const ColorContainer = styled.div`
@@ -169,13 +313,12 @@ export const ColorButton = styled.button<{ $isActive: boolean; $bgColor: string 
   height: 1.75rem;
   border-radius: 9999px;
   cursor: pointer;
-  border: 2px solid ${({ $isActive }) => ($isActive ? '#1e293b' : '#ffffff')};
-  transition: transform 0.3s;
+  border: 2px solid ${({ $isActive }) => ($isActive ? '#1e293b' : 'transparent')};
+  transition: transform 0.2s;
   background-color: ${({ $bgColor }) => $bgColor};
-  transform: ${({ $isActive }) => ($isActive ? 'scale(1.25)' : 'none')};
-  box-shadow: ${({ $isActive }) => ($isActive ? '0 4px 6px -1px rgba(0, 0, 0, 0.1)' : 'none')};
+  transform: ${({ $isActive }) => ($isActive ? 'scale(1.2)' : 'none')};
   &:hover {
-    transform: ${({ $isActive }) => ($isActive ? 'scale(1.25)' : 'scale(1.1)')};
+    transform: scale(1.2);
   }
 `;
 export const SaveButton = styled.button`
@@ -183,23 +326,20 @@ export const SaveButton = styled.button`
   align-items: center;
   justify-content: center;
   width: 100%;
-  margin-top: 15px;
+  margin-top: 5px;
   padding: 12px;
-  background-color: #5eba7d;
+  background-color: #16a34a;
   color: white;
   border: none;
   border-radius: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s;
 
   &:hover {
-    background-color: #4da86a;
-    transform: translateY(-2px);
+    background-color: #15803d;
   }
-
   &:disabled {
-    background-color: #ccc;
-    cursor: not-allowed;
+    background-color: #94a3b8;
   }
 `;
