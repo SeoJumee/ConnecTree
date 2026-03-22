@@ -207,6 +207,10 @@ MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
 GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
 GOOGLE_REDIRECT_URI = env('GOOGLE_REDIRECT_URI', default='http://localhost:8000/api/v1/auth/oauth/google/callback')
+GOOGLE_CALENDAR_SCOPE = env(
+    "GOOGLE_CALENDAR_SCOPE",
+    default="https://www.googleapis.com/auth/calendar.events.readonly",
+)
 
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
@@ -271,3 +275,8 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': 5.0,
     },
 }
+# ── AI 글쓰기 설정 ───────────────────────────────────────────────────────────
+AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')
+AI_OPENING_ADAPTER_PATH = env('AI_OPENING_ADAPTER_PATH', default='')
+AI_OPENING_USE_BF16 = env.bool('AI_OPENING_USE_BF16', default=False)
+AI_OPENING_TIMEOUT = env.int('AI_OPENING_TIMEOUT', default=120)

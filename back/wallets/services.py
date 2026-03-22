@@ -5,12 +5,27 @@ from wallets.models import Wallet, WalletMember
 from django.conf import settings
 from utils.utils import get_abi
 
-FACTORY_ADDRESS = Web3.to_checksum_address(settings.CONTRACTS.get('AccountFactory'))
+factory_address_raw = settings.CONTRACTS.get('AccountFactory')
+FACTORY_ADDRESS = (
+    Web3.to_checksum_address(factory_address_raw)
+    if factory_address_raw
+    else None
+)
 
 w3 = Web3(Web3.HTTPProvider(settings.RPC_URL))
-factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=get_abi(settings.ACCOUNT_FACTORY_ABI_PATH))
+
+factory_contract = (
+    w3.eth.contract(
+        address=FACTORY_ADDRESS,
+        abi=get_abi(settings.ACCOUNT_FACTORY_ABI_PATH),
+    )
+    if FACTORY_ADDRESS
+    else None
+)
 
 def create_wallet(user, user_password) -> Wallet:
+    if factory_contract is None:
+        raise ValueError("AccountFactory contract is not configured.")
     """
     유저 객체를 받아 EOA와 CA를 생성하고 DB에 저장 후 Wallet 객체를 반환합니다.
     """
