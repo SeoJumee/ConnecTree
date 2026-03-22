@@ -11,7 +11,7 @@ export default function Bunny() {
 
   const [initialJumpData] = useState(() => ({
     jump: 0,
-    speed: 0.2 + Math.random() * 0.2,
+    speed: 0.05 + Math.random() * 0.05,
     dir: Math.random() * Math.PI * 2,
   }));
   const jumpData = useRef(initialJumpData);
