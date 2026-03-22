@@ -108,8 +108,15 @@ export const CheckButton = styled.button`
   white-space: nowrap;
   transition: all 0.2s;
 
-  &:hover {
+  &:not(:disabled):hover {
     background-color: ${({ theme }) => theme.colors.greengray200};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+    color: ${({ theme }) => theme.colors.greengray400};
+    background-color: ${({ theme }) => theme.colors.greengray50};
   }
 `;
 
