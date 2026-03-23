@@ -112,6 +112,7 @@ class ValueToken(models.Model):
     content = models.ForeignKey(Content, on_delete=models.CASCADE, related_name='tokens')
     nft_token_id = models.CharField(max_length=255, db_index=True, null=True, blank=True)
     contract_address = models.CharField(max_length=255, null=True, blank=True)
+    ai_summary = models.TextField(blank=True, default='')
     status = models.CharField(max_length=20, choices=ValueTokenStatus.choices, default=ValueTokenStatus.DRAFT)
     created_at = models.DateTimeField(auto_now_add=True)
 
