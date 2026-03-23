@@ -13,6 +13,8 @@ node {
     def isTargetBranch = (TARGET_BR == 'main' || TARGET_BR == 'dev')
     def shouldDeploy = isPush && isTargetBranch
 
+    def ENV_CRED_ID = (TARGET_BR == 'main') ? 'connectree-env-main' : 'connectree-env-dev'
+
     try {
         updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'running')
 
