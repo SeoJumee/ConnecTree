@@ -1,15 +1,24 @@
 FROM python:3.12-slim
 
+RUN apt-get update && apt-get install -y curl && \
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+    apt-get install -y nodejs && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 RUN pip install uv
-
-COPY pyproject.toml uv.lock ./
-
+COPY back/pyproject.toml back/uv.lock ./
 RUN uv sync --frozen --no-dev
 
 COPY . .
 
+RUN cd blockchain && \
+    npm install && \
+    touch .env && \
+    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
+
 ENV PATH="/app/.venv/bin:$PATH"
 
+WORKDIR /app/back
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]

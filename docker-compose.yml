@@ -17,14 +17,15 @@ services:
   # 2. Backend: Django
   web:
     build:
-      context: ./back
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: back/Dockerfile
     container_name: ${COMPOSE_PROJECT_NAME}-web
     env_file: .env
     volumes:
       - /app/.venv
       - ./back/media:/app/media
       - ./back/static:/app/static
+      - ./blockchain:/blockchain
     expose:
       - "8000"
     command: >
