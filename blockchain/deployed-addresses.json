@@ -2,10 +2,10 @@
   "chainId": "31221",
   "deployer": "0xeac42e068068eee09209c37904d6e8dda833724f",
   "contracts": {
-    "EntryPoint": "0x3e1b17dfa2c0ea1fa77a3d05f3ebbe1784f6d28e",
-    "AccountFactory": "0x16ffe06aec023fbcedd8750d8f0af6f11e1a6ce5",
-    "ServicePaymaster": "0x742882ad7b0867811a4dbe5a169f8a2264a01f67",
-    "OffChainGatekeeper": "0xe402311f30ac000d46e00e5ad792188d12a0981b"
+    "EntryPoint": "0x3E1B17DFA2C0Ea1fa77a3D05F3eBBE1784F6D28e",
+    "AccountFactory": "0xa8577a542327bbdf6dbc0517a1e4ed4f77568a96",
+    "ServicePaymaster": "0x190c79ee6eb143aca15c1b433dc69f3bac9fd8c5",
+    "OffChainGatekeeper": "0xE402311f30aC000D46E00E5Ad792188D12a0981B"
   },
-  "deployedAt": "2026-03-18T08:13:31.584Z"
+  "deployedAt": "2026-03-22T12:48:42.087Z"
 }
