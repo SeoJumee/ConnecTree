@@ -12,14 +12,18 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import environ
+import json
 import os
 from datetime import timedelta
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+PROJECT_ROOT = BASE_DIR.parent
+
 env = environ.Env()
-environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
+
+environ.Env.read_env(os.path.join(PROJECT_ROOT, '.env'))
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
@@ -37,6 +41,14 @@ CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # Application definition
 INSTALLED_APPS = [
+    'accounts',
+    'connections',
+    'contents',
+    'payments',
+    'vaults',
+    'voices',
+    'wallets',
+
     'drf_spectacular',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
@@ -47,7 +59,6 @@ INSTALLED_APPS = [
     'allauth.account',
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
-    # 카카오/네이버 미사용
     'django.contrib.sites',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -55,15 +66,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # local apps
-    'accounts',
-    'connections',
-    'contents',
-    'vaults',
-    'wallets',
-    'payments',
-    'voices',
     'ai',
+    'relayer',
 ]
 
 SITE_ID = 1
@@ -230,3 +234,40 @@ EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@connectree.io>')
+
+# ssafy 네트워크
+PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
+RPC_URL = PRIVATE_CHAIN_RPC_URL
+ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
+
+DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
+
+if DEPLOYED_ADDRESSES_PATH.exists():
+    with open(DEPLOYED_ADDRESSES_PATH, 'r') as f:
+        deployed_data = json.load(f)
+
+    CONTRACTS = deployed_data.get('contracts', {})
+    CHAIN_ID = deployed_data.get('chainId')
+    ENTRY_POINT_ADDRESS = CONTRACTS.get('EntryPoint')
+else:
+    CONTRACTS = {}
+    CHAIN_ID = None
+    ENTRY_POINT_ADDRESS = None
+    print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
+
+HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
+ENTRY_POINT_ABI_PATH = env('ENTRY_POINT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'))
+ACCOUNT_FACTORY_ABI_PATH = env('ACCOUNT_FACTORY_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'))
+
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+
+# Celery Beat Schedule
+CELERY_BEAT_SCHEDULE = {
+    'process-bundle-every-5-seconds': {
+        'task': 'relayer.tasks.process_bundle_and_send',
+        'schedule': 5.0,
+    },
+}

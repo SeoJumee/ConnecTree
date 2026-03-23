@@ -2,6 +2,8 @@ import re
 
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
+from wallets.services import create_wallet
+from django.db import transaction
 
 from .models import User
 
@@ -24,17 +26,6 @@ class CustomRegisterSerializer(RegisterSerializer):
     - nickname : 한글/영문/숫자, 2~20자
     """
     nickname = serializers.CharField(min_length=2, max_length=20)
-
-    def validate_username(self, value: str) -> str:
-        if not re.fullmatch(r'[a-z][a-z0-9]{3,11}', value):
-            raise serializers.ValidationError(
-                "아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."
-            )
-        if value in _RESERVED_USERNAMES:
-            raise serializers.ValidationError("사용할 수 없는 아이디입니다.")
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("이미 사용 중인 아이디입니다.")
-        return value
 
     def validate_password1(self, value: str) -> str:
         if ' ' in value:
@@ -65,12 +56,40 @@ class CustomRegisterSerializer(RegisterSerializer):
                 {"password1": "비밀번호에 아이디를 포함할 수 없습니다."}
             )
         return data
-
+    
+    @transaction.atomic
     def save(self, request):
         user = super().save(request)
         user.nickname = self.validated_data.get('nickname', '')
-        user.save(update_fields=['nickname'])
+        # allauth 65+는 save_user()에서 password1 키를 인식 못해 비밀번호 미저장 → 직접 설정
+        password = self.validated_data.get('password1')
+        if password and not user.has_usable_password():
+            user.set_password(password)
+        user.save(update_fields=['nickname', 'password'])
         return user
+    
+    def custom_signup(self, request, user):
+        super().custom_signup(request, user)
+        
+        raw_password = self.validated_data.get('password1')
+        
+        create_wallet(user, raw_password)
+
+
+class CheckUsernameInputSerializer(serializers.Serializer):
+    username = serializers.CharField()
+
+    def validate_username(self, value: str) -> str:
+        """아이디 정규식, 예약어, 중복 검사를 수행하는 공통 함수"""
+        if not re.fullmatch(r'[a-z][a-z0-9]{3,11}', value):
+            raise serializers.ValidationError(
+                "아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."
+            )
+        if value in _RESERVED_USERNAMES:
+            raise serializers.ValidationError("사용할 수 없는 아이디입니다.")
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("이미 사용 중인 아이디입니다.")
+        return value
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -93,6 +112,15 @@ class UserUpdateSerializer(serializers.Serializer):
 
 
 class UserSearchSerializer(serializers.ModelSerializer):
+    shared_connections = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ['id', 'nickname', 'profile_image']
+        fields = ['id', 'nickname', 'profile_image', 'shared_connections']
+
+    def get_shared_connections(self, obj):
+        requesting_user = self.context.get('requesting_user')
+        if not requesting_user:
+            return []
+        from . import selectors
+        return selectors.get_shared_connections(user1=requesting_user, user2=obj)
