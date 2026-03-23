@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useMemo, useEffect } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   UserPlus,
   User,
+  Copy,
 } from 'lucide-react';
 import Environment from '@/components/3D/Environment';
 import Bunny from '@/components/3D/Bunny';
@@ -33,6 +34,29 @@ export const TREE_COLORS = {
   pink: '#FF8EBD',
 } as const;
 
+// 1. Mock Data를 컴포넌트 외부로 분리 (렌더링 성능 최적화)
+const INITIAL_USERS = {
+  me: { id: 'me', name: '나의 나무', color: TREE_COLORS.green, type: 1 },
+  f2: { id: 'f2', name: '김철수', color: TREE_COLORS.blue, type: 2 },
+  f3: { id: 'f3', name: '이영희', color: TREE_COLORS.red, type: 3 },
+  f4: { id: 'f4', name: '박민준', color: TREE_COLORS.purple, type: 1 },
+  f5: { id: 'f5', name: '최지우', color: TREE_COLORS.navy, type: 2 },
+  f6: { id: 'f6', name: '강동원', color: TREE_COLORS.orange, type: 1 },
+  f7: { id: 'f7', name: '한소희', color: TREE_COLORS.pink, type: 3 },
+  f8: { id: 'f8', name: '정해인', color: TREE_COLORS.yellow, type: 2 },
+  friend1: { id: 'friend1', name: '우리친구', color: TREE_COLORS.yellow, type: 2 },
+  lv1: { id: 'lv1', name: '내사랑', color: TREE_COLORS.pink, type: 2 },
+};
+
+const INITIAL_CATEGORIES = {
+  가족: ['me', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'],
+  친구: ['me', 'friend1'],
+  연인: ['me', 'lv1'],
+  동아리: ['me'],
+  회사: ['me'],
+  스터디: ['me'],
+};
+
 const generateSafeForestLayout = (ids: string[]) => {
   const TREE_MIN_DIST = 50;
   const AREA_PER_TREE = Math.pow(TREE_MIN_DIST, 2) * 1.3;
@@ -43,8 +67,7 @@ const generateSafeForestLayout = (ids: string[]) => {
     return nodes.some((node) => {
       const dx = x - node.x;
       const dz = z - node.z;
-      const dist = Math.sqrt(dx * dx + dz * dz);
-      return dist < TREE_MIN_DIST;
+      return Math.sqrt(dx * dx + dz * dz) < TREE_MIN_DIST;
     });
   };
   return ids.map((id) => {
@@ -55,8 +78,8 @@ const generateSafeForestLayout = (ids: string[]) => {
     }
     let x = 0,
       z = 0,
-      attempts = 0;
-    let found = false;
+      attempts = 0,
+      found = false;
     while (!found && attempts < 400) {
       const angle = Math.random() * Math.PI * 2;
       const r = 60 + Math.sqrt(Math.random()) * (maxRadius - 60);
@@ -109,43 +132,21 @@ function CameraController({
       minDistance={120}
       maxPolarAngle={Math.PI / 2 - 0.1}
       minPolarAngle={0.4}
-      enablePan={true}
     />
   );
 }
 
 export default function App() {
   const [subTab, setSubTab] = useState('가족');
-  const [users, setUsers] = useState<any>(null);
-  const [categories, setCategories] = useState<Record<string, string[]>>({});
+
+  // 2. useState 초기값에 바로 Mock Data를 할당해서 useEffect 에러 해결
+  const [users, setUsers] = useState<any>(INITIAL_USERS);
+  const [categories] = useState<Record<string, string[]>>(INITIAL_CATEGORIES);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [camTarget, setCamTarget] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    const mockUsers = {
-      me: { id: 'me', name: '유저네임', color: TREE_COLORS.green, type: 1 },
-      f2: { id: 'f2', name: '유저네임', color: TREE_COLORS.blue, type: 2 },
-      f3: { id: 'f3', name: '유저네임', color: TREE_COLORS.red, type: 3 },
-      f4: { id: 'f4', name: '유저네임', color: TREE_COLORS.purple, type: 1 },
-      f5: { id: 'f5', name: '유저네임', color: TREE_COLORS.navy, type: 2 },
-      f6: { id: 'f6', name: '유저네임', color: TREE_COLORS.orange, type: 1 },
-      f7: { id: 'f7', name: '유저네임', color: TREE_COLORS.pink, type: 3 },
-      f8: { id: 'f8', name: '유저네임', color: TREE_COLORS.yellow, type: 2 },
-      friend1: { id: 'friend1', name: '유저네임', color: TREE_COLORS.yellow, type: 2 },
-      lv1: { id: 'lv1', name: '유저네임', color: TREE_COLORS.pink, type: 2 },
-    };
-    const mockCats = {
-      가족: ['me', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'],
-      친구: ['me', 'friend1'],
-      연인: ['me', 'lv1'],
-      동아리: ['me'],
-      회사: ['me'],
-      스터디: ['me'],
-    };
-    setUsers(mockUsers);
-    setCategories(mockCats);
-  }, []);
+  const [myFriendId] = useState('FOREST-7729-JS');
 
   const { currentNodes, forestRadius } = useMemo(() => {
     if (!categories[subTab]) return { currentNodes: [], forestRadius: 0 };
@@ -154,6 +155,11 @@ export default function App() {
       nodes.length > 0 ? Math.max(...nodes.map((n) => Math.sqrt(n.x ** 2 + n.z ** 2))) + 150 : 500;
     return { currentNodes: nodes, forestRadius: maxR };
   }, [subTab, categories]);
+
+  const handleCopyId = () => {
+    navigator.clipboard.writeText(myFriendId);
+    toast.success('아이디가 복사되었습니다!');
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,7 +175,6 @@ export default function App() {
   };
 
   const handleMyTreeChange = (newType: number | null, newColor: string | null) => {
-    if (!users) return;
     setUsers((prev: any) => ({
       ...prev,
       me: {
@@ -178,19 +183,14 @@ export default function App() {
         color: newColor !== null ? newColor : prev.me.color,
       },
     }));
-    setCamTarget({ pos: new THREE.Vector3(150, 100, 150), lookAt: new THREE.Vector3(0, 20, 0) });
   };
 
   const handleSave = async () => {
-    if (!users) return;
     setIsSaving(true);
-    try {
+    setTimeout(() => {
       toast.success('트리 설정이 저장되었습니다.');
-    } catch (error) {
-      toast.error('저장 중 오류가 발생했습니다.');
-    } finally {
       setIsSaving(false);
-    }
+    }, 500);
   };
 
   if (!users || !currentNodes.length) return null;
@@ -201,9 +201,7 @@ export default function App() {
         <Canvas
           camera={{ position: [800, 600, 800], fov: 40, far: 50000 }}
           shadows
-          onPointerDown={() => {
-            if (camTarget) setCamTarget(null);
-          }}
+          onPointerDown={() => setCamTarget(null)}
           gl={{
             antialias: true,
             alpha: true,
@@ -255,25 +253,34 @@ export default function App() {
           <S.WalletContent>
             <ChevronLeft size={20} color="#cbd5e1" cursor="pointer" />
             <S.WalletInfo>
-              <S.WalletTitle>2016 우리 가족 첫 해외여..</S.WalletTitle>
-              <S.WalletDate>목표일: 2016-06-12</S.WalletDate>
+              <S.WalletTitle>우리 가족 첫 해외여행</S.WalletTitle>
+              <S.WalletDate>목표일: 2026-12-25</S.WalletDate>
             </S.WalletInfo>
             <ChevronRight size={20} color="#cbd5e1" cursor="pointer" />
           </S.WalletContent>
           <S.PaginationDots>
-            <S.Dot $active />
-            <S.Dot />
-            <S.Dot />
-            <span style={{ color: '#cbd5e1', fontSize: '12px' }}>+</span>
+            <S.Dot $active /> <S.Dot /> <S.Dot />
+            <span style={{ color: '#cbd5e1', fontSize: '12px', marginLeft: '4px' }}>+</span>
           </S.PaginationDots>
         </S.FloatingCard>
-        <S.MyIdContainer>아이디</S.MyIdContainer>
+
+        {/* 내 친구 추가 아이디 카드 */}
+        <S.MyIdCard>
+          <S.IdSection>
+            <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
+            <S.IdValue>{myFriendId}</S.IdValue>
+          </S.IdSection>
+          <S.CopyIconButton onClick={handleCopyId} title="아이디 복사하기">
+            <Copy size={16} />
+          </S.CopyIconButton>
+        </S.MyIdCard>
+
         <S.SearchCard>
           <S.SearchForm onSubmit={handleSearch}>
             <Search size={18} color="#94a3b8" />
             <S.SearchInput
               type="text"
-              placeholder="친구 검색"
+              placeholder="친구 이름으로 찾기"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -288,7 +295,17 @@ export default function App() {
                 const user = users[userId];
                 if (userId === 'me') return null;
                 return (
-                  <S.UserItem key={userId}>
+                  <S.UserItem
+                    key={userId}
+                    onClick={() => {
+                      const node = currentNodes.find((n) => n.id === userId);
+                      if (node)
+                        setCamTarget({
+                          pos: new THREE.Vector3(node.x + 200, 150, node.z + 200),
+                          lookAt: new THREE.Vector3(node.x, 20, node.z),
+                        });
+                    }}
+                  >
                     <S.UserAvatar>
                       <User size={16} color="#64748b" />
                     </S.UserAvatar>
@@ -305,7 +322,7 @@ export default function App() {
 
       <S.CustomizerContainer>
         <S.CustomizerTitle>
-          <Palette size={18} style={{ marginRight: '6px' }} /> 내 나무 꾸미기
+          <Palette size={18} /> 내 나무 꾸미기
         </S.CustomizerTitle>
         <S.CustomizerSection>
           <S.ShapeContainer>

@@ -28,6 +28,7 @@ export const RightSidePanel = styled.div`
   pointer-events: none;
   z-index: 10;
   width: 380px;
+  backdrop-filter: blur(0px);
 `;
 
 export const HeaderBar = styled.div`
@@ -163,8 +164,61 @@ export const Dot = styled.div<{ $active?: boolean }>`
   background-color: ${({ $active }) => ($active ? '#16a34a' : '#e2e8f0')};
 `;
 
-export const MyIdContainer = styled.div`
+// 기존 MyIdContainer를 확장하거나 대체하세요
+export const MyIdCard = styled(FloatingCard)`
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1.25rem;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); /* 연한 그린 빛 배경 */
+  border: 1px solid rgba(22, 163, 74, 0.2);
+`;
+
+export const IdSection = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+`;
+
+export const IdLabel = styled.span`
+  font-size: 0.7rem;
+  color: #16a34a;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+`;
+
+export const IdValue = styled.span`
+  font-size: 1rem;
+  font-weight: 700;
+  color: #334155;
+  font-family: 'JetBrains Mono', monospace; /* 아이디는 고정폭 글꼴이 예쁩니다 */
+`;
+
+export const CopyIconButton = styled.button`
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #64748b;
+  transition: all 0.2s;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+
+  &:hover {
+    background: #f8fafc;
+    color: #16a34a;
+    border-color: #16a34a;
+    transform: translateY(-2px);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
 `;
 
 export const SearchCard = styled(FloatingCard)`
