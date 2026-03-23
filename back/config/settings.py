@@ -12,14 +12,18 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import environ
+import json
 import os
 from datetime import timedelta
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+PROJECT_ROOT = BASE_DIR.parent
+
 env = environ.Env()
-environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
+
+environ.Env.read_env(os.path.join(PROJECT_ROOT, '.env'))
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
@@ -30,11 +34,21 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
-
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # Application definition
 INSTALLED_APPS = [
+    'accounts',
+    'connections',
+    'contents',
+    'payments',
+    'vaults',
+    'voices',
+    'wallets',
+
     'drf_spectacular',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
@@ -52,15 +66,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # local apps
-    'accounts',
-    'connections',
-    'contents',
-    'vaults',
-    'wallets',
-    'payments',
-    'voices',
     'ai',
+    'relayer',
 ]
 
 SITE_ID = 1
@@ -122,18 +129,7 @@ DATABASES = {
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    # CustomRegisterSerializer에서 직접 검증하므로 기본 검증기는 비워둠
 ]
 
 
@@ -153,6 +149,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'static')
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -179,7 +176,12 @@ REST_AUTH = {
     'JWT_AUTH_SAMESITE' : 'Lax',
     'JWT_AUTH_SECURE': env.bool('JWT_AUTH_SECURE', default=False),
     'JWT_AUTH_RETURN_EXPIRATION' : True,
+    'REGISTER_SERIALIZER': 'accounts.serializers.CustomRegisterSerializer',
 }
+
+# ── 이메일 인증 (allauth) ─────────────────────────────────────────────────────
+ACCOUNT_EMAIL_VERIFICATION = 'none'
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -202,6 +204,10 @@ MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
 
 # ── 소셜 로그인 설정 ──────────────────────────────────────────────────────────
+GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
+GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
+GOOGLE_REDIRECT_URI = env('GOOGLE_REDIRECT_URI', default='http://localhost:8000/api/v1/auth/oauth/google/callback')
+
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {
@@ -211,18 +217,6 @@ SOCIALACCOUNT_PROVIDERS = {
         'SCOPE': ['profile', 'email'],
         'AUTH_PARAMS': {'access_type': 'online'},
     },
-    'kakao': {
-        'APP': {
-            'client_id': env('KAKAO_CLIENT_ID', default=''),
-            'secret': env('KAKAO_CLIENT_SECRET', default=''),
-        },
-    },
-    'naver': {
-        'APP': {
-            'client_id': env('NAVER_CLIENT_ID', default=''),
-            'secret': env('NAVER_CLIENT_SECRET', default=''),
-        },
-    },
 }
 
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
@@ -230,3 +224,50 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 BASE_URL = env('BASE_URL', default='http://localhost:8000')
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:3000')
+
+# ── 이메일 (Gmail SMTP) ───────────────────────────────────────────────────────
+EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = env('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@connectree.io>')
+
+# ssafy 네트워크
+PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
+RPC_URL = PRIVATE_CHAIN_RPC_URL
+ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
+
+DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
+
+if DEPLOYED_ADDRESSES_PATH.exists():
+    with open(DEPLOYED_ADDRESSES_PATH, 'r') as f:
+        deployed_data = json.load(f)
+
+    CONTRACTS = deployed_data.get('contracts', {})
+    CHAIN_ID = deployed_data.get('chainId')
+    ENTRY_POINT_ADDRESS = CONTRACTS.get('EntryPoint')
+else:
+    CONTRACTS = {}
+    CHAIN_ID = None
+    ENTRY_POINT_ADDRESS = None
+    print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
+
+HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
+ENTRY_POINT_ABI_PATH = env('ENTRY_POINT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'))
+ACCOUNT_FACTORY_ABI_PATH = env('ACCOUNT_FACTORY_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'))
+
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+
+# Celery Beat Schedule
+CELERY_BEAT_SCHEDULE = {
+    'process-bundle-every-5-seconds': {
+        'task': 'relayer.tasks.process_bundle_and_send',
+        'schedule': 5.0,
+    },
+}

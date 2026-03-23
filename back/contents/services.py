@@ -1,4 +1,6 @@
 import hashlib
+
+from eth_hash.auto import keccak as _keccak
 import logging
 import uuid as uuid_lib
 
@@ -194,7 +196,7 @@ def recalculate_merkle_root(*, content: Content) -> None:
         .values_list("user_id", "role")
     )
     leaf_data = "|".join(f"{uid}:{role}" for uid, role in perms)
-    merkle_root = hashlib.sha256(leaf_data.encode()).hexdigest()
+    merkle_root = _keccak(leaf_data.encode()).hex()
     Content.objects.filter(id=content.id).update(
         merkle_root=merkle_root,
         onchain_sync_status=SyncStatus.PENDING,
