@@ -249,10 +249,17 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     CONTRACTS = deployed_data.get('contracts', {})
     CHAIN_ID = deployed_data.get('chainId')
     ENTRY_POINT_ADDRESS = CONTRACTS.get('EntryPoint')
+    ACCOUNT_FACTORY_ADDRESS = CONTRACTS.get('AccountFactory')
+    SERVICE_PAYMASTER_ADDRESS = CONTRACTS.get('ServicePaymaster')
+    # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
+    if not MERKLE_CONTRACT_ADDRESS:
+        MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
     ENTRY_POINT_ADDRESS = None
+    ACCOUNT_FACTORY_ADDRESS = None
+    SERVICE_PAYMASTER_ADDRESS = None
     print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
 
 HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
@@ -269,5 +276,9 @@ CELERY_BEAT_SCHEDULE = {
     'process-bundle-every-5-seconds': {
         'task': 'relayer.tasks.process_bundle_and_send',
         'schedule': 5.0,
+    },
+    'open-due-capsules-every-minute': {
+        'task': 'contents.tasks.open_due_capsules',
+        'schedule': 60.0,
     },
 }

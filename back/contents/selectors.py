@@ -10,17 +10,25 @@ from .models import Content, ContentPermission, ContentReadLog, ContentStatus, C
 def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
     """
     접근 가능한 콘텐츠 반환.
-    - PUBLIC: 모든 유저
+    - PUBLIC: 작성자와 어떤 모임이든 같은 모임에 속한 유저 + 본인
     - PRIVATE: 작성자 본인만
-    - RELATIONSHIP: 같은 Connection 멤버
+    - RELATIONSHIP: 지정된 특정 모임 멤버
     - SPECIFIC: ContentPermission에 등록된 유저
     """
     permitted_ids = ContentPermission.objects.filter(user=user).values_list("content_id", flat=True)
     user_connection_ids = user.connections.values_list("id", flat=True)
 
+    # PUBLIC: 작성자가 속한 모임에 나도 속해 있으면 접근 가능
+    from connections.models import ConnectionMember
+    connected_user_ids = (
+        ConnectionMember.objects.filter(connection_id__in=user_connection_ids)
+        .values_list("user_id", flat=True)
+    )
+
     qs = (
         Content.objects.filter(
-            Q(visibility=ContentVisibility.PUBLIC) |
+            Q(visibility=ContentVisibility.PUBLIC, author_id__in=connected_user_ids) |
+            Q(visibility=ContentVisibility.PUBLIC, author=user) |
             Q(visibility=ContentVisibility.PRIVATE, author=user) |
             Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
             Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids)
@@ -79,7 +87,14 @@ def get_content_or_403(*, user, content_id) -> Content:
     has_permission = ContentPermission.objects.filter(content=content, user=user).exists()
 
     if content.visibility == ContentVisibility.PUBLIC:
-        pass
+        if content.author_id != user.id:
+            from connections.models import ConnectionMember
+            is_connected = ConnectionMember.objects.filter(
+                connection_id__in=user_connection_ids,
+                user_id=content.author_id,
+            ).exists()
+            if not is_connected:
+                raise PermissionDenied("접근 권한이 없습니다.")
     elif content.visibility == ContentVisibility.PRIVATE:
         if content.author_id != user.id:
             raise PermissionDenied("접근 권한이 없습니다.")
@@ -99,9 +114,15 @@ def get_upcoming_capsules(*, user, days: int = 30) -> QuerySet:
     deadline = now + timedelta(days=days)
     permitted_ids = ContentPermission.objects.filter(user=user).values_list("content_id", flat=True)
     user_connection_ids = user.connections.values_list("id", flat=True)
+    from connections.models import ConnectionMember
+    connected_user_ids = (
+        ConnectionMember.objects.filter(connection_id__in=user_connection_ids)
+        .values_list("user_id", flat=True)
+    )
     return (
         Content.objects.filter(
-            Q(visibility=ContentVisibility.PUBLIC) |
+            Q(visibility=ContentVisibility.PUBLIC, author_id__in=connected_user_ids) |
+            Q(visibility=ContentVisibility.PUBLIC, author=user) |
             Q(visibility=ContentVisibility.PRIVATE, author=user) |
             Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
             Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids),
