@@ -38,6 +38,7 @@ urlpatterns = [
     path('api/v1/', include('accounts.urls')),
     path('api/v1/', include('connections.urls')),
     path('api/v1/', include('voices.urls')),
+    path('api/v1/', include('wallets.urls')),
 ]
 
 if settings.DEBUG:

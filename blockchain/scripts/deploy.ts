@@ -15,12 +15,20 @@ async function main() {
   console.log(`\n🚀 [Hardhat 3] 배포 시도 시작! (Chain ID: ${chainId})`);
   console.log(`📍 배포자 주소: ${deployer.account.address}`);
 
-  const ssfTokenAddress = process.env.SSF_TOKEN_ADDRESS as `0x${string}`;
+  // 0. 기존 배포 데이터 로드
+  const filePath = path.join(process.cwd(), "deployed-addresses.json");
+  let deployedData: any = { contracts: {} };
+  if (fs.existsSync(filePath)) {
+    deployedData = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    console.log("📄 기존 배포 기록을 불러왔습니다.");
+  }
+
+  const ssfTokenAddress = (process.env.SSF_TOKEN_ADDRESS || deployer.account.address) as `0x${string}`;
   const STANDARD_ENTRYPOINT_V06 = "0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789";
   let entryPointAddress: `0x${string}`;
 
   async function isDeployed(address: string | undefined): Promise<boolean> {
-    if (!address) return false;
+    if (!address || address === "0x0000000000000000000000000000000000000000") return false;
     try {
       const code = await publicClient.getBytecode({ address: address as `0x${string}` });
       return code !== undefined && code !== "0x";
@@ -31,8 +39,9 @@ async function main() {
 
   // 1. EntryPoint 배포 시도
   console.log("1. EntryPoint 배포 시도...");
-  if (await isDeployed(process.env.ENTRYPOINT_ADDRESS)) {
-      entryPointAddress = getAddress(process.env.ENTRYPOINT_ADDRESS!);
+  const existingEP = deployedData.contracts?.EntryPoint;
+  if (await isDeployed(existingEP)) {
+      entryPointAddress = getAddress(existingEP);
       console.log(`✅ EntryPoint 이미 배포됨: ${entryPointAddress}`);
   } else {
     try {
@@ -40,7 +49,7 @@ async function main() {
         entryPointAddress = entryPoint.address;
         console.log(`✅ EntryPoint 배포 성공: ${entryPointAddress}`);
     } catch (e) {
-        console.log("⚠️ EntryPoint 직접 배포 실패 (이미 있거나 권한 부족). 표준 주소 사용 시도...");
+        console.log("⚠️ EntryPoint 직접 배포 실패. 표준 주소 사용 시도...");
         entryPointAddress = STANDARD_ENTRYPOINT_V06;
     }
   }
@@ -48,8 +57,9 @@ async function main() {
   // 2. AccountFactory 배포
   let factoryAddress: `0x${string}`;
   console.log("2. AccountFactory 배포 시도...");
-  if (await isDeployed(process.env.FACTORY_ADDRESS)) {
-      factoryAddress = getAddress(process.env.FACTORY_ADDRESS!);
+  const existingFactory = deployedData.contracts?.AccountFactory;
+  if (await isDeployed(existingFactory)) {
+      factoryAddress = getAddress(existingFactory);
       console.log(`✅ AccountFactory 이미 배포됨: ${factoryAddress}`);
   } else {
       const factory = await viem.deployContract("AccountFactory", [entryPointAddress]);
@@ -60,8 +70,9 @@ async function main() {
   // 3. ServicePaymaster 배포
   let paymasterAddress: `0x${string}`;
   console.log("3. ServicePaymaster 배포 시도...");
-  if (await isDeployed(process.env.PAYMASTER_ADDRESS)) {
-      paymasterAddress = getAddress(process.env.PAYMASTER_ADDRESS!);
+  const existingPaymaster = deployedData.contracts?.ServicePaymaster;
+  if (await isDeployed(existingPaymaster)) {
+      paymasterAddress = getAddress(existingPaymaster);
       console.log(`✅ ServicePaymaster 이미 배포됨: ${paymasterAddress}`);
   } else {
       const paymaster = await viem.deployContract("ServicePaymaster", [
@@ -71,11 +82,10 @@ async function main() {
       paymasterAddress = paymaster.address;
       console.log(`✅ ServicePaymaster 배포 성공: ${paymasterAddress}`);
       
-      // 가스비 예치 (신규 배포시에만 시도)
       console.log("3-1. 페이마스터 예치금 설정 시도...");
       try {
         await (paymaster as any).write.deposit({ value: parseEther("0.1") });
-        console.log("✅ 예치 로직 통과 (0.1 ETH)");
+        console.log("✅ 예치 성공 (0.1 ETH)");
       } catch (e) {
         console.log("⚠️ 예치 실패 (무시하고 진행)");
       }
@@ -84,11 +94,11 @@ async function main() {
   // 4. OffChainGatekeeper 배포
   let gatekeeperAddress: `0x${string}`;
   console.log("4. OffChainGatekeeper 배포 시도...");
-  if (await isDeployed(process.env.GATEKEEPER_ADDRESS)) {
-      gatekeeperAddress = getAddress(process.env.GATEKEEPER_ADDRESS!);
+  const existingGatekeeper = deployedData.contracts?.OffChainGatekeeper;
+  if (await isDeployed(existingGatekeeper)) {
+      gatekeeperAddress = getAddress(existingGatekeeper);
       console.log(`✅ OffChainGatekeeper 이미 배포됨: ${gatekeeperAddress}`);
   } else {
-      // 초기 머클 루트(empty tree root)와 CID
       const initialRoot = "0x0000000000000000000000000000000000000000000000000000000000000000" as Hex;
       const initialCid = "QmDefaultCID";
       const gatekeeper = await viem.deployContract("OffChainGatekeeper", [initialRoot, initialCid]);
@@ -96,7 +106,8 @@ async function main() {
       console.log(`✅ OffChainGatekeeper 배포 성공: ${gatekeeperAddress}`);
   }
 
-  const deploymentData = {
+  // 최종 데이터 업데이트 및 저장
+  const finalDeploymentData = {
     network: hre.network.name,
     chainId: chainId.toString(),
     deployer: deployer.account.address,
@@ -109,9 +120,8 @@ async function main() {
     deployedAt: new Date().toISOString()
   };
 
-  const filePath = path.join(process.cwd(), "deployed-addresses.json");
-  fs.writeFileSync(filePath, JSON.stringify(deploymentData, null, 2));
-  console.log(`\n📄 배포 주소가 저장되었습니다: ${filePath}`);
+  fs.writeFileSync(filePath, JSON.stringify(finalDeploymentData, null, 2));
+  console.log(`\n📄 배포 주소가 업데이트되었습니다: ${filePath}`);
 
   console.log("\n--- 배포 결과 ---");
   console.log(`EntryPoint: ${entryPointAddress}`);
@@ -122,7 +132,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("\n❌ 결국 실패:");
+  console.error("\n❌ 배포 중 치명적 오류 발생:");
   console.error(error.message);
   process.exit(1);
 });
