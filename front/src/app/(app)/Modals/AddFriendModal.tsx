@@ -43,14 +43,14 @@ export default function AddFriendModal({ isOpen, onClose }: AddFriendModalProps)
   };
 
   const handleClick = () => {
-    toast.success('친구가 추가되었습니다.');
+    toast.success('구성원이 추가되었습니다.');
   };
 
   return (
     <S.Overlay onClick={handleClose}>
       <S.ModalContainer onClick={(e) => e.stopPropagation()}>
         <S.Header>
-          친구 추가
+          구성원 추가
           <S.CloseButton onClick={handleClose}>
             <X size={20} />
           </S.CloseButton>
@@ -78,7 +78,7 @@ export default function AddFriendModal({ isOpen, onClose }: AddFriendModalProps)
             취소
           </S.Button>
           <S.Button $variant="confirm" disabled={!isSearched} onClick={handleClick}>
-            친구 추가하기
+            구성원 추가하기
           </S.Button>
         </S.ButtonGroup>
       </S.ModalContainer>

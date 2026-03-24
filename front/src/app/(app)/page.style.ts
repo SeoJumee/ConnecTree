@@ -38,6 +38,7 @@ export const RightSidePanel = styled.div`
   max-height: calc(100dvh - 88px);
   overflow-y: auto;
   backdrop-filter: blur(0px);
+  user-select: none;
   /* overscroll-behavior: contain; */
 
   &::-webkit-scrollbar {
@@ -45,10 +46,18 @@ export const RightSidePanel = styled.div`
   }
 `;
 
-export const CustomizerContainer = styled.div`
+export const LeftControlStack = styled.div`
   position: absolute;
   bottom: 2rem;
   left: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  z-index: 999;
+`;
+
+export const CustomizerContainer = styled.div`
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
   padding: 1.5rem;
@@ -58,35 +67,93 @@ export const CustomizerContainer = styled.div`
   flex-direction: column;
   gap: 1.25rem;
   pointer-events: auto;
-  z-index: 999;
   width: min(220px, calc(100vw - 4rem));
+  user-select: none;
+`;
+
+export const FocusMyTreeButton = styled.button`
+  width: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  color: #166534;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(134, 239, 172, 0.8);
+  }
 `;
 
 export const HeaderBar = styled.div`
   width: var(--card-width);
   display: flex;
   align-items: center;
+  gap: 0.35rem;
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 3rem;
-  padding: 0.35rem;
+  border-radius: 1.25rem;
+  padding: 0.5rem;
+  overflow: hidden;
   pointer-events: auto;
+`;
+
+export const TabScroller = styled.div`
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 0 0.2rem 0.35rem;
 `;
 
 export const TabsScrollArea = styled.div`
   display: flex;
   align-items: center;
-  flex: 1;
   overflow-x: auto;
-  padding: 0 0.5rem;
-  gap: 0.25rem;
+  width: 100%;
+  padding: 0 0.2rem;
+  box-sizing: border-box;
 
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.9) transparent;
 
   &::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  &::-webkit-scrollbar-button {
     display: none;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 0 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.9);
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
   }
 
   & > button {
@@ -100,7 +167,7 @@ export const TabButton = styled.button<{ $isActive: boolean }>`
   justify-content: center;
   white-space: nowrap;
   padding: 0.5rem 1rem;
-  border-radius: 2rem;
+  border-radius: 1rem;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
@@ -119,13 +186,14 @@ export const TabCount = styled.span<{ $isActive: boolean }>`
 `;
 
 export const AddGroupButton = styled.button`
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   background-color: #16a34a;
   color: white;
   padding: 0.85rem 1.25rem;
-  border-radius: 2rem;
+  border-radius: 1.25rem;
   font-weight: 700;
   border: none;
   cursor: pointer;
@@ -260,6 +328,7 @@ export const IdValue = styled.span`
   font-weight: 700;
   color: #334155;
   font-family: monospace;
+  user-select: text;
 `;
 
 export const CopyIconButton = styled.button`
@@ -296,14 +365,42 @@ export const SearchInput = styled.input`
   border: none;
   outline: none;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 500;
   width: 100%;
+  background: transparent;
 `;
 
 export const UserListCard = styled(FloatingCard)`
-  padding: 0.5rem 0;
+  padding: 0.45rem 0.4rem 0.45rem 0.75rem;
+  overflow: hidden;
+`;
+
+export const UserListScrollArea = styled.div`
   max-height: 240px;
   overflow-y: auto;
+  padding: 0.2rem 0.45rem 0.2rem 0;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.9) transparent;
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 12px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.9);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
 `;
 
 export const UserList = styled.div`
@@ -315,7 +412,7 @@ export const UserItem = styled.div`
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.8rem 1.5rem;
+  padding: 0.8rem 1.1rem 0.8rem 0.75rem;
   cursor: pointer;
   transition: background-color 0.2s ease;
   &:hover {
@@ -324,6 +421,7 @@ export const UserItem = styled.div`
 `;
 
 export const UserAvatar = styled.div`
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
