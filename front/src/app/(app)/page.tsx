@@ -14,6 +14,7 @@ import {
   UserPlus,
   User,
   Copy,
+  Plus,
 } from 'lucide-react';
 import Environment from '@/components/3D/Environment';
 import Bunny from '@/components/3D/Bunny';
@@ -22,6 +23,9 @@ import Tree from '@/components/3D/Tree/Tree';
 
 import * as S from './page.style';
 import { toast } from 'react-toastify';
+
+import AddGroupModal from './Modals/AddGroupModal';
+import AddFriendModal from './Modals/AddFriendModal';
 
 export const TREE_COLORS = {
   green: '#5EBA7D',
@@ -34,7 +38,6 @@ export const TREE_COLORS = {
   pink: '#FF8EBD',
 } as const;
 
-// 1. Mock Data를 컴포넌트 외부로 분리 (렌더링 성능 최적화)
 const INITIAL_USERS = {
   me: { id: 'me', name: '나의 나무', color: TREE_COLORS.green, type: 1 },
   f2: { id: 'f2', name: '김철수', color: TREE_COLORS.blue, type: 2 },
@@ -56,6 +59,11 @@ const INITIAL_CATEGORIES = {
   회사: ['me'],
   스터디: ['me'],
 };
+
+const MOCK_WALLETS = [
+  { id: 1, title: '우리 가족 첫 해외여행', date: '2026-12-25' },
+  { id: 2, title: '제주도 한 달 살기', date: '2026-08-15' },
+];
 
 const generateSafeForestLayout = (ids: string[]) => {
   const TREE_MIN_DIST = 50;
@@ -138,15 +146,17 @@ function CameraController({
 
 export default function App() {
   const [subTab, setSubTab] = useState('가족');
-
-  // 2. useState 초기값에 바로 Mock Data를 할당해서 useEffect 에러 해결
   const [users, setUsers] = useState<any>(INITIAL_USERS);
   const [categories] = useState<Record<string, string[]>>(INITIAL_CATEGORIES);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [camTarget, setCamTarget] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [myFriendId] = useState('FOREST-7729-JS');
+
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+  const [isFriendModalOpen, setIsFriendModalOpen] = useState(false);
+  const [currentWalletIdx, setCurrentWalletIdx] = useState(0);
+  const totalWalletPages = MOCK_WALLETS.length + 1;
 
   const { currentNodes, forestRadius } = useMemo(() => {
     if (!categories[subTab]) return { currentNodes: [], forestRadius: 0 };
@@ -159,6 +169,12 @@ export default function App() {
   const handleCopyId = () => {
     navigator.clipboard.writeText(myFriendId);
     toast.success('아이디가 복사되었습니다!');
+  };
+
+  const handleTabChange = (cat: string) => {
+    setSubTab(cat);
+    setCamTarget(null);
+    setCurrentWalletIdx(0);
   };
 
   const handleSearch = (e: React.FormEvent) => {
@@ -229,21 +245,24 @@ export default function App() {
 
       <S.RightSidePanel>
         <S.HeaderBar>
-          <S.TabsScrollArea>
+          <S.TabsScrollArea
+            onWheel={(e) => {
+              if (e.deltaY !== 0) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+          >
             {Object.keys(categories).map((cat) => (
               <S.TabButton
                 key={cat}
                 $isActive={subTab === cat}
-                onClick={() => {
-                  setSubTab(cat);
-                  setCamTarget(null);
-                }}
+                onClick={() => handleTabChange(cat)}
               >
                 {cat} <S.TabCount $isActive={subTab === cat}>{categories[cat].length}</S.TabCount>
               </S.TabButton>
             ))}
           </S.TabsScrollArea>
-          <S.AddGroupButton>
+          <S.AddGroupButton onClick={() => setIsGroupModalOpen(true)}>
             <Users size={16} /> 그룹 추가
           </S.AddGroupButton>
         </S.HeaderBar>
@@ -251,20 +270,45 @@ export default function App() {
         <S.FloatingCard>
           <S.WalletHeader>{subTab} 그룹의 공동 지갑</S.WalletHeader>
           <S.WalletContent>
-            <ChevronLeft size={20} color="#cbd5e1" cursor="pointer" />
-            <S.WalletInfo>
-              <S.WalletTitle>우리 가족 첫 해외여행</S.WalletTitle>
-              <S.WalletDate>목표일: 2026-12-25</S.WalletDate>
-            </S.WalletInfo>
-            <ChevronRight size={20} color="#cbd5e1" cursor="pointer" />
+            <ChevronLeft
+              size={24}
+              color={currentWalletIdx === 0 ? '#f1f5f9' : '#cbd5e1'}
+              cursor={currentWalletIdx === 0 ? 'default' : 'pointer'}
+              onClick={() => setCurrentWalletIdx((p) => Math.max(0, p - 1))}
+            />
+
+            <S.CarouselView>
+              {currentWalletIdx < MOCK_WALLETS.length ? (
+                <S.WalletInfo>
+                  <S.WalletTitle>{MOCK_WALLETS[currentWalletIdx].title}</S.WalletTitle>
+                  <S.WalletDate>목표일: {MOCK_WALLETS[currentWalletIdx].date}</S.WalletDate>
+                </S.WalletInfo>
+              ) : (
+                <S.AddWalletView>
+                  <S.AddWalletText>{subTab} 그룹의 공동 지갑 만들기</S.AddWalletText>
+                  <S.AddWalletIconWrapper>
+                    <Plus size={16} color="#cbd5e1" strokeWidth={3} />
+                  </S.AddWalletIconWrapper>
+                </S.AddWalletView>
+              )}
+            </S.CarouselView>
+
+            <ChevronRight
+              size={24}
+              color={currentWalletIdx === totalWalletPages - 1 ? '#f1f5f9' : '#cbd5e1'}
+              cursor={currentWalletIdx === totalWalletPages - 1 ? 'default' : 'pointer'}
+              onClick={() => setCurrentWalletIdx((p) => Math.min(totalWalletPages - 1, p + 1))}
+            />
           </S.WalletContent>
+
           <S.PaginationDots>
-            <S.Dot $active /> <S.Dot /> <S.Dot />
-            <span style={{ color: '#cbd5e1', fontSize: '12px', marginLeft: '4px' }}>+</span>
+            {MOCK_WALLETS.map((_, idx) => (
+              <S.Dot key={idx} $active={idx === currentWalletIdx} />
+            ))}
+            <S.PlusDot $active={currentWalletIdx === totalWalletPages - 1}>+</S.PlusDot>
           </S.PaginationDots>
         </S.FloatingCard>
 
-        {/* 내 친구 추가 아이디 카드 */}
         <S.MyIdCard>
           <S.IdSection>
             <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
@@ -285,7 +329,12 @@ export default function App() {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </S.SearchForm>
-          <UserPlus size={20} color="#16a34a" cursor="pointer" />
+          <UserPlus
+            size={20}
+            color="#16a34a"
+            cursor="pointer"
+            onClick={() => setIsFriendModalOpen(true)}
+          />
         </S.SearchCard>
 
         <S.UserListCard>
@@ -358,6 +407,9 @@ export default function App() {
           {isSaving ? '저장 중...' : '설정 저장하기'}
         </S.SaveButton>
       </S.CustomizerContainer>
+
+      <AddGroupModal isOpen={isGroupModalOpen} onClose={() => setIsGroupModalOpen(false)} />
+      <AddFriendModal isOpen={isFriendModalOpen} onClose={() => setIsFriendModalOpen(false)} />
     </S.Container>
   );
 }
