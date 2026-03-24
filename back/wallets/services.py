@@ -35,6 +35,7 @@ factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_
 def create_wallet(user, user_password) -> Wallet:
     """
     유저 객체를 받아 EOA와 CA를 생성하고 DB에 저장 후 Wallet 객체를 반환합니다.
+    개인 지갑은 threshold=1 (단일 서명).
     """
     new_eoa = Account.create()
     private_key = new_eoa.key.hex()
@@ -44,22 +45,23 @@ def create_wallet(user, user_password) -> Wallet:
 
     salt = secrets.randbits(256)
     owners = [eoa_address]
-    
-    ca_address = factory_contract.functions.getAddress(owners, salt).call()
+    threshold = 1
+
+    ca_address = factory_contract.functions.getAddress(owners, threshold, salt).call()
 
     wallet = Wallet.objects.create(
         wallet_address=ca_address,
         type='PERSONAL',
         salt=str(salt),
-        is_deployed=False
+        is_deployed=False,
     )
 
     WalletMember.objects.create(
         wallet=wallet,
         user=user,
         signer_address=eoa_address,
-        encrypted_priv_key=encrypted_keystore,
-        role='OWNER'
+        encrypted_priv_key=json.dumps(encrypted_keystore),
+        role='OWNER',
     )
 
     return wallet

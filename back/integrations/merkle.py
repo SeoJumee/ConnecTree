@@ -120,12 +120,13 @@ def process_merkle_batch() -> str | None:
 
     cids = [c.cid for c in pending]
     merkle_root = compute_merkle_root(cids)
+    master_cid = sorted(cids)[-1]  # 정렬 후 마지막 CID를 대표 master CID로 사용
     logger.info("머클루트 계산 완료: %s (CID %d개)", merkle_root, len(cids))
 
     # Step 4: 온체인 제출 시도
     try:
         from integrations.blockchain.contracts import submit_merkle_root
-        tx_hash = submit_merkle_root(merkle_root=merkle_root)
+        tx_hash = submit_merkle_root(merkle_root=merkle_root, master_cid=master_cid)
         logger.info("온체인 제출 완료: tx=%s", tx_hash)
     except Exception as e:
         logger.warning("온체인 제출 실패 (DB만 업데이트): %s", e)

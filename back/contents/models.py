@@ -20,12 +20,8 @@ class SyncStatus(models.TextChoices):
 
 class ContentRole(models.TextChoices):
     OWNER = 'OWNER', '소유자'
-
-class ContentVisibility(models.TextChoices):
-    PUBLIC = 'PUBLIC', '전체공개'
-    PRIVATE = 'PRIVATE', '비공개'
-    RELATIONSHIP = 'RELATIONSHIP', '관계공개'
-    SPECIFIC = 'SPECIFIC', '특정공개'
+    RECEIVER = 'RECEIVER', '수신자'
+    VIEWER = 'VIEWER', '조회자'
 
 class ContentVisibility(models.TextChoices):
     PUBLIC = 'PUBLIC', '전체공개'
