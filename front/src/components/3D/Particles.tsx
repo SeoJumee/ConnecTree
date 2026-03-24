@@ -1,20 +1,19 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
 export default function Particles({ count = 1000 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
-
-  const [dummy] = useState(() => new THREE.Object3D());
+  const dummyRef = useRef(new THREE.Object3D());
 
   const [particles] = useState(() => {
     return Array.from({ length: count }, () => ({
       x: Math.random() * 1600 - 800,
       y: Math.random() * 600,
       z: Math.random() * 1600 - 800,
-      speedY: Math.random() * 0.5 + 1,
-      speedX: (Math.random() - 0.2) * 0.2,
-      speedZ: (Math.random() - 0.5) * 0.2,
+      speedY: Math.random() * 0.2 + 0.35,
+      speedX: (Math.random() - 0.2) * 0.08,
+      speedZ: (Math.random() - 0.5) * 0.08,
       rotSpeed: (Math.random() - 0.5) * 0.15,
       swayFreq: Math.random() * 0.8 + 0.3,
       swayAmp: Math.random() * 0.2 + 0.1,
@@ -25,8 +24,27 @@ export default function Particles({ count = 1000 }) {
     }));
   });
 
+  useEffect(() => {
+    if (!meshRef.current) return;
+
+    const mesh = meshRef.current;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    particles.forEach((p, i) => {
+      dummyRef.current.position.set(p.x, p.y, p.z);
+      dummyRef.current.rotation.set(p.rx, p.ry, p.rz);
+      dummyRef.current.updateMatrix();
+      mesh.setMatrixAt(i, dummyRef.current.matrix);
+      mesh.setColorAt(i, p.color);
+    });
+
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [particles]);
+
   useFrame(({ clock }) => {
     if (!meshRef.current) return;
+    const mesh = meshRef.current;
     const time = clock.getElapsedTime();
 
     particles.forEach((p, i) => {
@@ -43,15 +61,13 @@ export default function Particles({ count = 1000 }) {
         p.z = Math.random() * 1600 - 800;
       }
 
-      dummy.position.set(p.x, p.y, p.z);
-      dummy.rotation.set(p.rx, p.ry, p.rz);
-      dummy.updateMatrix();
-      meshRef.current!.setMatrixAt(i, dummy.matrix);
-      meshRef.current!.setColorAt(i, p.color);
+      dummyRef.current.position.set(p.x, p.y, p.z);
+      dummyRef.current.rotation.set(p.rx, p.ry, p.rz);
+      dummyRef.current.updateMatrix();
+      mesh.setMatrixAt(i, dummyRef.current.matrix);
     });
 
-    meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) meshRef.current.instanceColor.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
   });
 
   return (

@@ -11,7 +11,7 @@ export default function Bunny() {
 
   const [initialJumpData] = useState(() => ({
     jump: 0,
-    speed: 0.05 + Math.random() * 0.05,
+    speed: 0.045 + Math.random() * 0.02,
     dir: Math.random() * Math.PI * 2,
   }));
   const jumpData = useRef(initialJumpData);
@@ -21,8 +21,8 @@ export default function Bunny() {
     const data = jumpData.current;
     data.jump += data.speed;
     group.current.position.y = Math.abs(Math.sin(data.jump)) * 10;
-    group.current.position.x += Math.cos(data.dir) * 2;
-    group.current.position.z += Math.sin(data.dir) * 2;
+    group.current.position.x += Math.cos(data.dir) * 0.8;
+    group.current.position.z += Math.sin(data.dir) * 0.8;
 
     if (Math.abs(group.current.position.x) > 600 || Math.abs(group.current.position.z) > 600) {
       data.dir += Math.PI;
