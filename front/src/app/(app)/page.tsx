@@ -177,16 +177,23 @@ export default function App() {
     setCurrentWalletIdx(0);
   };
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
     if (!searchQuery.trim() || !users) return;
-    const targetUser = Object.values(users).find((u: any) => u.name.includes(searchQuery));
-    const targetNode = currentNodes.find((n: any) => n.id === targetUser?.id);
-    if (targetNode) {
-      setCamTarget({
-        pos: new THREE.Vector3(targetNode.x + 200, 150, targetNode.z + 200),
-        lookAt: new THREE.Vector3(targetNode.x, 20, targetNode.z),
-      });
+
+    const userList = Object.values(users) as any[];
+    const targetUser = userList.find((u) => u?.name?.includes(searchQuery));
+
+    if (targetUser && targetUser.id) {
+      const targetNode = currentNodes.find((n: any) => n.id === targetUser.id);
+
+      if (targetNode) {
+        setCamTarget({
+          pos: new THREE.Vector3(targetNode.x + 200, 150, targetNode.z + 200),
+          lookAt: new THREE.Vector3(targetNode.x, 20, targetNode.z),
+        });
+      }
     }
   };
 
