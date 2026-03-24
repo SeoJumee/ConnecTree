@@ -32,6 +32,20 @@ node {
                 checkout scm
             }
 
+            stage('Prepare .env') {
+                echo "⚙️ 환경 변수 파일(.env) 세팅 중"
+                sh """
+                # 1. 기존에 남아있을지 모르는 파일들 싹 청소
+                rm -rf .env front/.env
+                
+                # 2. docker-compose가 읽을 최상위 폴더에 복사
+                cp '${ENV_FILE}' .env
+                
+                # 3. 🌟 프론트엔드 도커가 빌드할 때 읽을 수 있도록 프론트 폴더 안에도 복사
+                cp '${ENV_FILE}' front/.env
+                """
+            }
+
             stage('Build Check') {
                 echo "🛠️ 전체 이미지 빌드 테스트 중..."
                 sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
@@ -42,9 +56,6 @@ node {
                     echo "🚢 실서버 배포를 시작합니다."
                     
                     sh """
-                    rm -rf .env
-                    cp '${ENV_FILE}' .env
-                    
                     COMPOSE_PROJECT_NAME=${PROJ_NAME} \
                     NGINX_PORT=${PORT} \
                     NGINX_SSL_PORT=${SSL_PORT} \
