@@ -13,6 +13,7 @@ class Migration(migrations.Migration):
         ('connections', '0001_initial'),
         ('vaults', '0001_initial'),
         ('wallets', '0001_initial'),
+        ('relayer', '0001_initial'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -20,7 +21,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='assetaccount',
             name='network',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='wallets.network'),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='relayer.network'),
         ),
         migrations.AddField(
             model_name='assetaccount',
