@@ -13,14 +13,15 @@ node {
     def isTargetBranch = (TARGET_BR == 'main' || TARGET_BR == 'dev')
     def shouldDeploy = isPush && isTargetBranch
 
+    def ENV_CRED_ID = (TARGET_BR == 'main') ? 'connectree-env-main' : 'connectree-env-dev'
+
     try {
         updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'running')
 
         withCredentials([
-            file(credentialsId: 'connectree-env', variable: 'ENV_FILE'),
+            file(credentialsId: ENV_CRED_ID, variable: 'ENV_FILE'),
             string(credentialsId: 'mattermost-webhook-url', variable: 'MATTERMOST_HOOK')
         ]) {
-
             stage('Setting Environment') {
                 echo "📢 실행 브랜치: ${TARGET_BR}"
                 echo "📂 프로젝트명: ${PROJ_NAME}"

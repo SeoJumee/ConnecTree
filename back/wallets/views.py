@@ -1,41 +1,52 @@
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
 
-from . import selectors, services
-from .serializers import WalletCreateSerializer, WalletSerializer
+from wallets.serializers import RegisterSessionKeySerializer
+from wallets.services import authorize_service
+from wallets.permissions import HasWalletPermission
 
-
-def _success(data, message, status_code=status.HTTP_200_OK):
-    return Response({"status": "success", "data": data, "message": message}, status=status_code)
-
-
-def _error(error_code, message, status_code=status.HTTP_400_BAD_REQUEST):
-    return Response({"status": "error", "error_code": error_code, "message": message}, status=status_code)
-
-
-class WalletView(APIView):
+class AuthorizeView(APIView):
     """
-    POST /api/v1/wallets   — 지갑 생성
-    GET  /api/v1/wallets   — 내 지갑 목록
+    스마트 계정의 권한(세션 키 등)을 설정하기 위해 
+    사용자의 본 키로 UserOperation에 서명하여 전송하는 API.
+    개인 및 공동 서명 지갑의 권한 부여 로직을 통합 관리하는 엔드포인트입니다.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasWalletPermission]
 
-    def get(self, request):
-        wallets = selectors.get_my_wallets(user=request.user)
-        return _success(WalletSerializer(wallets, many=True).data, "지갑 목록 조회 완료")
+    def post(self, request, *args, **kwargs):
+        # 데이터 검증 (기존 시리얼라이저 활용)
+        serializer = RegisterSessionKeySerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    def post(self, request):
-        serializer = WalletCreateSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        password = validated_data.get("password")
+        session_key_address = validated_data.get("session_key_address")
+        duration_hours = validated_data.get("duration_hours", 1)
 
-        wallet = services.create_wallet(
-            user=request.user,
-            user_password=serializer.validated_data['password'],
-        )
-        return _success(
-            WalletSerializer(wallet).data,
-            "지갑 생성 완료",
-            status.HTTP_201_CREATED,
-        )
+        try:
+            # 서비스 레이어 호출 (Authorize 개념으로 통합)
+            user_op_hash = authorize_service(
+                user=request.user,
+                password=password,
+                session_key_address=session_key_address,
+                duration_hours=duration_hours
+            )
+
+            # 성공 응답
+            return Response({
+                "message": "권한 부여(Authorize) 요청이 번들러에게 성공적으로 전송되었습니다.",
+                "user_op_hash": user_op_hash
+            }, status=status.HTTP_202_ACCEPTED)
+
+        except ValueError as e:
+            # 비밀번호 불일치 등
+            return Response({"error": str(e)}, status=status.HTTP_401_UNAUTHORIZED)
+        except Exception as e:
+            # 기타 에러
+            return Response({
+                "error": "권한 부여 처리 중 서버 오류가 발생했습니다.",
+                "details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
