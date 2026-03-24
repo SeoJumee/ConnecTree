@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-RUN apt-get update && apt-get install -y curl && \
+RUN apt-get update && apt-get install -y curl build-essential python3 make g++ && \
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
     apt-get install -y nodejs && \
     rm -rf /var/lib/apt/lists/*
@@ -16,7 +16,7 @@ COPY . .
 RUN cd blockchain && \
     npm install && \
     touch .env && \
-    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
+    SSAFY_RPC_URL=https://rpc.ssafy-blockchain.com npx hardhat compile
 
 ENV PATH="/app/.venv/bin:$PATH"
 
