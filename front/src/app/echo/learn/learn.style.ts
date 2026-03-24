@@ -17,6 +17,7 @@ export const BackButton = styled.button`
   ${({ theme }) => theme.typography.body2};
   padding: 0;
   margin-bottom: 1rem;
+  white-space: nowrap;
 
   &:hover {
     color: ${({ theme }) => theme.colors.gray700};
@@ -27,12 +28,13 @@ export const PageTitle = styled.h1`
   ${({ theme }) => theme.typography.h3};
   color: ${({ theme }) => theme.colors.gray900};
   margin-bottom: 0.25rem;
+  ${({ theme }) => theme.util.truncate()}
 `;
 
 export const PageDescription = styled.p`
   ${({ theme }) => theme.typography.body2};
   color: ${({ theme }) => theme.colors.gray400};
-  margin-bottom: 1rem;
+  ${({ theme }) => theme.util.truncate()}
 `;
 
 export const ProgressWrapper = styled.div`
@@ -40,7 +42,7 @@ export const ProgressWrapper = styled.div`
   align-items: center;
   gap: 0.75rem;
   position: sticky;
-  top: 4rem;
+  top: 3.5rem;
   z-index: 10;
   background-color: ${({ theme }) => theme.colors.white ?? '#ffffff'};
   padding: 0.75rem 0;
@@ -80,12 +82,14 @@ export const SectionTitle = styled.h2`
   ${({ theme }) => theme.typography.h5};
   color: ${({ theme }) => theme.colors.gray900};
   margin-bottom: 0.25rem;
+  ${({ theme }) => theme.util.truncate()}
 `;
 
 export const SectionDescription = styled.p`
   ${({ theme }) => theme.typography.caption};
   color: ${({ theme }) => theme.colors.gray400};
   margin-bottom: 1rem;
+  ${({ theme }) => theme.util.truncate()}
 `;
 
 export const SentenceList = styled.div`
@@ -94,7 +98,7 @@ export const SentenceList = styled.div`
   gap: 0.75rem;
 `;
 
-export const SentenceCard = styled.div<{ $status: 'idle' | 'recording' | 'recorded' | 'playing' }>`
+export const SentenceCard = styled.div<{ $status: 'idle' | 'recording' | 'recorded' | 'playing' | 'paused' }>`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -124,6 +128,13 @@ export const SentenceCard = styled.div<{ $status: 'idle' | 'recording' | 'record
       background-color: #ffffff;
       border-color: ${theme.colors.gray100};
     `}
+
+  ${({ $status, theme }) =>
+    $status === 'paused' &&
+    css`
+      background-color: ${theme.colors.green50};
+      border-color: ${theme.colors.green100};
+    `}
 `;
 
 export const SentenceLeft = styled.div`
@@ -131,9 +142,10 @@ export const SentenceLeft = styled.div`
   align-items: center;
   gap: 0.75rem;
   flex: 1;
+  min-width: 0;
 `;
 
-export const StatusIcon = styled.div<{ $status: 'idle' | 'recording' | 'recorded' | 'playing' }>`
+export const StatusIcon = styled.div<{ $status: 'idle' | 'recording' | 'recorded' | 'playing' | 'paused' }>`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -147,6 +159,12 @@ export const StatusIcon = styled.div<{ $status: 'idle' | 'recording' | 'recorded
 
   ${({ $status, theme }) =>
     $status === 'playing' &&
+    css`
+      color: ${theme.colors.green900};
+    `}
+
+  ${({ $status, theme }) =>
+    $status === 'paused' &&
     css`
       color: ${theme.colors.green900};
     `}
@@ -174,6 +192,13 @@ export const RecordingDot = styled.div`
 export const SentenceText = styled.span`
   ${({ theme }) => theme.typography.body2};
   color: ${({ theme }) => theme.colors.gray700};
+  ${({ theme }) => theme.util.truncate()}
+`;
+
+export const SentenceMeta = styled.span`
+  ${({ theme }) => theme.typography.caption};
+  color: ${({ theme }) => theme.colors.error500};
+  white-space: nowrap;
 `;
 
 export const Controls = styled.div`
@@ -194,6 +219,11 @@ export const IconButton = styled.button<{ $variant?: 'default' | 'recording' | '
   border: none;
   cursor: pointer;
   transition: all 150ms;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 
   ${({ $variant, theme }) => {
     switch ($variant) {
@@ -228,7 +258,7 @@ export const IconButton = styled.button<{ $variant?: 'default' | 'recording' | '
   }}
 `;
 
-export const MicButton = styled.button<{ $isActive?: boolean }>`
+export const MicButton = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -238,25 +268,17 @@ export const MicButton = styled.button<{ $isActive?: boolean }>`
   border: none;
   cursor: pointer;
   transition: all 150ms;
+  background-color: ${({ theme }) => theme.colors.gray100};
+  color: ${({ theme }) => theme.colors.gray400};
 
-  ${({ $isActive, theme }) =>
-    $isActive
-      ? css`
-          background-color: ${theme.colors.success500};
-          color: #ffffff;
+  &:hover {
+    background-color: ${({ theme }) => theme.colors.gray200};
+  }
 
-          &:hover {
-            background-color: ${theme.colors.success600};
-          }
-        `
-      : css`
-          background-color: ${theme.colors.gray100};
-          color: ${theme.colors.gray400};
-
-          &:hover {
-            background-color: ${theme.colors.gray200};
-          }
-        `}
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 `;
 
 export const BottomBar = styled.div`
@@ -267,6 +289,11 @@ export const BottomBar = styled.div`
   align-items: center;
   justify-content: flex-end;
   gap: 1rem;
+
+  @media (max-width: 640px) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
 `;
 
 export const CancelButton = styled.button`

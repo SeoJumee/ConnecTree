@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -158,6 +158,19 @@ export default function App() {
   const [currentWalletIdx, setCurrentWalletIdx] = useState(0);
   const totalWalletPages = MOCK_WALLETS.length + 1;
 
+  useEffect(() => {
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, []);
+
   const { currentNodes, forestRadius } = useMemo(() => {
     if (!categories[subTab]) return { currentNodes: [], forestRadius: 0 };
     const nodes = generateSafeForestLayout(categories[subTab]);
@@ -222,6 +235,7 @@ export default function App() {
     <S.Container>
       <S.CanvasWrapper>
         <Canvas
+          dpr={[1, 1.5]}
           camera={{ position: [800, 600, 800], fov: 40, far: 50000 }}
           shadows
           onPointerDown={() => setCamTarget(null)}
@@ -410,7 +424,9 @@ export default function App() {
           </S.ColorContainer>
         </S.CustomizerSection>
         <S.SaveButton onClick={handleSave} disabled={isSaving}>
-          <Save size={16} style={{ marginRight: '8px' }} />
+          <S.SaveIconSlot>
+            <Save size={16} />
+          </S.SaveIconSlot>
           {isSaving ? '저장 중...' : '설정 저장하기'}
         </S.SaveButton>
       </S.CustomizerContainer>

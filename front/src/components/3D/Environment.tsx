@@ -255,7 +255,7 @@ export default function Environment() {
         position={[200, 800, 200]}
         intensity={1.5}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
       />
       <group position={[500, 250, -500]}>
         <mesh>

@@ -1,81 +1,224 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
-import { ArrowLeft, Mic, Square, Play, RotateCcw, Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, Mic, Pause, Play, RotateCcw, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import * as S from './learn.style';
-import ExitModal from './ExitModal';
-import { CenteredPageWrapper } from '@/components/common/common.style';
-import type { SentenceStatus, SentenceSection } from './learn.type';
 import { toast } from 'react-toastify';
+import { CenteredPageWrapper } from '@/components/common/common.style';
+import ExitModal from './ExitModal';
+import * as S from './learn.style';
+import type { SentenceSection, SentenceStatus } from './learn.type';
 
 const initialSections: SentenceSection[] = [
   {
-    title: '편안한 일상 대화',
-    description: '가까운 사람과 이야기하듯 자연스럽게 읽어주세요.',
+    title: '일상 대화 문장',
+    description: '편하게 말하듯 읽어 주세요. 자연스러운 억양을 수집하는 구간입니다.',
     sentences: [
-      { text: '안녕하세요. 만나서 반갑습니다.', status: 'idle' },
-      { text: '오늘 날씨가 참 맑고 따뜻하네요.', status: 'idle' },
-      { text: '점심 식사는 맛있게 하셨나요?', status: 'idle' },
-      { text: '저는 방금 따뜻한 커피를 한 잔 마셨어요.', status: 'idle' },
-      { text: '주말에는 보통 집에서 영화를 보거나 책을 읽습니다.', status: 'idle' },
-      { text: '이번 주말에는 근처 공원으로 산책을 나갈까 해요.', status: 'idle' },
+      { text: '안녕하세요. 오늘 하루는 어떻게 보내고 계신가요?', status: 'idle' },
+      { text: '식사는 하셨어요? 따뜻한 한 끼 챙겨 드세요.', status: 'idle' },
+      { text: '잠시 쉬었다가 다시 시작해도 괜찮아요.', status: 'idle' },
+      { text: '저녁에는 산책을 하며 천천히 생각을 정리하곤 해요.', status: 'idle' },
+      { text: '좋은 소식이 있으면 가장 먼저 가족에게 전하고 싶어요.', status: 'idle' },
+      { text: '오늘 들은 음악이 오래 기억에 남을 것 같아요.', status: 'idle' },
     ],
   },
   {
-    title: '차분한 내레이션',
-    description: '오디오북을 낭독하듯 또박또박 읽어주세요.',
+    title: '또렷한 발음 문장',
+    description: '조금 더 분명하고 또박또박 읽어 주세요. 모델 안정화에 도움을 줍니다.',
     sentences: [
-      { text: '인공지능 기술은 우리 삶의 많은 부분을 변화시키고 있습니다.', status: 'idle' },
-      { text: '대한민국의 수도는 서울이며, 다양한 문화가 공존하는 도시입니다.', status: 'idle' },
-      { text: '경제 성장률은 전년 대비 이 점 오 퍼센트 증가했습니다.', status: 'idle' },
-      { text: '주말에는 보통 집에서 영화를 보거나 책을 읽습니다.', status: 'idle' },
-      { text: '이번 주말에는 근처 공원으로 산책을 나갈까 해요.', status: 'idle' },
+      { text: '인공지능 기술은 다양한 산업의 업무 방식을 빠르게 바꾸고 있습니다.', status: 'idle' },
+      { text: '작은 차이도 반복해서 기록하면 중요한 패턴으로 이어질 수 있습니다.', status: 'idle' },
+      { text: '정확한 발음과 일정한 속도는 음성 학습 품질을 높여 줍니다.', status: 'idle' },
+      { text: '주말 오후에는 햇빛이 잘 드는 창가에서 책을 읽는 편입니다.', status: 'idle' },
+      { text: '이번 달 목표는 무리하지 않고 꾸준히 해내는 것입니다.', status: 'idle' },
     ],
   },
 ];
+
+type SentencePosition = {
+  sectionIdx: number;
+  sentenceIdx: number;
+};
+
+const formatDuration = (seconds: number) => {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const remainingSeconds = String(seconds % 60).padStart(2, '0');
+  return `${minutes}:${remainingSeconds}`;
+};
 
 const VoiceLearnPage = () => {
   const router = useRouter();
   const [sections, setSections] = useState<SentenceSection[]>(initialSections);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [currentlyRecording, setCurrentlyRecording] = useState<{
-    sectionIdx: number;
-    sentenceIdx: number;
-  } | null>(null);
-  const [currentlyPlaying, setCurrentlyPlaying] = useState<{
-    sectionIdx: number;
-    sentenceIdx: number;
-  } | null>(null);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const [currentlyRecording, setCurrentlyRecording] = useState<SentencePosition | null>(null);
+  const [currentlyPlaying, setCurrentlyPlaying] = useState<SentencePosition | null>(null);
+  const [isPlaybackPaused, setIsPlaybackPaused] = useState(false);
+  const [recordingElapsedSeconds, setRecordingElapsedSeconds] = useState(0);
   const [showExitModal, setShowExitModal] = useState(false);
 
+  const revokeAudioUrl = useCallback((audioUrl?: string) => {
+    if (!audioUrl) return;
+    if (objectUrlsRef.current.has(audioUrl)) {
+      URL.revokeObjectURL(audioUrl);
+      objectUrlsRef.current.delete(audioUrl);
+    }
+  }, []);
+
   const updateSentenceStatus = useCallback(
-    (sectionIdx: number, sentenceIdx: number, status: SentenceStatus, audioUrl?: string) => {
+    (
+      sectionIdx: number,
+      sentenceIdx: number,
+      status: SentenceStatus,
+      options?: { audioUrl?: string; clearAudioUrl?: boolean },
+    ) => {
       setSections((prev) =>
         prev.map((section, sIdx) =>
           sIdx === sectionIdx
             ? {
                 ...section,
-                sentences: section.sentences.map((s, idx) =>
-                  idx === sentenceIdx
-                    ? { ...s, status, ...(audioUrl !== undefined ? { audioUrl } : {}) }
-                    : s,
-                ),
+                sentences: section.sentences.map((sentence, idx) => {
+                  if (idx !== sentenceIdx) {
+                    return sentence;
+                  }
+
+                  const nextAudioUrl =
+                    options?.audioUrl !== undefined
+                      ? options.audioUrl
+                      : options?.clearAudioUrl
+                        ? undefined
+                        : sentence.audioUrl;
+
+                  if (
+                    options?.audioUrl !== undefined &&
+                    sentence.audioUrl &&
+                    sentence.audioUrl !== options.audioUrl
+                  ) {
+                    revokeAudioUrl(sentence.audioUrl);
+                  }
+
+                  if (options?.audioUrl) {
+                    objectUrlsRef.current.add(options.audioUrl);
+                  }
+
+                  if (options?.clearAudioUrl && sentence.audioUrl) {
+                    revokeAudioUrl(sentence.audioUrl);
+                  }
+
+                  return {
+                    ...sentence,
+                    status,
+                    ...(nextAudioUrl ? { audioUrl: nextAudioUrl } : { audioUrl: undefined }),
+                  };
+                }),
               }
             : section,
         ),
       );
     },
-    [],
+    [revokeAudioUrl],
   );
+
+  const resetPlayingState = useCallback(
+    (target?: SentencePosition | null) => {
+      if (!target) return;
+      updateSentenceStatus(target.sectionIdx, target.sentenceIdx, 'recorded');
+      setIsPlaybackPaused(false);
+      setCurrentlyPlaying((prev) =>
+        prev &&
+        prev.sectionIdx === target.sectionIdx &&
+        prev.sentenceIdx === target.sentenceIdx
+          ? null
+          : prev,
+      );
+    },
+    [updateSentenceStatus],
+  );
+
+  const stopPlayback = useCallback(() => {
+    if (!currentlyPlaying) return;
+    audioRef.current?.pause();
+    if (audioRef.current) {
+      audioRef.current.currentTime = 0;
+    }
+    audioRef.current = null;
+    resetPlayingState(currentlyPlaying);
+  }, [currentlyPlaying, resetPlayingState]);
+
+  const pausePlayback = useCallback(() => {
+    if (!currentlyPlaying || !audioRef.current) return;
+    audioRef.current.pause();
+    setIsPlaybackPaused(true);
+    updateSentenceStatus(currentlyPlaying.sectionIdx, currentlyPlaying.sentenceIdx, 'paused');
+  }, [currentlyPlaying, updateSentenceStatus]);
+
+  const resumePlayback = useCallback(async () => {
+    if (!currentlyPlaying || !audioRef.current) return;
+
+    try {
+      await audioRef.current.play();
+      setIsPlaybackPaused(false);
+      updateSentenceStatus(currentlyPlaying.sectionIdx, currentlyPlaying.sentenceIdx, 'playing');
+    } catch {
+      resetPlayingState(currentlyPlaying);
+      toast.error('?뱀쓬???뚯꽦???ъ깮?????놁뒿?덈떎.');
+    }
+  }, [currentlyPlaying, resetPlayingState, updateSentenceStatus]);
+
+  useEffect(() => {
+    if (!currentlyRecording) return;
+
+    const interval = window.setInterval(() => {
+      setRecordingElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [currentlyRecording]);
+
+  useEffect(() => {
+    const objectUrls = objectUrlsRef.current;
+
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+
+      if (mediaRecorderRef.current?.state === 'recording') {
+        mediaRecorderRef.current.stop();
+      }
+
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+
+      objectUrls.forEach((audioUrl) => URL.revokeObjectURL(audioUrl));
+      objectUrls.clear();
+    };
+  }, []);
 
   const startRecording = async (sectionIdx: number, sentenceIdx: number) => {
     try {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === 'undefined'
+      ) {
+        toast.error('현재 브라우저에서는 음성 녹음을 지원하지 않습니다.');
+        return;
+      }
+
+      if (currentlyPlaying) {
+        stopPlayback();
+      }
+
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
+
       mediaRecorderRef.current = mediaRecorder;
+      mediaStreamRef.current = stream;
       audioChunksRef.current = [];
 
       mediaRecorder.ondataavailable = (event) => {
@@ -85,62 +228,110 @@ const VoiceLearnPage = () => {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        const audioUrl = URL.createObjectURL(audioBlob);
-        updateSentenceStatus(sectionIdx, sentenceIdx, 'recorded', audioUrl);
+        const hasAudio = audioChunksRef.current.some((chunk) => chunk.size > 0);
+
+        if (!hasAudio) {
+          updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioUrl: true });
+          toast.error('녹음 데이터가 저장되지 않았습니다. 다시 시도해 주세요.');
+        } else {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const audioUrl = URL.createObjectURL(audioBlob);
+          updateSentenceStatus(sectionIdx, sentenceIdx, 'recorded', { audioUrl });
+        }
+
         stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        audioChunksRef.current = [];
         setCurrentlyRecording(null);
+        setRecordingElapsedSeconds(0);
       };
 
       mediaRecorder.start();
       setCurrentlyRecording({ sectionIdx, sentenceIdx });
+      setRecordingElapsedSeconds(0);
       updateSentenceStatus(sectionIdx, sentenceIdx, 'recording');
     } catch {
-      toast.error('마이크를 사용할 수 없습니다. 권한 설정을 확인해 주세요.');
+      toast.error('마이크를 사용할 수 없습니다. 브라우저 권한을 확인해 주세요.');
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+    if (mediaRecorderRef.current?.state === 'recording') {
       mediaRecorderRef.current.stop();
     }
   };
 
   const playAudio = (sectionIdx: number, sentenceIdx: number, audioUrl: string) => {
-    if (audioRef.current) {
-      audioRef.current.pause();
+    const sameTarget =
+      currentlyPlaying?.sectionIdx === sectionIdx && currentlyPlaying?.sentenceIdx === sentenceIdx;
+
+    if (sameTarget) {
+      if (isPlaybackPaused) {
+        void resumePlayback();
+      } else {
+        pausePlayback();
+      }
+      return;
+    }
+
+    if (currentlyPlaying) {
+      stopPlayback();
     }
 
     const audio = new Audio(audioUrl);
+    const target = { sectionIdx, sentenceIdx };
+
     audioRef.current = audio;
-    setCurrentlyPlaying({ sectionIdx, sentenceIdx });
+    setCurrentlyPlaying(target);
+    setIsPlaybackPaused(false);
     updateSentenceStatus(sectionIdx, sentenceIdx, 'playing');
 
     audio.onended = () => {
-      setCurrentlyPlaying(null);
-      updateSentenceStatus(sectionIdx, sentenceIdx, 'recorded');
+      resetPlayingState(target);
     };
 
-    audio.play();
+    audio.onerror = () => {
+      resetPlayingState(target);
+      toast.error('녹음된 음성을 재생할 수 없습니다.');
+    };
+
+    void audio.play().catch(() => {
+      resetPlayingState(target);
+      toast.error('녹음된 음성을 재생할 수 없습니다.');
+    });
   };
 
   const reRecord = (sectionIdx: number, sentenceIdx: number) => {
-    const sentence = sections[sectionIdx].sentences[sentenceIdx];
+    const sentence = sections[sectionIdx]?.sentences[sentenceIdx];
+
+    if (!sentence) return;
+
     if (sentence.audioUrl) {
-      URL.revokeObjectURL(sentence.audioUrl);
+      revokeAudioUrl(sentence.audioUrl);
     }
-    updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', undefined);
+
+    if (currentlyPlaying?.sectionIdx === sectionIdx && currentlyPlaying?.sentenceIdx === sentenceIdx) {
+      stopPlayback();
+    }
+
+    updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioUrl: true });
   };
 
   const handleMicClick = (sectionIdx: number, sentenceIdx: number) => {
     if (currentlyRecording || currentlyPlaying) return;
-    startRecording(sectionIdx, sentenceIdx);
+    void startRecording(sectionIdx, sentenceIdx);
   };
 
   const recordedCount = sections.reduce(
     (acc, section) =>
       acc +
-      section.sentences.filter((s) => s.status === 'recorded' || s.status === 'playing').length,
+      section.sentences.filter(
+        (sentence) =>
+          sentence.status === 'recorded' ||
+          sentence.status === 'playing' ||
+          sentence.status === 'paused',
+      ).length,
     0,
   );
   const totalCount = sections.reduce((acc, section) => acc + section.sentences.length, 0);
@@ -148,6 +339,7 @@ const VoiceLearnPage = () => {
 
   const handleComplete = () => {
     if (!isComplete) return;
+    toast.success('음성 학습 문장을 모두 녹음했습니다.');
     router.push('/echo');
   };
 
@@ -160,7 +352,7 @@ const VoiceLearnPage = () => {
         </S.BackButton>
 
         <S.PageTitle>내 목소리 학습하기</S.PageTitle>
-        <S.PageDescription>안내에 따라 문장을 읽어 녹음해 주세요.</S.PageDescription>
+        <S.PageDescription>문장을 하나씩 읽고 녹음해 학습용 음성 샘플을 준비합니다.</S.PageDescription>
 
         <S.ProgressWrapper>
           <S.ProgressBarTrack>
@@ -172,75 +364,94 @@ const VoiceLearnPage = () => {
         </S.ProgressWrapper>
 
         {sections.map((section, sectionIdx) => (
-          <S.Section key={sectionIdx}>
+          <S.Section key={section.title}>
             <S.SectionTitle>{section.title}</S.SectionTitle>
             <S.SectionDescription>{section.description}</S.SectionDescription>
 
             <S.SentenceList>
-              {section.sentences.map((sentence, sentenceIdx) => (
-                <S.SentenceCard key={sentenceIdx} $status={sentence.status}>
-                  <S.SentenceLeft>
-                    {(sentence.status === 'recorded' || sentence.status === 'playing') && (
-                      <S.StatusIcon $status={sentence.status}>
-                        <Check size={18} />
-                      </S.StatusIcon>
-                    )}
-                    {sentence.status === 'recording' && (
-                      <S.StatusIcon $status="recording">
-                        <S.RecordingDot />
-                      </S.StatusIcon>
-                    )}
-                    <S.SentenceText>{sentence.text}</S.SentenceText>
-                  </S.SentenceLeft>
+              {section.sentences.map((sentence, sentenceIdx) => {
+                const isThisRecording =
+                  currentlyRecording?.sectionIdx === sectionIdx &&
+                  currentlyRecording?.sentenceIdx === sentenceIdx;
 
-                  <S.Controls>
-                    {sentence.status === 'idle' && (
-                      <S.MicButton
-                        onClick={() => handleMicClick(sectionIdx, sentenceIdx)}
-                        $isActive={false}
-                      >
-                        <Mic size={16} />
-                      </S.MicButton>
-                    )}
+                return (
+                  <S.SentenceCard key={`${section.title}-${sentenceIdx}`} $status={sentence.status}>
+                    <S.SentenceLeft>
+                      {(sentence.status === 'recorded' ||
+                        sentence.status === 'playing' ||
+                        sentence.status === 'paused') && (
+                        <S.StatusIcon $status={sentence.status}>
+                          <Check size={18} />
+                        </S.StatusIcon>
+                      )}
+                      {sentence.status === 'recording' && (
+                        <S.StatusIcon $status="recording">
+                          <S.RecordingDot />
+                        </S.StatusIcon>
+                      )}
+                      <S.SentenceText>{sentence.text}</S.SentenceText>
+                      {isThisRecording && (
+                        <S.SentenceMeta>녹음 중 {formatDuration(recordingElapsedSeconds)}</S.SentenceMeta>
+                      )}
+                    </S.SentenceLeft>
 
-                    {sentence.status === 'recording' && (
-                      <S.IconButton $variant="recording" onClick={stopRecording}>
-                        <Square size={14} fill="currentColor" />
-                      </S.IconButton>
-                    )}
-
-                    {(sentence.status === 'recorded' || sentence.status === 'playing') && (
-                      <>
-                        <S.IconButton
-                          $variant="success"
-                          onClick={() =>
-                            sentence.audioUrl &&
-                            playAudio(sectionIdx, sentenceIdx, sentence.audioUrl)
-                          }
+                    <S.Controls>
+                      {sentence.status === 'idle' && (
+                        <S.MicButton
+                          onClick={() => handleMicClick(sectionIdx, sentenceIdx)}
+                          disabled={Boolean(currentlyRecording || currentlyPlaying)}
                         >
-                          <Play size={14} fill="currentColor" />
+                          <Mic size={16} />
+                        </S.MicButton>
+                      )}
+
+                      {sentence.status === 'recording' && (
+                        <S.IconButton $variant="recording" onClick={stopRecording}>
+                          <Square size={14} fill="currentColor" />
                         </S.IconButton>
-                        <S.IconButton
-                          $variant="default"
-                          onClick={() => reRecord(sectionIdx, sentenceIdx)}
-                        >
-                          <RotateCcw size={14} />
-                        </S.IconButton>
-                      </>
-                    )}
-                  </S.Controls>
-                </S.SentenceCard>
-              ))}
+                      )}
+
+                      {(sentence.status === 'recorded' ||
+                        sentence.status === 'playing' ||
+                        sentence.status === 'paused') && (
+                        <>
+                          <S.IconButton
+                            $variant="success"
+                            onClick={() =>
+                              sentence.audioUrl &&
+                              playAudio(sectionIdx, sentenceIdx, sentence.audioUrl)
+                            }
+                            disabled={!sentence.audioUrl || Boolean(currentlyRecording)}
+                          >
+                            {currentlyPlaying?.sectionIdx === sectionIdx &&
+                            currentlyPlaying?.sentenceIdx === sentenceIdx &&
+                            !isPlaybackPaused ? (
+                              <Pause size={14} fill="currentColor" />
+                            ) : (
+                              <Play size={14} fill="currentColor" />
+                            )}
+                          </S.IconButton>
+                          <S.IconButton
+                            $variant="default"
+                            onClick={() => reRecord(sectionIdx, sentenceIdx)}
+                            disabled={Boolean(currentlyRecording)}
+                          >
+                            <RotateCcw size={14} />
+                          </S.IconButton>
+                        </>
+                      )}
+                    </S.Controls>
+                  </S.SentenceCard>
+                );
+              })}
             </S.SentenceList>
           </S.Section>
         ))}
 
         <S.BottomBar>
-          <S.CancelButton onClick={() => setShowExitModal(true)}>
-            저장하지 않고 나가기
-          </S.CancelButton>
+          <S.CancelButton onClick={() => setShowExitModal(true)}>저장하지 않고 나가기</S.CancelButton>
           <S.CompleteButton $isActive={isComplete} onClick={handleComplete}>
-            완료하기
+            학습 완료
           </S.CompleteButton>
         </S.BottomBar>
 

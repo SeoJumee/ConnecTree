@@ -1,11 +1,17 @@
 import styled from 'styled-components';
 
 export const Container = styled.div`
+  --panel-width: clamp(320px, 26vw, 380px);
+  --card-width: min(100%, 350px);
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --card-radius: 1.5rem;
   position: relative;
   width: 100%;
-  height: calc(100vh - 80px);
+  min-height: calc(100dvh - 56px);
+  height: calc(100dvh - 56px);
   background: linear-gradient(to bottom, #aad3fe, #73a7df);
   overflow: hidden;
+
   font-family: 'Pretendard', sans-serif;
 `;
 
@@ -25,13 +31,14 @@ export const RightSidePanel = styled.div`
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.5rem;
+  gap: 1rem;
   pointer-events: none;
   z-index: 999;
-  width: 380px;
-  max-height: calc(100vh - 120px);
+  width: var(--panel-width);
+  max-height: calc(100dvh - 88px);
   overflow-y: auto;
   backdrop-filter: blur(0px);
+  /* overscroll-behavior: contain; */
 
   &::-webkit-scrollbar {
     display: none;
@@ -52,20 +59,19 @@ export const CustomizerContainer = styled.div`
   gap: 1.25rem;
   pointer-events: auto;
   z-index: 999;
+  width: min(220px, calc(100vw - 4rem));
 `;
 
 export const HeaderBar = styled.div`
-  max-width: 350px;
+  width: var(--card-width);
   display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: 3rem;
   padding: 0.35rem;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
   pointer-events: auto;
-  width: 100%;
 `;
 
 export const TabsScrollArea = styled.div`
@@ -123,7 +129,10 @@ export const AddGroupButton = styled.button`
   font-weight: 700;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
   &:hover {
     background-color: #15803d;
     transform: scale(1.02);
@@ -131,13 +140,13 @@ export const AddGroupButton = styled.button`
 `;
 
 export const FloatingCard = styled.div`
-  width: 350px;
-  background: #ffffff;
-  border-radius: 1.5rem;
+  width: var(--card-width);
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: var(--card-radius);
   padding: 1rem 1.25rem;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
   pointer-events: auto;
   flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.82);
 `;
 
 export const WalletHeader = styled.div`
@@ -230,8 +239,8 @@ export const MyIdCard = styled(FloatingCard)`
   align-items: center;
   justify-content: space-between;
   padding: 1rem 1.5rem;
-  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
-  border: 1px solid rgba(22, 163, 74, 0.1);
+  background: linear-gradient(135deg, rgba(240, 253, 244, 0.96) 0%, rgba(255, 255, 255, 0.94) 100%);
+  border: 1px solid rgba(134, 239, 172, 0.45);
 `;
 
 export const IdSection = styled.div`
@@ -259,9 +268,14 @@ export const CopyIconButton = styled.button`
   border-radius: 0.5rem;
   padding: 0.5rem;
   cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
   &:hover {
     border-color: #16a34a;
     color: #16a34a;
+    transform: translateY(-1px);
   }
 `;
 
@@ -303,6 +317,7 @@ export const UserItem = styled.div`
   gap: 1rem;
   padding: 0.8rem 1.5rem;
   cursor: pointer;
+  transition: background-color 0.2s ease;
   &:hover {
     background-color: #f8fafc;
   }
@@ -356,6 +371,14 @@ export const ShapeButton = styled.button<{ $isActive: boolean }>`
   border: 2px solid ${({ $isActive }) => ($isActive ? '#16a34a' : 'transparent')};
   background: ${({ $isActive }) => ($isActive ? '#f0fdf4' : '#f8fafc')};
   cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+  }
 `;
 
 export const ColorContainer = styled.div`
@@ -388,7 +411,21 @@ export const SaveButton = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
   &:disabled {
     background: #cbd5e1;
   }
+`;
+
+export const SaveIconSlot = styled.span`
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.5rem;
 `;
