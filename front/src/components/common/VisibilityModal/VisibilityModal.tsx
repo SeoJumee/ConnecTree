@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
-import { X, Search, User, Check } from 'lucide-react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Check, Search, User, X } from 'lucide-react';
 import * as S from './VisibilityModal.style';
-import type { VisibilityType, GroupInfo, VisibilityModalProps } from './VisibilityModal.type';
+import type { GroupInfo, VisibilityModalProps, VisibilityType } from './VisibilityModal.type';
 
 const VisibilityModal = (props: VisibilityModalProps) => {
   if (!props.isOpen) return null;
@@ -28,13 +28,13 @@ const VisibilityModalContent = ({
   const [showSearch, setShowSearch] = useState(false);
 
   const selectedPeople = useMemo(
-    () => people.filter((p) => selectedPersonIds.has(p.id)),
+    () => people.filter((person) => selectedPersonIds.has(person.id)),
     [people, selectedPersonIds],
   );
 
   const filteredPeople = useMemo(() => {
     if (!searchQuery.trim()) return people;
-    return people.filter((p) => p.name.includes(searchQuery.trim()));
+    return people.filter((person) => person.name.includes(searchQuery.trim()));
   }, [people, searchQuery]);
 
   const handleTogglePerson = useCallback((personId: string) => {
@@ -60,7 +60,7 @@ const VisibilityModalContent = ({
   const handleToggleGroup = useCallback((group: GroupInfo) => {
     setSelectedGroupIds((prev) => {
       const next = new Set(prev);
-      const memberIds = group.members.map((m) => m.id);
+      const memberIds = group.members.map((member) => member.id);
 
       if (next.has(group.id)) {
         next.delete(group.id);
@@ -89,8 +89,8 @@ const VisibilityModalContent = ({
     onClose();
   };
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
+  const handleOverlayClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) {
       onClose();
     }
   };
@@ -98,7 +98,6 @@ const VisibilityModalContent = ({
   return (
     <S.Overlay onClick={handleOverlayClick}>
       <S.ModalContainer>
-        {/* Header */}
         <S.ModalHeader>
           <S.ModalTitle>공개 설정</S.ModalTitle>
           <S.CloseButton onClick={onClose}>
@@ -106,13 +105,12 @@ const VisibilityModalContent = ({
           </S.CloseButton>
         </S.ModalHeader>
 
-        {/* Visibility type selector */}
         <S.OptionRow>
           <S.OptionButton
             $isSelected={visibilityType === 'public'}
             onClick={() => setVisibilityType('public')}
           >
-            전체공개
+            전체 공개
           </S.OptionButton>
           <S.OptionButton
             $isSelected={visibilityType === 'private'}
@@ -122,21 +120,17 @@ const VisibilityModalContent = ({
           </S.OptionButton>
           <S.OptionButton
             $isSelected={visibilityType === 'partial'}
-            onClick={() => {
-              setVisibilityType('partial');
-            }}
+            onClick={() => setVisibilityType('partial')}
           >
-            일부공개
+            일부 공개
           </S.OptionButton>
         </S.OptionRow>
 
-        {/* Partial visibility content */}
         {visibilityType === 'partial' && (
           <S.PartialContent>
-            {/* Currently selected targets */}
             {selectedPeople.length > 0 && (
               <>
-                <S.SectionLabel>현재 선택된 대상</S.SectionLabel>
+                <S.SectionLabel>선택된 대상</S.SectionLabel>
                 <S.TagList>
                   {selectedPeople.map((person) => (
                     <S.Tag key={person.id}>
@@ -150,12 +144,10 @@ const VisibilityModalContent = ({
               </>
             )}
 
-            {/* Show search UI */}
             {!showSearch ? (
-              <S.AddButton onClick={() => setShowSearch(true)}>+ 추가하기</S.AddButton>
+              <S.AddButton onClick={() => setShowSearch(true)}>+ 대상 추가</S.AddButton>
             ) : (
               <>
-                {/* Group selection */}
                 {groups.length > 0 && (
                   <>
                     <S.SectionLabel>그룹으로 선택</S.SectionLabel>
@@ -173,7 +165,6 @@ const VisibilityModalContent = ({
                   </>
                 )}
 
-                {/* Search by name */}
                 <S.SectionLabel>이름으로 검색</S.SectionLabel>
                 <S.SearchWrapper>
                   <S.SearchIconWrapper>
@@ -183,11 +174,10 @@ const VisibilityModalContent = ({
                     type="text"
                     placeholder="이름 검색"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(event) => setSearchQuery(event.target.value)}
                   />
                 </S.SearchWrapper>
 
-                {/* User list */}
                 <S.UserListContainer>
                   {filteredPeople.length > 0 ? (
                     filteredPeople.map((person) => {
@@ -217,10 +207,9 @@ const VisibilityModalContent = ({
           </S.PartialContent>
         )}
 
-        {/* Footer buttons */}
         <S.FooterButtons>
           <S.CancelButton onClick={onClose}>취소</S.CancelButton>
-          <S.SaveButton onClick={handleSave}>변경 저장</S.SaveButton>
+          <S.SaveButton onClick={handleSave}>설정 저장</S.SaveButton>
         </S.FooterButtons>
       </S.ModalContainer>
     </S.Overlay>

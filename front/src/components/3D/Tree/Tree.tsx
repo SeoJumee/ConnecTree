@@ -56,7 +56,7 @@ export default function Tree({ user, nodeData }: TreeProps) {
       )}
 
       {/* 이름표 */}
-      <Html position={[0, 40, 0]} center zIndexRange={[100, 0]} occlude>
+      <Html position={[0, 40, 0]} center zIndexRange={[100, 0]}>
         <S.LabelWrapper>
           <S.NameCard>
             <S.NameText>{user.name}</S.NameText>

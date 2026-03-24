@@ -16,9 +16,9 @@ export const Overlay = styled.div`
 export const ModalContainer = styled.div`
   background: #ffffff;
   border-radius: 1.25rem;
-  padding: 2rem;
+  padding: 1.25rem;
   width: 100%;
-  max-width: 560px;
+  max-width: 440px;
   max-height: 80vh;
   overflow-y: auto;
   position: relative;
@@ -29,7 +29,7 @@ export const ModalHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 `;
 
 export const ModalTitle = styled.h2`
@@ -58,7 +58,7 @@ export const CloseButton = styled.button`
 export const OptionRow = styled.div`
   display: flex;
   gap: 0.75rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 `;
 
 export const OptionButton = styled.button<{ $isSelected: boolean }>`
