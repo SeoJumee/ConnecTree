@@ -6,6 +6,9 @@ export const CenteredPageWrapper = styled.div`
   min-height: calc(100vh - 80px);
   display: flex;
   justify-content: center;
-  background-color: ${({ theme }) => theme.colors.bgColor};
-  padding: 20px 17.5%;
+  max-width: 1200px;
+
+  min-width: calc(768px + 16.25rem);
+  margin: 0 auto;
+  padding: 20px 6rem;
 `;

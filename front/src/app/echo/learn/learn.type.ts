@@ -1,4 +1,4 @@
-export type SentenceStatus = 'idle' | 'recording' | 'recorded' | 'playing';
+export type SentenceStatus = 'idle' | 'recording' | 'recorded' | 'playing' | 'paused';
 
 export interface Sentence {
   text: string;
