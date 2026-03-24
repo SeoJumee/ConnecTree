@@ -1,7 +1,7 @@
-export default function Home() {
-  return (
-    <div>
-      <h1>메인</h1>
-    </div>
-  );
-}
+import React from 'react';
+
+const ForestPage = () => {
+  return <div>ForestPage</div>;
+};
+
+export default ForestPage;

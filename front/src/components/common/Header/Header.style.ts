@@ -1,13 +1,16 @@
 import styled from 'styled-components';
+import Link from 'next/link';
 
 export const Nav = styled.nav`
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 2rem;
+  padding: 1rem 17.5%;
   background-color: #ffffff;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.gray300};
 `;
 
 export const LogoWrapper = styled.div`
@@ -15,13 +18,6 @@ export const LogoWrapper = styled.div`
   align-items: center;
   gap: 0.25rem;
   cursor: pointer;
-`;
-
-export const LogoText = styled.span`
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: ${({ theme }) => theme.colors.green950};
-  font-family: var(--font-pretendard), sans-serif;
 `;
 
 export const NavLinks = styled.div`
@@ -33,7 +29,7 @@ export const NavLinks = styled.div`
 export const MenuItem = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.25rem;
   padding: 0.25rem 0.5rem;
   cursor: pointer;
 `;
@@ -53,8 +49,8 @@ export const IconWrapper = styled.div<{ $isActive: boolean }>`
 `;
 
 export const MenuIconWrapper = styled.div`
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -79,28 +75,30 @@ export const AuthButtons = styled.div`
   gap: 0.75rem;
 `;
 
-export const LoginButton = styled.button`
+export const LoginButton = styled(Link)`
   padding: 0.5rem 1.25rem;
-  background-color: #22c55e;
+  background-color: ${({ theme }) => theme.colors.green800};
   color: #ffffff;
+  font-size: 12px;
   font-weight: 700;
   border-radius: 0.5rem;
-  border: none;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 200ms;
 
   &:hover {
-    background-color: #1eb054;
+    background-color: ${({ theme }) => theme.colors.green900};
   }
 `;
 
-export const SignupButton = styled.button`
+export const SignupButton = styled(Link)`
   padding: 0.5rem 1.25rem;
-  background-color: #f4f4f4;
-  color: #374151;
+  background-color: ${({ theme }) => theme.colors.gray100};
+  color: ${({ theme }) => theme.colors.gray700};
+  font-size: 12px;
   font-weight: 700;
   border-radius: 0.5rem;
-  border: none;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 200ms;
 

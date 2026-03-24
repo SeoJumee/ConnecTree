@@ -198,6 +198,7 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
+ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
 BLOCKCHAIN_RPC_URL = env('BLOCKCHAIN_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')

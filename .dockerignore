@@ -6,3 +6,5 @@ jenkins_home/
 node_modules/
 **/ipfs_data/
 **/*_data/
+jenkins/
+**/node_modules/
