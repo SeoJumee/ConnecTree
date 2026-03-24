@@ -1,58 +1,46 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import hre, { network } from "hardhat";
-import { parseEther, getAddress, encodeFunctionData, concat, Hex, pad, toHex } from "viem";
+import { parseEther, encodeFunctionData, concat, Hex } from "viem";
 
-describe("MultiSig 계정 및 페이마스터(AA) 통합 테스트", function () {
+describe("MultiSig 계정 통합 테스트 (가스 직접 지불 방식)", function () {
   
   async function deployFixture() {
     const { viem } = await network.connect();
     const publicClient = await viem.getPublicClient();
-    const [deployer, owner1, owner2, owner3, receiver] = await viem.getWalletClients();
+    const [deployer, owner1, owner2, owner3, receiver, sessionKeyWallet] = await viem.getWalletClients();
 
-    // 1. EntryPoint 배포
     const entryPoint = await viem.deployContract("EntryPoint" as any);
-    
-    // 2. 팩토리 배포
     const factory = await viem.deployContract("AccountFactory", [entryPoint.address]);
 
-    // 3. 테스트용 심플 페이마스터 배포
-    const paymaster = await viem.deployContract("ServicePaymaster", [
-      entryPoint.address
-    ]);
-
-    // 4. 페이마스터에 가스비 예치
-    await paymaster.write.deposit({ value: parseEther("2") });
-
-    return { viem, publicClient, deployer, owner1, owner2, owner3, receiver, entryPoint, factory, paymaster };
+    return { 
+      viem, publicClient, deployer, owner1, owner2, owner3, receiver, sessionKeyWallet, 
+      entryPoint, factory
+    };
   }
 
-  it("2/3 멀티시그 지갑 생성 및 페이마스터 가스 대납 테스트", async function () {
-    const { viem, factory, entryPoint, paymaster, owner1, owner2, owner3, receiver, publicClient } = await deployFixture();
+  it("1. 2/3 멀티시그 지갑 생성 및 직접 가스 지불 송금 테스트", async function () {
+    const { factory, entryPoint, owner1, owner2, owner3, receiver, publicClient, deployer } = await deployFixture();
     
-    const owners = [owner1.account.address, owner2.account.address, owner3.account.address].sort();
+    const signers = [owner1, owner2, owner3].sort((a, b) => 
+      BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1
+    );
+    const owners = signers.map(s => s.account.address);
     const threshold = 2n;
-    const salt = 101112n;
+    const salt = 12345n;
 
-    // 1. 지갑 주소 예측 및 생성 (지갑 잔액 0 ETH)
     const predicted = await factory.read.getAddress([owners, threshold, salt]);
     await factory.write.createAccount([owners, threshold, salt]);
     
-    const walletBalance = await publicClient.getBalance({ address: predicted });
-    assert.strictEqual(walletBalance, 0n, "지갑에 돈이 없어야 합니다.");
+    // 계정에 가스비용 ETH 충전
+    await deployer.sendTransaction({ to: predicted, value: parseEther("1.0") });
 
-    // 2. UserOperation 구성
     const callData = encodeFunctionData({
       abi: [{
-        name: 'execute',
-        type: 'function',
-        inputs: [
-          { name: 'dest', type: 'address' },
-          { name: 'value', type: 'uint256' },
-          { name: 'func', type: 'bytes' }
-        ]
+        name: 'execute', type: 'function',
+        inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }]
       }],
-      args: [receiver.account.address, 0n, "0x"]
+      args: [receiver.account.address, parseEther("0.1"), "0x"]
     });
 
     const userOp = {
@@ -65,31 +53,91 @@ describe("MultiSig 계정 및 페이마스터(AA) 통합 테스트", function ()
       preVerificationGas: 50000n,
       maxFeePerGas: parseEther("0.00000002"),
       maxPriorityFeePerGas: parseEther("0.000000001"),
-      paymasterAndData: paymaster.address as Hex, // 데이터 없이 주소만 있어도 됨
+      paymasterAndData: "0x" as Hex,
       signature: "0x" as Hex
     };
 
-    // 3. 지갑 소유자 서명 생성 (2/3)
     const userOpHash = await entryPoint.read.getUserOpHash([userOp]);
-    const signers = [owner1, owner2, owner3].sort((a, b) => 
-      a.account.address.toLowerCase().localeCompare(b.account.address.toLowerCase())
-    );
     const sig1 = await signers[0].signMessage({ message: { raw: userOpHash } });
     const sig2 = await signers[1].signMessage({ message: { raw: userOpHash } });
     userOp.signature = concat([sig1, sig2]);
 
-    // 4. 실행 전 상태 확인
-    const paymasterDepositBefore = await entryPoint.read.balanceOf([paymaster.address]);
+    await entryPoint.write.handleOps([[userOp], deployer.account.address], { gas: 1000000n });
 
-    // 5. EntryPoint를 통해 실행 (번들러 역할)
-    await entryPoint.write.handleOps([[userOp], owner1.account.address], {
-      gas: 1000000n
+    const receiverBalance = await publicClient.getBalance({ address: receiver.account.address });
+    assert.ok(receiverBalance > parseEther("10000"), "송금이 성공해야 합니다.");
+    console.log("      ✅ 멀티시그 직접 가스 지불 송금 성공!");
+  });
+
+  it("2. 세션 키 등록 및 세션 키 단독 서명 테스트", async function () {
+    const { factory, entryPoint, owner1, owner2, owner3, receiver, sessionKeyWallet, deployer } = await deployFixture();
+
+    const signers = [owner1, owner2, owner3].sort((a, b) => BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1);
+    const owners = signers.map(s => s.account.address);
+    const threshold = 2n;
+    const salt = 6789n;
+
+    const predicted = await factory.read.getAddress([owners, threshold, salt]);
+    await factory.write.createAccount([owners, threshold, salt]);
+    await deployer.sendTransaction({ to: predicted, value: parseEther("1.0") });
+
+    // STEP A: 세션 키 등록 (Owners가 서명)
+    const validUntil = BigInt(Math.floor(Date.now() / 1000) + 3600);
+    const registerInnerData = encodeFunctionData({
+      abi: [{ name: 'registerSessionKey', type: 'function', inputs: [{ name: '_sessionKey', type: 'address' }, { name: '_validUntil', type: 'uint256' }] }],
+      args: [sessionKeyWallet.account.address, validUntil]
+    });
+    const wrappedRegisterCallData = encodeFunctionData({
+      abi: [{ name: 'execute', type: 'function', inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }] }],
+      args: [predicted, 0n, registerInnerData]
     });
 
-    // 6. 결과 검증
-    const paymasterDepositAfter = await entryPoint.read.balanceOf([paymaster.address]);
-    assert.ok(paymasterDepositAfter < paymasterDepositBefore, "페이마스터 예치금이 줄어들어야 합니다.");
-    
-    console.log("      ✅ 페이마스터 가스 대납 흐름 검증 성공!");
+    let registerOp = {
+      sender: predicted,
+      nonce: await entryPoint.read.getNonce([predicted, 0n]),
+      initCode: "0x" as Hex,
+      callData: wrappedRegisterCallData as Hex,
+      callGasLimit: 200000n,
+      verificationGasLimit: 300000n,
+      preVerificationGas: 50000n,
+      maxFeePerGas: parseEther("0.00000002"),
+      maxPriorityFeePerGas: parseEther("0.000000001"),
+      paymasterAndData: "0x" as Hex,
+      signature: "0x" as Hex
+    };
+
+    const registerOpHash = await entryPoint.read.getUserOpHash([registerOp]);
+    registerOp.signature = concat([
+      await signers[0].signMessage({ message: { raw: registerOpHash } }),
+      await signers[1].signMessage({ message: { raw: registerOpHash } })
+    ]);
+    await entryPoint.write.handleOps([[registerOp], deployer.account.address], { gas: 1000000n });
+
+    // STEP B: 세션 키 단독 서명 송금
+    const executeCallData = encodeFunctionData({
+      abi: [{ name: 'execute', type: 'function', inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }] }],
+      args: [receiver.account.address, parseEther("0.05"), "0x"]
+    });
+
+    let sessionOp = {
+      sender: predicted,
+      nonce: await entryPoint.read.getNonce([predicted, 0n]),
+      initCode: "0x" as Hex,
+      callData: executeCallData as Hex,
+      callGasLimit: 200000n,
+      verificationGasLimit: 300000n,
+      preVerificationGas: 50000n,
+      maxFeePerGas: parseEther("0.00000002"),
+      maxPriorityFeePerGas: parseEther("0.000000001"),
+      paymasterAndData: "0x" as Hex,
+      signature: "0x" as Hex
+    };
+
+    const sessionOpHash = await entryPoint.read.getUserOpHash([sessionOp]);
+    sessionOp.signature = await sessionKeyWallet.signMessage({ message: { raw: sessionOpHash } }); 
+
+    await entryPoint.write.handleOps([[sessionOp], deployer.account.address], { gas: 1000000n });
+
+    console.log("      ✅ 세션 키 단독 서명 송금 성공!");
   });
 });

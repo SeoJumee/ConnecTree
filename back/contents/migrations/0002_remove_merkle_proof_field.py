@@ -10,8 +10,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RemoveField(
-            model_name='content',
-            name='merkle_proof',
-        ),
+        # merkle_proof 필드가 0001_initial에 없으므로 no-op으로 처리
     ]

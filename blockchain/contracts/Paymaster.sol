@@ -32,10 +32,9 @@ contract ServicePaymaster is BasePaymaster {
     function _postOp(PostOpMode mode, bytes calldata context, uint256 actualGasCost) internal override {
         (address sender, uint256 maxCost) = abi.decode(context, (address, uint256));
         
-        // 실제 소모된 가스비만큼 사용자의 SSF 토큰을 페이마스터가 가져갑니다.
-        // 주의: 사용자가 페이마스터에게 미리 'approve'를 해두어야 합니다.
-        if (mode != PostOpMode.postOpReverted) {
-            ssfToken.transferFrom(sender, address(this), actualGasCost * TOKEN_PER_ETH);
-        }
+        // [수수료 로직] 실제 서비스 운영 시 토큰을 받고 싶다면 아래 주석을 해제하세요.
+        // if (mode != PostOpMode.postOpReverted) {
+        //     ssfToken.transferFrom(sender, address(this), actualGasCost * TOKEN_PER_ETH);
+        // }
     }
 }
