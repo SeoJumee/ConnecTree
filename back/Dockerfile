@@ -15,8 +15,8 @@ COPY . .
 
 RUN cd blockchain && \
     npm install && \
-    touch .env && \
-    SSAFY_RPC_URL=https://rpc.ssafy-blockchain.com npx hardhat compile
+    echo "PRIVATE_KEY=0x0000000000000000000000000000000000000000000000000000000000000000" > .env && \
+    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
 
 ENV PATH="/app/.venv/bin:$PATH"
 
