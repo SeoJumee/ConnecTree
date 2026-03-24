@@ -8,15 +8,27 @@ User = get_user_model()
 
 
 @transaction.atomic
-def create_connection(*, user, name: str) -> tuple[Connection, ConnectionMember]:
-    """모임 생성. 생성자를 ADMIN으로 자동 등록."""
+def create_connection(*, user, name: str, members: list | None = None) -> tuple[Connection, ConnectionMember]:
+    """모임 생성. 생성자를 ADMIN으로 자동 등록. members로 초기 멤버 함께 추가 가능."""
     connection = Connection.objects.create(name=name)
-    member = ConnectionMember.objects.create(
+    admin_member = ConnectionMember.objects.create(
         connection=connection,
         user=user,
         role=ConnectionRole.ADMIN,
     )
-    return connection, member
+    for m in (members or []):
+        if str(m["user_id"]) == str(user.id):
+            continue  # 생성자는 이미 ADMIN으로 추가됨
+        try:
+            target_user = User.objects.get(id=m["user_id"])
+        except User.DoesNotExist:
+            raise NotFound(f"사용자를 찾을 수 없습니다. (id={m['user_id']})")
+        ConnectionMember.objects.create(
+            connection=connection,
+            user=target_user,
+            role=m["role"],
+        )
+    return connection, admin_member
 
 
 def update_connection(*, connection: Connection, name: str) -> Connection:
@@ -35,21 +47,22 @@ def delete_connection(*, connection: Connection) -> None:
 
 
 @transaction.atomic
-def add_member(*, connection: Connection, user_id, role: str = ConnectionRole.MEMBER) -> ConnectionMember:
-    """멤버 추가. 이미 멤버면 409, 존재하지 않는 유저면 404."""
-    try:
-        target_user = User.objects.get(id=user_id)
-    except User.DoesNotExist:
-        raise NotFound("사용자를 찾을 수 없습니다.")
-
-    if ConnectionMember.objects.filter(connection=connection, user=target_user).exists():
-        raise ValidationError({"error_code": "ALREADY_MEMBER", "detail": "이미 모임에 속한 멤버입니다."})
-
-    return ConnectionMember.objects.create(
-        connection=connection,
-        user=target_user,
-        role=role,
-    )
+def add_members(*, connection: Connection, members: list) -> list[ConnectionMember]:
+    """멤버 일괄 추가. 이미 멤버인 경우 건너뜀, 존재하지 않는 유저면 404."""
+    result = []
+    for m in members:
+        try:
+            target_user = User.objects.get(id=m["user_id"])
+        except User.DoesNotExist:
+            raise NotFound(f"사용자를 찾을 수 없습니다. (id={m['user_id']})")
+        if ConnectionMember.objects.filter(connection=connection, user=target_user).exists():
+            continue
+        result.append(ConnectionMember.objects.create(
+            connection=connection,
+            user=target_user,
+            role=m["role"],
+        ))
+    return result
 
 
 def update_member_role(*, connection: Connection, user_id, role: str) -> ConnectionMember:

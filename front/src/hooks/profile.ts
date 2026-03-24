@@ -1,0 +1,32 @@
+import type { UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
+import { profileService } from '@/services/profile.service';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
+
+const MY_PROFILE_QUERY_KEY = ['myProfile'];
+
+export const useMyProfileQuery = () =>
+  useQuery({
+    queryKey: MY_PROFILE_QUERY_KEY,
+    queryFn: profileService.getMyProfile,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+export const useUpdateMyProfileMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateMyProfilePayload) => profileService.updateMyProfile(payload),
+    onSuccess: (updatedProfile: UserProfile) => {
+      queryClient.setQueryData(MY_PROFILE_QUERY_KEY, updatedProfile);
+      toast.success('프로필을 수정했습니다.');
+    },
+    onError: () => {
+      toast.error('프로필 수정에 실패했습니다.');
+    },
+  });
+};

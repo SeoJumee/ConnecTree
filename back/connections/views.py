@@ -56,6 +56,7 @@ class ConnectionViewSet(viewsets.ViewSet):
         connection, member = services.create_connection(
             user=request.user,
             name=serializer.validated_data["name"],
+            members=serializer.validated_data.get("members", []),
         )
         return _success(
             {
@@ -68,9 +69,9 @@ class ConnectionViewSet(viewsets.ViewSet):
             status.HTTP_201_CREATED,
         )
 
-    def retrieve(self, _request, pk=None):
+    def retrieve(self, request, pk=None):
         connection = selectors.get_connection_or_404(connection_id=pk)
-        serializer = ConnectionDetailSerializer(connection)
+        serializer = ConnectionDetailSerializer(connection, context={"request": request})
         return _success(serializer.data, "모임 상세 조회 완료")
 
     def partial_update(self, request, pk=None):
@@ -119,13 +120,12 @@ class ConnectionMemberListView(APIView):
         connection = selectors.get_connection_or_404(connection_id=connection_id)
         serializer = MemberInviteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        member = services.add_member(
+        added = services.add_members(
             connection=connection,
-            user_id=serializer.validated_data["user_id"],
-            role=serializer.validated_data["role"],
+            members=serializer.validated_data["members"],
         )
         return _success(
-            MemberSerializer(member).data,
+            MemberSerializer(added, many=True).data,
             "멤버 추가 완료",
             status.HTTP_201_CREATED,
         )
