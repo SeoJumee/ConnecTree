@@ -26,41 +26,43 @@ const Header = () => {
   ];
 
   return (
-    <S.Nav>
-      {/* Logo Section */}
-      <Link href="/" style={{ textDecoration: 'none' }}>
-        <S.LogoWrapper>
-          <Image src={logo} alt="ConnecTree" height={28} priority />
-        </S.LogoWrapper>
-      </Link>
+    <S.NavOuter>
+      <S.Nav>
+        {/* Logo Section */}
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <S.LogoWrapper>
+            <Image src={logo} alt="ConnecTree" height={28} priority />
+          </S.LogoWrapper>
+        </Link>
 
-      {/* Navigation Links */}
-      <S.NavLinks>
-        {menuItems.map((item) => {
-          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-          const Icon = iconComponents[item.id];
+        {/* Navigation Links */}
+        <S.NavLinks>
+          {menuItems.map((item) => {
+            const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+            const Icon = iconComponents[item.id];
 
-          return (
-            <Link key={item.id} href={item.href} style={{ textDecoration: 'none' }}>
-              <S.MenuItem>
-                <S.IconWrapper $isActive={isActive}>
-                  <S.MenuIconWrapper>
-                    <Icon color={isActive ? theme.colors.green900 : theme.colors.gray400} />
-                  </S.MenuIconWrapper>
-                </S.IconWrapper>
-                <S.MenuLabel $isActive={isActive}>{item.label}</S.MenuLabel>
-              </S.MenuItem>
-            </Link>
-          );
-        })}
-      </S.NavLinks>
+            return (
+              <Link key={item.id} href={item.href} style={{ textDecoration: 'none' }}>
+                <S.MenuItem>
+                  <S.IconWrapper $isActive={isActive}>
+                    <S.MenuIconWrapper>
+                      <Icon color={isActive ? theme.colors.green900 : theme.colors.gray400} />
+                    </S.MenuIconWrapper>
+                  </S.IconWrapper>
+                  <S.MenuLabel $isActive={isActive}>{item.label}</S.MenuLabel>
+                </S.MenuItem>
+              </Link>
+            );
+          })}
+        </S.NavLinks>
 
-      {/* Auth Buttons */}
-      <S.AuthButtons>
-        <S.LoginButton href="/login">로그인</S.LoginButton>
-        <S.SignupButton href="/signup">회원가입</S.SignupButton>
-      </S.AuthButtons>
-    </S.Nav>
+        {/* Auth Buttons */}
+        <S.AuthButtons>
+          <S.LoginButton href="/login">로그인</S.LoginButton>
+          <S.SignupButton href="/signup">회원가입</S.SignupButton>
+        </S.AuthButtons>
+      </S.Nav>
+    </S.NavOuter>
   );
 };
 
