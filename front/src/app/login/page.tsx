@@ -7,8 +7,7 @@ import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import Link from 'next/link';
-import { CenteredPageWrapper } from '@/components/common/common.style';
-import { useLoginMutation } from '@/hooks/auth';
+import { useLoginMutation } from '@/hooks/queries/auth';
 
 const Login = () => {
   const [isPwVisible, setIsPwVisible] = useState(false);
@@ -41,7 +40,7 @@ const Login = () => {
   };
 
   return (
-    <CenteredPageWrapper>
+    <S.PageWrapper>
       <S.Container>
         <Image src={logo} alt="ConnecTree 로고" style={{ width: '150px', height: 'auto' }} />
         <S.Title>로그인</S.Title>
@@ -108,7 +107,7 @@ const Login = () => {
           아직 계정이 없으신가요? <Link href="/signup">회원가입 하기</Link>
         </S.FooterText>
       </S.Container>
-    </CenteredPageWrapper>
+    </S.PageWrapper>
   );
 };
 

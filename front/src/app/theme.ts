@@ -95,8 +95,40 @@ const colors = {
   green800: '#27A918',
   green900: '#198519',
   green950: '#105615',
+
+  purple25: '#F9F5FF',
+  purple50: '#F3E8FF',
+  purple100: '#E9D7FE',
+  purple600: '#7F56D9',
+  purple700: '#6B46C1',
+  purple800: '#53389E',
+  purple900: '#42307D',
 };
 
+/** 지갑 타입별 시맨틱 설정 */
+const wallet = {
+  금액형: {
+    text: colors.purple700,
+    bg: colors.purple50,
+    gradient: 'linear-gradient(90deg, #AB00F5 0%, #3400AC 100%)',
+  },
+  날짜형: {
+    text: colors.success700,
+    bg: colors.success50,
+    gradient: 'linear-gradient(90deg, #00E174 0%, #00A63D 100%)',
+  },
+  자유형: {
+    text: colors.warning700,
+    bg: colors.warning50,
+    gradient: 'transparent',
+  },
+};
+
+export const STATUS_CONFIG = {
+  NFT_ISSUED: { label: '★ NFT 발급 완료', color: '#A0AEC0' }, // gray
+  NFT_AVAILABLE: { label: '★ NFT 발급 가능', color: '#E53E3E' }, // red
+  TERMINATED: { label: '해지 완료', color: '#A0AEC0' }, // gray
+};
 /** 반응형 사이즈 */
 const mediaSize = {
   xs: 'screen and (max-width: 400px)',
@@ -214,6 +246,8 @@ const theme = {
   mediaSize,
   fontSize,
   fontWeight,
+  wallet,
+  STATUS_CONFIG,
   typography,
   size,
   util,
