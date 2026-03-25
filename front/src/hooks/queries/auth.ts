@@ -59,8 +59,11 @@ export const useCheckUsernameMutation = () => {
       toast.success(response.message);
     },
 
-    onError: (error) => {
-      toast.error('사용할 수 없는 아이디입니다.');
+    onError: (error: any) => {
+      const serverMessage = error.response?.data?.username?.[0];
+      const errorMessage = serverMessage || '사용할 수 없는 아이디입니다.';
+
+      toast.error(errorMessage);
     },
   });
 };
