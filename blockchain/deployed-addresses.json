@@ -1,0 +1,11 @@
+{
+  "chainId": "31221",
+  "deployer": "0xeac42e068068eee09209c37904d6e8dda833724f",
+  "contracts": {
+    "EntryPoint": "0x3E1B17DFA2C0Ea1fa77a3D05F3eBBE1784F6D28e",
+    "AccountFactory": "0x6120591adff5585ad870a1a81fec3b4ebfa2a62e",
+    "ServicePaymaster": "0x190c79ee6eb143AcA15C1B433dc69f3BAC9fD8c5",
+    "OffChainGatekeeper": "0xE402311f30aC000D46E00E5Ad792188D12a0981B"
+  },
+  "deployedAt": "2026-03-25T05:30:47.822Z"
+}
