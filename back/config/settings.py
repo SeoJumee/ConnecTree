@@ -200,7 +200,7 @@ AUTH_USER_MODEL = 'accounts.User'
 PINATA_JWT = env('PINATA_JWT', default='')
 KUBO_API_URL = env('KUBO_API_URL', default='http://ipfs:5001')
 ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
-BLOCKCHAIN_RPC_URL = env('BLOCKCHAIN_RPC_URL', default='http://127.0.0.1:8545')
+SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
