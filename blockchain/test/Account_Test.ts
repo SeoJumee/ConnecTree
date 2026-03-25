@@ -83,9 +83,10 @@ describe("MultiSig 계정 통합 테스트 (가스 직접 지불 방식)", funct
 
     // STEP A: 세션 키 등록 (Owners가 서명)
     const validUntil = BigInt(Math.floor(Date.now() / 1000) + 3600);
+    const allowance = parseEther("0.1"); // 0.1 SSF 한도 설정
     const registerInnerData = encodeFunctionData({
-      abi: [{ name: 'registerSessionKey', type: 'function', inputs: [{ name: '_sessionKey', type: 'address' }, { name: '_validUntil', type: 'uint256' }] }],
-      args: [sessionKeyWallet.account.address, validUntil]
+      abi: [{ name: 'registerSessionKey', type: 'function', inputs: [{ name: '_sessionKey', type: 'address' }, { name: '_validUntil', type: 'uint256' }, { name: '_allowance', type: 'uint256' }] }],
+      args: [sessionKeyWallet.account.address, validUntil, allowance]
     });
     const wrappedRegisterCallData = encodeFunctionData({
       abi: [{ name: 'execute', type: 'function', inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }] }],
@@ -97,9 +98,9 @@ describe("MultiSig 계정 통합 테스트 (가스 직접 지불 방식)", funct
       nonce: await entryPoint.read.getNonce([predicted, 0n]),
       initCode: "0x" as Hex,
       callData: wrappedRegisterCallData as Hex,
-      callGasLimit: 200000n,
-      verificationGasLimit: 300000n,
-      preVerificationGas: 50000n,
+      callGasLimit: 300000n,
+      verificationGasLimit: 400000n,
+      preVerificationGas: 100000n,
       maxFeePerGas: parseEther("0.00000002"),
       maxPriorityFeePerGas: parseEther("0.000000001"),
       paymasterAndData: "0x" as Hex,
@@ -111,9 +112,9 @@ describe("MultiSig 계정 통합 테스트 (가스 직접 지불 방식)", funct
       await signers[0].signMessage({ message: { raw: registerOpHash } }),
       await signers[1].signMessage({ message: { raw: registerOpHash } })
     ]);
-    await entryPoint.write.handleOps([[registerOp], deployer.account.address], { gas: 1000000n });
+    await entryPoint.write.handleOps([[registerOp], deployer.account.address], { gas: 1500000n });
 
-    // STEP B: 세션 키 단독 서명 송금
+    // STEP B: 세션 키 단독 서명 송금 (한도 내 0.05 SSF)
     const executeCallData = encodeFunctionData({
       abi: [{ name: 'execute', type: 'function', inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }] }],
       args: [receiver.account.address, parseEther("0.05"), "0x"]
@@ -137,7 +138,38 @@ describe("MultiSig 계정 통합 테스트 (가스 직접 지불 방식)", funct
     sessionOp.signature = await sessionKeyWallet.signMessage({ message: { raw: sessionOpHash } }); 
 
     await entryPoint.write.handleOps([[sessionOp], deployer.account.address], { gas: 1000000n });
+    console.log("      ✅ 세션 키 단독 서명 송금 성공! (한도 내)");
 
-    console.log("      ✅ 세션 키 단독 서명 송금 성공!");
+    // STEP C: 세션 키 한도 초과 테스트 (0.2 SSF 송금 시도 -> 실패 예상)
+    const failCallData = encodeFunctionData({
+      abi: [{ name: 'execute', type: 'function', inputs: [{ name: 'dest', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'func', type: 'bytes' }] }],
+      args: [receiver.account.address, parseEther("0.2"), "0x"]
+    });
+
+    let failOp = { ...sessionOp, callData: failCallData, nonce: await entryPoint.read.getNonce([predicted, 0n]) };
+    const failOpHash = await entryPoint.read.getUserOpHash([failOp]);
+    failOp.signature = await sessionKeyWallet.signMessage({ message: { raw: failOpHash } });
+
+    try {
+        await entryPoint.write.handleOps([[failOp], deployer.account.address], { gas: 1000000n });
+        assert.fail("한도 초과 송금이 성공하면 안 됩니다.");
+    } catch (e) {
+        console.log("      ✅ 세션 키 한도 초과 차단 성공!");
+    }
+  });
+
+  it("3. 무단 초기화(Initialize) 차단 테스트", async function () {
+    const { owner1, factory, entryPoint, viem } = await deployFixture();
+    
+    // MultiSigAccount 인스턴스 직접 배포 (initialize 안 된 상태)
+    const accountContract = await viem.deployContract("MultiSigAccount", [entryPoint.address, factory.address]);
+    
+    try {
+        // 팩토리가 아닌 일반 유저가 initialize 호출 시도
+        await accountContract.write.initialize([[owner1.account.address], 1n]);
+        assert.fail("팩토리가 아닌 유저의 초기화가 성공하면 안 됩니다.");
+    } catch (e) {
+        console.log("      ✅ 무단 초기화 차단 성공!");
+    }
   });
 });

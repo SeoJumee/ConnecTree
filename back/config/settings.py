@@ -198,6 +198,7 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
+ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
 BLOCKCHAIN_RPC_URL = env('BLOCKCHAIN_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
@@ -249,18 +250,26 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     CONTRACTS = deployed_data.get('contracts', {})
     CHAIN_ID = deployed_data.get('chainId')
     ENTRY_POINT_ADDRESS = CONTRACTS.get('EntryPoint')
+    ACCOUNT_FACTORY_ADDRESS = CONTRACTS.get('AccountFactory')
+    SERVICE_PAYMASTER_ADDRESS = CONTRACTS.get('ServicePaymaster')
+    # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
+    if not MERKLE_CONTRACT_ADDRESS:
+        MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
     ENTRY_POINT_ADDRESS = None
+    ACCOUNT_FACTORY_ADDRESS = None
+    SERVICE_PAYMASTER_ADDRESS = None
     print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
 
 HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
 ENTRY_POINT_ABI_PATH = env('ENTRY_POINT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'))
 ACCOUNT_FACTORY_ABI_PATH = env('ACCOUNT_FACTORY_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'))
+ACCOUNT_ABI_PATH = env('ACCOUNT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'MultiSigAccount.sol' / 'MultiSigAccount.json'))
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
-CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='')
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 
@@ -269,5 +278,9 @@ CELERY_BEAT_SCHEDULE = {
     'process-bundle-every-5-seconds': {
         'task': 'relayer.tasks.process_bundle_and_send',
         'schedule': 5.0,
+    },
+    'open-due-capsules-every-minute': {
+        'task': 'contents.tasks.open_due_capsules',
+        'schedule': 60.0,
     },
 }

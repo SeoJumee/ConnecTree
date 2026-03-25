@@ -1,18 +1,41 @@
+import json
 import secrets
-from web3 import Web3
-from eth_account import Account
-from wallets.models import Wallet, WalletMember
+import logging
+from datetime import datetime, timedelta
+from typing import Any, Dict
+
 from django.conf import settings
+from eth_account import Account
+from eth_account.messages import encode_defunct
+from web3 import Web3
+
 from utils.utils import get_abi
+from integrations.blockchain.client import get_web3
+from wallets.models import Wallet, WalletMember
+from wallets.selectors import get_user_wallet_info
 
-FACTORY_ADDRESS = Web3.to_checksum_address(settings.CONTRACTS.get('AccountFactory'))
+# 로거 설정
+logger = logging.getLogger(__name__)
 
-w3 = Web3(Web3.HTTPProvider(settings.RPC_URL))
-factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=get_abi(settings.ACCOUNT_FACTORY_ABI_PATH))
+# 1. 중앙 설정을 통해 Web3 인스턴스 확보
+w3 = get_web3()
+
+# 2. ABI 로드 (Settings에 정의된 경로 활용)
+ENTRY_POINT_ABI = get_abi(getattr(settings, 'ENTRY_POINT_ABI_PATH', ''))
+ACCOUNT_FACTORY_ABI = get_abi(getattr(settings, 'ACCOUNT_FACTORY_ABI_PATH', ''))
+ACCOUNT_ABI = get_abi(getattr(settings, 'ACCOUNT_ABI_PATH', ''))
+
+ENTRY_POINT_ADDRESS = Web3.to_checksum_address(getattr(settings, 'ENTRY_POINT_ADDRESS', '0x0000000000000000000000000000000000000000'))
+FACTORY_ADDRESS = Web3.to_checksum_address(settings.CONTRACTS.get('AccountFactory', '0x0000000000000000000000000000000000000000'))
+
+# 컨트랙트 객체 생성
+entry_point_contract = w3.eth.contract(address=ENTRY_POINT_ADDRESS, abi=ENTRY_POINT_ABI)
+factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_ABI)
 
 def create_wallet(user, user_password) -> Wallet:
     """
     유저 객체를 받아 EOA와 CA를 생성하고 DB에 저장 후 Wallet 객체를 반환합니다.
+    개인 지갑은 threshold=1 (단일 서명).
     """
     new_eoa = Account.create()
     private_key = new_eoa.key.hex()
@@ -22,23 +45,130 @@ def create_wallet(user, user_password) -> Wallet:
 
     salt = secrets.randbits(256)
     owners = [eoa_address]
-    
-    ca_address = factory_contract.functions.getAddress(owners, salt).call()
+    threshold = 1
+
+    ca_address = factory_contract.functions.getAddress(owners, threshold, salt).call()
 
     wallet = Wallet.objects.create(
         wallet_address=ca_address,
         type='PERSONAL',
-        threshold=1,
         salt=str(salt),
-        is_deployed=False
+        is_deployed=False,
     )
 
     WalletMember.objects.create(
         wallet=wallet,
         user=user,
         signer_address=eoa_address,
-        encrypted_priv_key=encrypted_keystore,
-        role='OWNER'
+        encrypted_priv_key=json.dumps(encrypted_keystore),
+        role='OWNER',
     )
 
     return wallet
+
+def authorize_service(user, password, session_key_address, duration_hours) -> str:
+    """
+    사용자의 AA 지갑에 특정 권한(현재는 세션 키)을 부여하는 서비스 로직.
+    상세 로깅을 통해 처리 과정을 추적합니다.
+    """
+    wallet_address, encrypted_keystore = get_user_wallet_info(user)
+    checksum_wallet_address = Web3.to_checksum_address(wallet_address)
+    
+    logger.info(f"[Authorize] 시작: 유저={user.username}, 지갑={checksum_wallet_address}, 세션키={session_key_address}")
+    
+    # a. password로 keystore 복호화
+    try:
+        # 가짜 keystore 데이터(테스트용)와 실제 JSON 문자열 모두 대응
+        keystore_dict = json.loads(encrypted_keystore) if isinstance(encrypted_keystore, str) and encrypted_keystore.startswith('{') else encrypted_keystore
+        private_key = Account.decrypt(keystore_dict, password)
+        logger.debug("[Authorize] Keystore 복호화 성공 (Signer 준비 완료)")
+    except Exception as e:
+        logger.error(f"[Authorize] 복호화 실패: {str(e)}")
+        raise ValueError("비밀번호가 일치하지 않거나 지갑 정보를 복호화할 수 없습니다.")
+
+    try:
+        # b. registerSessionKey(session_key_address, valid_until) 호출 데이터 인코딩
+        valid_until = int((datetime.now() + timedelta(hours=duration_hours)).timestamp())
+        
+        if not ACCOUNT_ABI:
+            logger.error("[Authorize] Account ABI 로드 실패")
+            raise Exception("Account ABI를 로드할 수 없습니다. 설정을 확인하세요.")
+
+        account_contract = w3.eth.contract(abi=ACCOUNT_ABI)
+        
+        # 내부 호출 데이터 생성 (registerSessionKey)
+        inner_call_data = account_contract.encode_abi(
+            "registerSessionKey",
+            args=[Web3.to_checksum_address(session_key_address), valid_until]
+        )
+
+        # 외부 호출 데이터 생성 (execute)
+        outer_call_data = account_contract.encode_abi(
+            "execute",
+            args=[checksum_wallet_address, 0, inner_call_data]
+        )
+        logger.debug(f"[Authorize] CallData 인코딩 완료 (validUntil={valid_until})")
+
+        # c. UserOperation 딕셔너리 구성
+        nonce = entry_point_contract.functions.getNonce(checksum_wallet_address, 0).call()
+        gas_price = w3.eth.gas_price
+        
+        user_op = {
+            'sender': checksum_wallet_address,
+            'nonce': nonce,
+            'initCode': b'', 
+            'callData': outer_call_data,
+            'callGasLimit': 400000,
+            'verificationGasLimit': 200000,
+            'preVerificationGas': 50000,
+            'maxFeePerGas': gas_price,
+            'maxPriorityFeePerGas': gas_price,
+            'paymasterAndData': b'',
+            'signature': b''
+        }
+        logger.debug(f"[Authorize] UserOp 구성 완료: nonce={nonce}, gasPrice={gas_price}")
+
+        # d. UserOp Hash 생성 및 서명
+        user_op_hash = entry_point_contract.functions.getUserOpHash(user_op).call()
+        logger.info(f"[Authorize] UserOp Hash 생성 성공: {user_op_hash.hex()}")
+        
+        signed_message = Account.sign_message(encode_defunct(user_op_hash), private_key=private_key)
+        
+        # e. JSON RPC 전송용 데이터 정형화
+        user_op_final = {
+            'sender': user_op['sender'],
+            'nonce': hex(user_op['nonce']),
+            'initCode': '0x',
+            'callData': '0x' + user_op['callData'].hex(),
+            'callGasLimit': hex(user_op['callGasLimit']),
+            'verificationGasLimit': hex(user_op['verificationGasLimit']),
+            'preVerificationGas': hex(user_op['preVerificationGas']),
+            'maxFeePerGas': hex(user_op['maxFeePerGas']),
+            'maxPriorityFeePerGas': hex(user_op['maxPriorityFeePerGas']),
+            'paymasterAndData': '0x',
+            'signature': '0x' + signed_message.signature.hex()
+        }
+
+        # f. 직접 구축한 릴레이어(Bundler)의 RPC 엔드포인트로 전송
+        bundler_rpc_url = getattr(settings, "BUNDLER_RPC_URL", getattr(settings, "PRIVATE_CHAIN_RPC_URL", "http://127.0.0.1:8545"))
+        logger.info(f"[Authorize] 번들러 전송 시도: RPC={bundler_rpc_url}")
+        
+        bundler_w3 = Web3(Web3.HTTPProvider(bundler_rpc_url))
+        response = bundler_w3.provider.make_request(
+            "eth_sendUserOperation", 
+            [user_op_final, ENTRY_POINT_ADDRESS]
+        )
+        
+        if "error" in response:
+            error_msg = response['error'].get('message', '알 수 없는 번들러 오류')
+            logger.error(f"[Authorize] 번들러 응답 에러: {error_msg}")
+            raise Exception(f"번들러 오류: {error_msg}")
+
+        result_hash = response.get("result")
+        logger.info(f"[Authorize] 최종 성공! UserOpHash={result_hash}")
+        return result_hash
+
+    finally:
+        # 보안을 위해 프라이빗 키 메모리 해제
+        private_key = None
+        logger.debug("[Authorize] 보안 세션 종료 (Private Key 삭제)")

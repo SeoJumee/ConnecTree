@@ -13,7 +13,7 @@ contract AccountFactory {
     MultiSigAccount public immutable accountImplementation;
 
     constructor(IEntryPoint _entryPoint) {
-        accountImplementation = new MultiSigAccount(_entryPoint);
+        accountImplementation = new MultiSigAccount(_entryPoint, address(this));
     }
 
     /**

@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import logo from '@/assets/logos/logo.png';
 import * as S from './signup.style';
 import { User, Mail, Lock, Eye, EyeOff, Check } from 'lucide-react';
@@ -8,29 +9,32 @@ import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import { toast } from 'react-toastify';
 import { SignupFormData } from './types';
+import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/auth';
 
-const idRegex = /^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{4,12}$/;
+const idRegex = /^[a-z][a-z0-9]{3,11}$/;
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const pwRegex = /^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[!@#$%^&*()_+~`|}{[\]:;?><,./\-=]).{8,30}$/;
+const pwRegex = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*()])[a-zA-Z0-9!@#$%^&*()]{8,30}$/;
+const nickRegex = /^[a-zA-Z0-9가-힣]{2,20}$/;
 
 const validateField = (
   name: keyof SignupFormData,
   value: string,
   allData: SignupFormData,
 ): string => {
-  if (value.length === 0 && name !== 'nickname') {
+  if (value.length === 0) {
     const labels: Record<string, string> = {
       id: '아이디를',
       email: '이메일을',
       password: '비밀번호를',
       passwordConfirm: '비밀번호를 다시',
+      nickname: '닉네임을',
     };
     return `${labels[name]} 입력해 주세요.`;
   }
 
   switch (name) {
     case 'id':
-      return idRegex.test(value) ? '' : '영문 소문자, 숫자로 4~12자 입력해 주세요.';
+      return idRegex.test(value) ? '' : '영문 소문자, 숫자 4~12자를 입력해 주세요.';
 
     case 'email':
       return emailRegex.test(value) ? '' : '올바른 형식의 이메일을 입력해 주세요.';
@@ -41,17 +45,23 @@ const validateField = (
     case 'passwordConfirm':
       return '';
 
+    case 'nickname':
+      return nickRegex.test(value) ? '' : '영문, 숫자, 한글로 2~20자를 입력해 주세요.';
+
     default:
       return '';
   }
 };
 
 const Signup = () => {
+  const { mutate: signUp, isPending: isSigningUp } = useSignUpMutation();
+  const { mutate: checkUsername, isPending: isCheckingUsername } = useCheckUsernameMutation();
+
   const [isPwVisible, setIsPwVisible] = useState(false);
   const [isPwConfirmVisible, setIsPwConfirmVisible] = useState(false);
   const [isIdChecked, setIsIdChecked] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<SignupFormData>({
     id: '',
     email: '',
     password: '',
@@ -64,6 +74,7 @@ const Signup = () => {
     email: '',
     password: '',
     passwordConfirm: '',
+    nickname: '',
   });
 
   const isPwMismatch =
@@ -78,6 +89,7 @@ const Signup = () => {
     !errors.id &&
     !errors.email &&
     !errors.password &&
+    !errors.nickname &&
     !isPwMismatch &&
     isIdChecked;
 
@@ -102,15 +114,32 @@ const Signup = () => {
       toast.error('올바른 형식의 아이디를 입력해 주세요.');
       return;
     }
-    // TODO: ID 중복 확인 API 연동
-    setIsIdChecked(true);
-    toast.success('사용 가능한 아이디입니다.');
+
+    checkUsername(
+      {
+        username: formData.id,
+      },
+      {
+        onSuccess: () => {
+          setIsIdChecked(true);
+        },
+        onError: () => {
+          setIsIdChecked(false);
+        },
+      },
+    );
   };
 
   const handleSignup: SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
     if (isFormValid) {
-      toast.success('회원가입 요청 성공!');
+      signUp({
+        username: formData.id,
+        email: formData.email,
+        password1: formData.password,
+        password2: formData.passwordConfirm,
+        nickname: formData.nickname,
+      });
     }
   };
 
@@ -135,8 +164,12 @@ const Signup = () => {
                 />
                 {isIdChecked && <Check size={20} strokeWidth={1.5} color="#198519" />}
               </S.InputWrapper>
-              <S.CheckButton type="button" onClick={handleCheckId}>
-                중복 확인
+              <S.CheckButton
+                type="button"
+                onClick={handleCheckId}
+                disabled={isCheckingUsername || isIdChecked || !formData.id || !!errors.id}
+              >
+                {isCheckingUsername ? '확인 중...' : '중복 확인'}
               </S.CheckButton>
             </S.IdWrapper>
             {errors.id && <S.ErrorMessage>{errors.id}</S.ErrorMessage>}
@@ -232,13 +265,13 @@ const Signup = () => {
                 placeholder="사용하실 닉네임을 입력하세요."
                 onChange={handleChange}
                 value={formData.nickname}
-                maxLength={255}
+                maxLength={20}
               />
             </S.InputWrapper>
+            {errors.nickname && <S.ErrorMessage>{errors.nickname}</S.ErrorMessage>}
           </S.InputGroup>
-
-          <S.MainButton type="submit" disabled={!isFormValid}>
-            가입하기
+          <S.MainButton type="submit" disabled={!isFormValid || isSigningUp}>
+            {isSigningUp ? '가입 중...' : '가입하기'}
           </S.MainButton>
         </S.Form>
 
@@ -250,7 +283,7 @@ const Signup = () => {
         </S.SocialButton>
 
         <S.FooterText>
-          이미 계정이 있으신가요? <span>로그인 하기</span>
+          이미 계정이 있으신가요? <Link href="/login">로그인 하기</Link>
         </S.FooterText>
       </S.Container>
     </S.PageWrapper>
