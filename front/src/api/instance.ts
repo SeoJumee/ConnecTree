@@ -32,6 +32,12 @@ api.interceptors.response.use(
       try {
         const refreshToken = localStorage.getItem('refreshToken');
 
+        if (!refreshToken) {
+          localStorage.removeItem('accessToken');
+          window.location.href = '/login';
+          return Promise.reject(new Error('리프레시 토큰이 없습니다.'));
+        }
+
         const response = await axios.put(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/tokens`, {
           refresh: refreshToken,
         });
