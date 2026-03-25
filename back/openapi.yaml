@@ -344,6 +344,92 @@ components:
           type: string
           format: date-time
 
+    # ── Vaults & AA ────────────────────────────────────────────────────────
+    VaultStatus:
+      type: string
+      enum: [ACTIVE, FROZEN, CLOSED]
+
+    VaultRole:
+      type: string
+      enum: [ADMIN, MEMBER]
+
+    TransactionType:
+      type: string
+      enum: [INCOME, EXPENSE, TERMINATE]
+
+    TransactionStatus:
+      type: string
+      enum: [PENDING, READY, RELAYING, SUCCESS, FAILED]
+
+    UserOperation:
+      type: object
+      required: [sender, nonce, initCode, callData, callGasLimit, verificationGasLimit, preVerificationGas, maxFeePerGas, maxPriorityFeePerGas, paymasterAndData, signature]
+      properties:
+        sender: { type: string, example: "0x..." }
+        nonce: { type: string, example: "0x1" }
+        initCode: { type: string, example: "0x" }
+        callData: { type: string, example: "0x..." }
+        callGasLimit: { type: string, example: "0x186a0" }
+        verificationGasLimit: { type: string, example: "0x927c0" }
+        preVerificationGas: { type: string, example: "0x30d40" }
+        maxFeePerGas: { type: string, example: "0x..." }
+        maxPriorityFeePerGas: { type: string, example: "0x..." }
+        paymasterAndData: { type: string, example: "0x" }
+        signature: { type: string, example: "0x..." }
+
+    VaultListItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vault_name: { type: string }
+        vault_address: { type: string }
+        threshold: { type: integer }
+        total_signers: { type: integer }
+        vault_status: { $ref: '#/components/schemas/VaultStatus' }
+        balance: { type: string, example: "10.5" }
+
+    VaultDetail:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vault_name: { type: string }
+        vault_address: { type: string }
+        threshold: { type: integer }
+        total_signers: { type: integer }
+        vault_status: { $ref: '#/components/schemas/VaultStatus' }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              user_id: { type: string, format: uuid }
+              nickname: { type: string }
+              role: { $ref: '#/components/schemas/VaultRole' }
+        target_amount: { type: string, nullable: true }
+        target_date: { type: string, format: date-time, nullable: true }
+
+    AssetTransaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        to_address: { type: string }
+        amount: { type: string }
+        nonce: { type: integer }
+        type: { $ref: '#/components/schemas/TransactionType' }
+        status: { $ref: '#/components/schemas/TransactionStatus' }
+        description: { type: string }
+        user_op_data: { $ref: '#/components/schemas/UserOperation' }
+        tx_hash: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        approvals:
+          type: array
+          items:
+            type: object
+            properties:
+              nickname: { type: string }
+              is_approved: { type: boolean }
+              signature: { type: string }
+
 tags:
   - name: Auth
     description: 인증 (회원가입, 로그인, 토큰, 비밀번호 재설정, OAuth)
@@ -355,6 +441,8 @@ tags:
     description: 콘텐츠 CRUD, 미디어, 권한, 머클 Proof
   - name: Voices
     description: AI 음성 모델 학습 및 TTS 생성 (Echo 페이지)
+  - name: Vaults
+    description: 금고(Multi-sig) 생성·관리 및 공동 자산 트랜잭션 (F07/F08/F09)
 
 paths:
   # ═══════════════════════════════════════════════════════════════════════
@@ -2097,3 +2185,189 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # VAULTS
+  # ═══════════════════════════════════════════════════════════════════════
+
+  /vaults:
+    get:
+      tags: [Vaults]
+      summary: 내 금고 목록 조회
+      responses:
+        '200':
+          description: 목록 조회 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                status: success
+                data:
+                  - id: uuid
+                    vault_name: "가족 비상금"
+                    vault_address: "0x..."
+                    threshold: 2
+                    total_signers: 3
+                    vault_status: ACTIVE
+                    balance: "1.25"
+                message: 조회 완료
+
+    post:
+      tags: [Vaults]
+      summary: 금고 생성
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [connection_id, vault_name, member_ids, threshold]
+              properties:
+                connection_id: { type: string, format: uuid }
+                vault_name: { type: string }
+                member_ids:
+                  type: array
+                  items: { type: string, format: uuid }
+                threshold: { type: integer, minimum: 1 }
+                target_amount: { type: string, nullable: true }
+                target_date: { type: string, format: date-time, nullable: true }
+      responses:
+        '201':
+          description: 금고 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /vaults/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Vaults]
+      summary: 금고 상세 조회 (멤버, 정족수, 잔액 등)
+      responses:
+        '200':
+          description: 조회 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /vaults/{id}/user-op-template:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: to_address
+        in: query
+        required: true
+        schema: { type: string }
+      - name: amount
+        in: query
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Vaults]
+      summary: UserOperation 생성을 위한 온체인 데이터 조회
+      description: |
+        프론트엔드에서 서명할 `UserOperation`을 만들기 위해 필요한 `nonce`, `initCode`, `gasPrice`, `callData` 등을 반환합니다.
+      responses:
+        '200':
+          description: 데이터 조회 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              example:
+                status: success
+                data:
+                  sender: "0x..."
+                  nonce: "0x5"
+                  initCode: "0x..."
+                  callData: "0x..."
+                  maxFeePerGas: "0x..."
+                  maxPriorityFeePerGas: "0x..."
+                  is_deployed: true
+                message: 조회 완료
+
+  /vaults/{id}/propose:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Vaults]
+      summary: 송금 제안 (UserOperation 제출)
+      description: |
+        프론트엔드에서 완성된 `UserOperation`과 첫 번째 서명을 제출합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_address, amount, description, user_op_data]
+              properties:
+                to_address: { type: string }
+                amount: { type: string }
+                description: { type: string }
+                user_op_data: { $ref: '#/components/schemas/UserOperation' }
+      responses:
+        '201':
+          description: 제안 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /vaults/transactions/{tx_id}/approve:
+    parameters:
+      - name: tx_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Vaults]
+      summary: 트랜잭션 승인 (서명 추가)
+      description: |
+        진행 중인 트랜잭션에 자신의 서명을 추가합니다. 
+        정족수가 충족되면 자동으로 `READY` 상태가 되어 릴레이어가 실행합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signature]
+              properties:
+                signature: { type: string, example: "0x..." }
+      responses:
+        '200':
+          description: 승인 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /vaults/transactions/{tx_id}:
+    parameters:
+      - name: tx_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Vaults]
+      summary: 트랜잭션 상세 및 승인 현황 조회
+      responses:
+        '200':
+          description: 조회 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
