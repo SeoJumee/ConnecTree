@@ -39,6 +39,7 @@ urlpatterns = [
     path('api/v1/', include('connections.urls')),
     path('api/v1/', include('voices.urls')),
     path('api/v1/', include('wallets.urls')),
+    path('api/v1/', include('vaults.urls')),
 ]
 
 if settings.DEBUG:
