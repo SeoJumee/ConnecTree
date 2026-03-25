@@ -24,7 +24,7 @@ services:
     volumes:
       - /app/.venv
       - ./back/media:/app/back/media
-      - ./back/static:/app/static
+      - ./back/static:/app/back/static
       - ./blockchain:/blockchain
     expose:
       - "8000"
