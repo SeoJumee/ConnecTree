@@ -22,7 +22,7 @@ User = get_user_model()
 
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
-    return Response({"status": "success", "data": data, "message": message}, status_code)
+    return Response({"status": "success", "data": data, "message": message}, status=status_code)
 
 
 def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
