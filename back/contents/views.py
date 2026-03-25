@@ -49,7 +49,7 @@ class ContentViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         content = services.create_content(author=request.user, data=serializer.validated_data)
         return _success(
-            ContentListSerializer(content).data,
+            ContentListSerializer(content, context={"request": request}).data,
             "콘텐츠 작성 완료",
             status.HTTP_201_CREATED,
         )
@@ -148,7 +148,7 @@ class ContentViewSet(viewsets.ViewSet):
     def nft(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
         self._check_owner(request.user, content)
-        token = services.request_nft_mint(content=content)
+        token = services.request_nft_mint(content=content, user=request.user)
         return _success(ValueTokenSerializer(token).data, "NFT 발행 요청 완료", status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="favorite")
