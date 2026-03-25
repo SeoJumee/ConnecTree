@@ -66,7 +66,7 @@ def create_content(*, author, data: dict) -> Content:
     # SPECIFIC 공개범위인 경우 허용 유저 등록
     for perm in data.get("permissions", []):
         if str(perm["user_id"]) != str(author.id):
-            _upsert_user_permission(content=content, user_id=perm["user_id"], role=ContentRole.OWNER)
+            _upsert_user_permission(content=content, user_id=perm["user_id"], role=perm["role"])
 
     # Step 2: IPFS 업로드
     from integrations.ipfs import IPFSUploadError, upload_to_ipfs
@@ -177,12 +177,13 @@ def toggle_favorite(*, user, content: Content) -> bool:
     return log.is_favorited
 
 
-def request_nft_mint(*, content: Content) -> ValueToken:
+def request_nft_mint(*, content: Content, user) -> ValueToken:
     """ValueToken(Draft) 생성. 실제 체인 발행은 비동기 처리."""
     if content.tokens.filter(nft_token_id="").exists():
         raise ValidationError("이미 NFT 발행 요청 중인 콘텐츠입니다.")
     return ValueToken.objects.create(
         content=content,
+        user=user,
         nft_token_id="",       # 체인 발행 후 업데이트
         contract_address="",
     )
