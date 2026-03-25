@@ -95,8 +95,8 @@ class CheckUsernameInputSerializer(serializers.Serializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'email', 'nickname', 'profile_image', 'tree_type', 'tree_color', 'date_joined']
-        read_only_fields = ['id', 'email', 'date_joined']
+        fields = ['id', 'username', 'email', 'nickname', 'profile_image', 'tree_type', 'tree_color', 'date_joined']
+        read_only_fields = ['id', 'username', 'email', 'date_joined']
 
 
 class UserUpdateSerializer(serializers.Serializer):
