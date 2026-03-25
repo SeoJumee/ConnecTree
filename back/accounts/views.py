@@ -142,7 +142,7 @@ class OAuthLoginView(APIView):
             return _error("지원하지 않는 provider입니다.", "INVALID_PROVIDER", 400)
 
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
-        redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback"
+        redirect_uri = f"{base_url}/auth/oauth/{provider}/callback"
 
         import secrets
         state = secrets.token_urlsafe(16)
@@ -175,7 +175,7 @@ class OAuthCallbackView(APIView):
             return _error("인가 코드가 없습니다.", "MISSING_CODE", 400)
 
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
-        redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback"
+        redirect_uri = f"{base_url}/auth/oauth/{provider}/callback"
 
         token_resp = http_requests.post(config['token_url'], data={
             'code': code,
