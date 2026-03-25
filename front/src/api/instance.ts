@@ -39,10 +39,13 @@ api.interceptors.response.use(
         }
 
         const response = await axios.put(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/tokens`, {
-          refresh: refreshToken,
+          refresh_token: refreshToken,
         });
 
-        const newAccessToken = response.data.access;
+        const newAccessToken = response.data?.data?.access_token;
+        if (!newAccessToken) {
+          throw new Error('액세스 토큰 갱신에 실패했습니다.');
+        }
         localStorage.setItem('accessToken', newAccessToken);
 
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
