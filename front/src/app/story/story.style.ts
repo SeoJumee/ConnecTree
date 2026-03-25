@@ -384,7 +384,7 @@ export const ModalOverlay = styled.div`
 `;
 
 export const ModalCard = styled.div`
-  width: min(100%, 390px);
+  width: min(100%, 440px);
   border-radius: 1rem;
   background: #ffffff;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);

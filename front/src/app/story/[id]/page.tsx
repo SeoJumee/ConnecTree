@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, Mic, MoreVertical, Star, User } from 'lucide-react';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useStoryDetailQuery, useToggleFavoriteMutation } from '@/hooks/queries/story';
 import type { ContentType, ContentVisibility } from '@/types/content';
@@ -45,6 +46,7 @@ const renderMarkdown = (value: string) => {
 };
 
 const StoryDetailPage = () => {
+  const [isPlaying, setIsPlaying] = useState(false);
   const params = useParams<{ id: string }>();
   const storyId = params?.id ?? '';
   const { data: story, isLoading, isError } = useStoryDetailQuery(storyId);
@@ -73,6 +75,21 @@ const StoryDetailPage = () => {
       </S.Page>
     );
   }
+
+  const handlePlayVoice = async () => {
+    if (!story.voice_url || typeof window === 'undefined') {
+      return;
+    }
+
+    const audio = new Audio(story.voice_url);
+    try {
+      setIsPlaying(true);
+      await audio.play();
+      audio.onended = () => setIsPlaying(false);
+    } catch {
+      setIsPlaying(false);
+    }
+  };
 
   return (
     <S.Page>
@@ -133,8 +150,8 @@ const StoryDetailPage = () => {
               </S.VoiceIcon>
               {story.has_tts ? '음성 기록이 준비되어 있습니다.' : '음성 기록이 아직 없습니다.'}
             </S.VoiceLabel>
-            <S.PlayButton type="button" disabled={!story.voice_url}>
-              재생하기
+            <S.PlayButton type="button" disabled={!story.voice_url || isPlaying} onClick={handlePlayVoice}>
+              {isPlaying ? '재생 중...' : '재생하기'}
             </S.PlayButton>
           </S.VoiceBanner>
         </S.Card>
