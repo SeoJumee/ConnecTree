@@ -47,25 +47,25 @@ const dummyProfile = {
   date_joined: '2026-03-19T00:00:00Z',
 };
 
-const dummyAccount: AccountData = {
+const fallbackAccount: AccountData = {
   accountNumber: '123-456-789012',
   balance: 3200000,
 };
 
-const dummyRecords: RecordStats = {
+const fallbackRecords: RecordStats = {
   photo: 20,
   free: 12,
   voice: 4,
   ai: 6,
 };
 
-const dummyAnalysis: AiAnalysis[] = [
+const fallbackAnalysis: AiAnalysis[] = [
   { label: '긍정 감정 기록', percentage: 75, color: theme.colors.green900 },
   { label: '관계 회상 기록', percentage: 50, color: theme.colors.greengray600 },
   { label: '일상 회고 기록', percentage: 25, color: theme.colors.greengray300 },
 ];
 
-const dummyHighlight: HighlightData = {
+const fallbackHighlight: HighlightData = {
   date: '2026.03.04',
   title: '햇살이 좋았던 오후의 산책',
   description:
@@ -73,7 +73,7 @@ const dummyHighlight: HighlightData = {
   imageUrl: 'https://picsum.photos/seed/highlight/400/200',
 };
 
-const dummyTransactions: Transaction[] = [
+const fallbackTransactions: Transaction[] = [
   {
     id: 1,
     date: '2026.03.12',
@@ -106,8 +106,12 @@ const ProfilePage = () => {
   const { data: profile, isLoading } = useMyProfileQuery();
   const { mutate: mutateProfile, isPending: isUpdatingProfile } = useUpdateMyProfileMutation();
 
-  const isUsingDummyProfile = !profile;
   const displayProfile = profile ?? dummyProfile;
+  const account = fallbackAccount;
+  const recordStats = fallbackRecords;
+  const analysis: AiAnalysis[] = fallbackAnalysis;
+  const highlight: HighlightData = fallbackHighlight;
+  const transactions: Transaction[] = fallbackTransactions;
 
   const startNicknameEdit = () => {
     if (!profile || isUpdatingProfile) return;
@@ -175,7 +179,7 @@ const ProfilePage = () => {
 
   const handleCopyAccount = async () => {
     try {
-      await navigator.clipboard.writeText(dummyAccount.accountNumber);
+      await navigator.clipboard.writeText(account.accountNumber);
       toast.success('계좌번호를 복사했습니다.');
     } catch {
       toast.error('계좌번호를 복사하지 못했습니다.');
@@ -189,14 +193,6 @@ const ProfilePage = () => {
   return (
     <CenteredPageWrapper>
       <div style={{ width: '100%' }}>
-        {isUsingDummyProfile && (
-          <S.Card style={{ marginBottom: 24, textAlign: 'center' }}>
-            <S.CardTitle style={{ marginBottom: 0 }}>
-              프로필 API 응답이 없어 샘플 데이터로 화면을 표시하고 있습니다.
-            </S.CardTitle>
-          </S.Card>
-        )}
-
         <S.AvatarSection>
           <S.AvatarWrapper>
             {displayProfile.profile_image && avatarErrorSrc !== displayProfile.profile_image ? (
@@ -317,7 +313,7 @@ const ProfilePage = () => {
                 <div>
                   <S.AccountLabel>계좌 번호</S.AccountLabel>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                    <S.AccountNumber>{dummyAccount.accountNumber}</S.AccountNumber>
+                    <S.AccountNumber>{account.accountNumber}</S.AccountNumber>
                     <S.CopyButton onClick={handleCopyAccount}>
                       <Copy size={14} /> 복사하기
                     </S.CopyButton>
@@ -327,7 +323,7 @@ const ProfilePage = () => {
 
               <S.BalanceCard>
                 <S.BalanceLabel>현재 잔액</S.BalanceLabel>
-                <S.BalanceAmount>{formatCurrency(dummyAccount.balance)}</S.BalanceAmount>
+                <S.BalanceAmount>{formatCurrency(account.balance)}</S.BalanceAmount>
               </S.BalanceCard>
 
               <S.AccountButtons>
@@ -351,29 +347,29 @@ const ProfilePage = () => {
                     <S.StatLabel>
                       <ImageIcon size={16} /> 사진 기록
                     </S.StatLabel>
-                    <S.StatValue>{dummyRecords.photo}개</S.StatValue>
+                    <S.StatValue>{recordStats.photo}개</S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
                       <FileText size={16} /> 자유 기록
                     </S.StatLabel>
-                    <S.StatValue>{dummyRecords.free}개</S.StatValue>
+                    <S.StatValue>{recordStats.free}개</S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
                       <Mic size={16} /> 음성 기록
                     </S.StatLabel>
-                    <S.StatValue>{dummyRecords.voice}개</S.StatValue>
+                    <S.StatValue>{recordStats.voice}개</S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
                       <Bot size={16} /> AI 기록
                     </S.StatLabel>
-                    <S.StatValue>{dummyRecords.ai}개</S.StatValue>
+                    <S.StatValue>{recordStats.ai}개</S.StatValue>
                   </S.StatRow>
 
                   <S.SubSectionTitle style={{ marginTop: 24 }}>AI 분석</S.SubSectionTitle>
-                  {dummyAnalysis.map((item) => (
+                  {analysis.map((item) => (
                     <S.AnalysisRow key={item.label}>
                       <S.AnalysisLabel>
                         <S.AnalysisName>{item.label}</S.AnalysisName>
@@ -389,13 +385,13 @@ const ProfilePage = () => {
                 <S.SubSection>
                   <S.SubSectionTitle>하이라이트</S.SubSectionTitle>
                   <S.HighlightCard>
-                    <S.HighlightImage src={dummyHighlight.imageUrl} alt="하이라이트 이미지" />
+                    <S.HighlightImage src={highlight.imageUrl} alt="하이라이트 이미지" />
                     <S.HighlightBadge>18장</S.HighlightBadge>
                   </S.HighlightCard>
                   <S.HighlightInfo>
-                    <S.HighlightDate>{dummyHighlight.date}</S.HighlightDate>
-                    <S.HighlightTitle>{dummyHighlight.title}</S.HighlightTitle>
-                    <S.HighlightDesc>{dummyHighlight.description}</S.HighlightDesc>
+                    <S.HighlightDate>{highlight.date}</S.HighlightDate>
+                    <S.HighlightTitle>{highlight.title}</S.HighlightTitle>
+                    <S.HighlightDesc>{highlight.description}</S.HighlightDesc>
                   </S.HighlightInfo>
                 </S.SubSection>
               </S.DashboardGrid>
@@ -409,7 +405,7 @@ const ProfilePage = () => {
                 <S.FilterButton type="button">필터</S.FilterButton>
               </S.TransactionHeader>
 
-              {dummyTransactions.map((tx) => (
+              {transactions.map((tx) => (
                 <S.TransactionItem key={tx.id}>
                   <S.TransactionLeft>
                     <S.TransactionDot $isPositive={tx.amount > 0} />
