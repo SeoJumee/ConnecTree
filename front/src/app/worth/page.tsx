@@ -5,6 +5,8 @@ import * as S from './page.style';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { Search, SlidersHorizontal, Plus, ChevronDown } from 'lucide-react';
 import WorthCard from '@/components/WorthCard/WorthCard';
+import FilterModal from './FilterModal/FilterModal';
+import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
 
 export const ACCOUNT_DATA: any[] = [
   {
@@ -73,6 +75,11 @@ const WorthPage = () => {
 
   const filterOptions = ['전체 계좌', '진행 중', '종료'];
 
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [isCreateAccountModalOpen, setIsCreateAccountModalOpen] = useState(false);
+
+  const handleApplyFilters = (filters: any) => {};
+
   const handleSelectOption = (option: string) => {
     setSelectedFilter(option);
     setIsDropdownOpen(false);
@@ -114,15 +121,25 @@ const WorthPage = () => {
             </S.SearchIcon>
           </S.SearchWrapper>
 
-          <S.FilterButton>
+          <S.FilterButton onClick={() => setIsFilterModalOpen(true)}>
             <SlidersHorizontal size={18} /> 필터
           </S.FilterButton>
 
-          <S.CreateButton>
+          <S.CreateButton onClick={() => setIsCreateAccountModalOpen(true)}>
             <Plus size={20} /> 새 계좌 만들기
           </S.CreateButton>
         </S.ControlSection>
 
+        <FilterModal
+          isOpen={isFilterModalOpen}
+          onClose={() => setIsFilterModalOpen(false)}
+          onApply={handleApplyFilters}
+        />
+
+        <CreateAccountModal
+          isOpen={isCreateAccountModalOpen}
+          onClose={() => setIsCreateAccountModalOpen(false)}
+        />
         <S.CardGrid>
           {ACCOUNT_DATA.map((account) => (
             <WorthCard key={account.id} account={account} />
