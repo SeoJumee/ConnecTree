@@ -53,6 +53,8 @@ class TokenView(APIView):
 
     def put(self, request):
         token_str = request.data.get('refresh_token') or request.COOKIES.get('connectree-refresh-token')
+        if not token_str:
+            return _error("refresh_token이 필요합니다.", "MISSING_TOKEN", 401)
         try:
             refresh = RefreshToken(token_str)
             return _success({"access_token": str(refresh.access_token)}, "토큰 갱신 완료")
