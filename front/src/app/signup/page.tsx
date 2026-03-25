@@ -9,7 +9,7 @@ import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import { toast } from 'react-toastify';
 import { SignupFormData } from './types';
-import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/auth';
+import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/queries/auth';
 
 const idRegex = /^[a-z][a-z0-9]{3,11}$/;
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
