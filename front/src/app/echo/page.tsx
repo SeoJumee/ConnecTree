@@ -8,7 +8,7 @@ import * as S from './echo.style';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { VisibilityModal } from '@/components/common';
 import type { GroupInfo, PersonInfo, VisibilitySettings } from '@/components/common';
-import { useMyProfileQuery } from '@/hooks/profile';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
 
 type VoiceProfile = {
   id: string;

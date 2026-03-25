@@ -19,7 +19,7 @@ import {
 import { toast } from 'react-toastify';
 import theme from '@/app/theme';
 import { CenteredPageWrapper } from '@/components/common/common.style';
-import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/profile';
+import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
 import type { AccountData, AiAnalysis, HighlightData, RecordStats, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
@@ -29,8 +29,7 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_NICKNAME_LENGTH = 20;
 
 const formatCurrency = (value: number) => `₩${value.toLocaleString('ko-KR')}`;
-const formatAmount = (value: number) =>
-  `${value > 0 ? '+' : ''}${value.toLocaleString('ko-KR')}원`;
+const formatAmount = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString('ko-KR')}원`;
 
 const formatJoinedDate = (value: string) =>
   new Intl.DateTimeFormat('ko-KR', {
@@ -282,12 +281,21 @@ const ProfilePage = () => {
                       </S.CancelButton>
                     </>
                   ) : (
-                    <S.IconButton onClick={startNicknameEdit} disabled={!profile || isUpdatingProfile}>
+                    <S.IconButton
+                      onClick={startNicknameEdit}
+                      disabled={!profile || isUpdatingProfile}
+                    >
                       <Pencil size={16} />
                     </S.IconButton>
                   )}
                 </S.FieldRow>
-                <div style={{ color: theme.colors.gray400, fontSize: theme.fontSize.caption, marginTop: 6 }}>
+                <div
+                  style={{
+                    color: theme.colors.gray400,
+                    fontSize: theme.fontSize.caption,
+                    marginTop: 6,
+                  }}
+                >
                   최대 {MAX_NICKNAME_LENGTH}자, Enter로 저장, Esc로 취소할 수 있습니다.
                 </div>
               </S.ProfileField>
