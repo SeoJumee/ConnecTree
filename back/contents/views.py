@@ -18,12 +18,12 @@ from .serializers import (
 )
 
 
-def _success(data, message, status_code=status.HTTP_200_OK):
+def _success(data=None, message="", status_code=status.HTTP_200_OK):
     return Response({"status": "success", "data": data, "message": message}, status=status_code)
 
 
-def _error(error_code, message, status_code=status.HTTP_400_BAD_REQUEST):
-    return Response({"status": "error", "error_code": error_code, "message": message}, status=status_code)
+def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
+    return Response({"status": "error", "error_code": code, "message": message}, status=status_code)
 
 
 class ContentViewSet(viewsets.ViewSet):
@@ -85,7 +85,7 @@ class ContentViewSet(viewsets.ViewSet):
 
         files = request.FILES.getlist("files")
         if not files:
-            return _error("NO_FILE", "업로드할 파일이 없습니다.")
+            return _error("업로드할 파일이 없습니다.", "NO_FILE")
 
         raw_orders = request.data.getlist("sort_order")
         sort_orders = [int(o) for o in raw_orders] if raw_orders else []
@@ -168,8 +168,8 @@ class ContentViewSet(viewsets.ViewSet):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
         if not content.merkle_root:
             return _error(
-                "PROOF_NOT_READY",
                 "아직 배치 처리가 완료되지 않았습니다. (PENDING 상태)",
+                "PROOF_NOT_READY",
                 status.HTTP_404_NOT_FOUND,
             )
 
