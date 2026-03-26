@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-toastify';
 
@@ -25,7 +25,7 @@ const OAuthCallback = () => {
     }
   }, [searchParams, router]);
 
-  return <div>로그인 처리 중...</div>;
+  return <Suspense fallback={<div>로그인 처리 중...</div>}></Suspense>;
 };
 
 export default OAuthCallback;
