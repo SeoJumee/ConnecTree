@@ -10,11 +10,11 @@ from . import selectors, services, serializers
 
 User = get_user_model()
 
-def success(data=None, message="success", status_code=status.HTTP_200_OK):
+def _success(data=None, message="", status_code=status.HTTP_200_OK):
     return Response({"status": "success", "data": data, "message": message}, status=status_code)
 
-def error(message="error", error_code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
-    return Response({"status": "error", "error_code": error_code, "message": message}, status=status_code)
+def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
+    return Response({"status": "error", "error_code": code, "message": message}, status=status_code)
 
 class VaultListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -23,7 +23,7 @@ class VaultListView(APIView):
         """참여 중인 금고 목록 조회"""
         vaults = selectors.get_vault_list(user=request.user)
         serializer = serializers.VaultSerializer(vaults, many=True)
-        return success(data=serializer.data, message="금고 목록 조회 성공")
+        return _success(data=serializer.data, message="금고 목록 조회 성공")
 
     def post(self, request):
         """금고 생성"""
@@ -44,13 +44,13 @@ class VaultListView(APIView):
                 target_date=data.get('target_date'),
                 target_amount=data.get('target_amount')
             )
-            return success(
-                data=serializers.VaultSerializer(vault).data, 
+            return _success(
+                data=serializers.VaultSerializer(vault).data,
                 message="금고가 성공적으로 생성되었습니다.",
                 status_code=status.HTTP_201_CREATED
             )
         except Exception as e:
-            return error(message=str(e))
+            return _error(str(e))
 
 
 class VaultDetailView(APIView):
@@ -61,21 +61,21 @@ class VaultDetailView(APIView):
         try:
             vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)
             serializer = serializers.VaultSerializer(vault)
-            return success(data=serializer.data, message="금고 상세 조회 성공")
+            return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:
-            return error(message=str(e))
+            return _error(str(e))
 
     def patch(self, request, vault_id):
         """금고 상태 변경 (동결/폐쇄 등) - 관리자 전용"""
         new_status = request.data.get('status')
         if new_status not in VaultStatus.values:
-            return error(message="유효하지 않은 상태입니다.")
-        
+            return _error("유효하지 않은 상태입니다.")
+
         try:
             vault = services.update_vault_status_service(vault_id=vault_id, user=request.user, new_status=new_status)
-            return success(data=serializers.VaultSerializer(vault).data, message=f"금고 상태가 {new_status}로 변경되었습니다.")
+            return _success(data=serializers.VaultSerializer(vault).data, message=f"금고 상태가 {new_status}로 변경되었습니다.")
         except Exception as e:
-            return error(message=str(e))
+            return _error(str(e))
 
 class TransactionProposeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -98,13 +98,13 @@ class TransactionProposeView(APIView):
                 description=data.get('description', ''),
                 signature=data['signature']
             )
-            return success(
-                data=serializers.AssetTransactionSerializer(tx).data, 
+            return _success(
+                data=serializers.AssetTransactionSerializer(tx).data,
                 message="송금 제안이 등록되었습니다.",
                 status_code=status.HTTP_201_CREATED
             )
         except Exception as e:
-            return error(message=str(e))
+            return _error(str(e))
 
 class TransactionApproveView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -113,17 +113,17 @@ class TransactionApproveView(APIView):
         """트랜잭션 승인(서명 추가)"""
         signature = request.data.get('signature')
         if not signature:
-            return error(message="서명이 필요합니다.")
-            
+            return _error("서명이 필요합니다.")
+
         try:
             tx = services.approve_transaction_service(
                 transaction_id=tx_id,
                 user=request.user,
                 signature=signature
             )
-            return success(data=serializers.AssetTransactionSerializer(tx).data, message="서명이 성공적으로 등록되었습니다.")
+            return _success(data=serializers.AssetTransactionSerializer(tx).data, message="서명이 성공적으로 등록되었습니다.")
         except Exception as e:
-            return error(message=str(e))
+            return _error(str(e))
 
 class TransactionViewSet(viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]

@@ -62,14 +62,37 @@ def process_bundle_and_send():
             try:
                 entry_point.functions.handleOps(user_ops, relayer.relayer_address).call({'from': relayer.relayer_address})
             except Exception as e:
-                # 시뮬레이션 실패 시, 개별 트랜잭션 확인 로직 (간소화)
-                # 여기서는 우선 로그를 남기고 개별 트랜잭션을 분석할 수 있도록 상태 유지
-                error_msg = f"Bundle Simulation Failed: {str(e)}"
-                for tx in pending_txs:
-                    tx.status = TransactionStatus.FAILED
-                    tx.save()
-                    RelayerLog.objects.create(content_object=tx, relayer=relayer, error_msg=error_msg)
-                return error_msg
+                # 번들 시뮬레이션 실패 시, 개별 트랜잭션 단위로 재시뮬레이션하여 문제 식별
+                successful_ops = []
+                successful_txs = []
+                
+                for i, tx in enumerate(pending_txs):
+                    try:
+                        # 개별 시뮬레이션 시도
+                        entry_point.functions.handleOps([user_ops[i]], relayer.relayer_address).call({'from': relayer.relayer_address})
+                        successful_ops.append(user_ops[i])
+                        successful_txs.append(tx)
+                    except Exception as individual_e:
+                        # 실패한 트랜잭션만 즉시 FAILED 처리하고 로그 남김
+                        tx.status = TransactionStatus.FAILED
+                        tx.save()
+                        error_msg = f"Individual Simulation Failed: {str(individual_e)}"
+                        RelayerLog.objects.create(
+                            content_object=tx, 
+                            relayer=relayer, 
+                            error_msg=error_msg,
+                            relayer_nonce=relayer.current_nonce,
+                            gas_used=0,
+                            sent_at=timezone.now()
+                        )
+                
+                # 하나도 성공하지 못한 경우 에러 반환
+                if not successful_txs:
+                    return f"Bundle Simulation Failed and no individual transactions succeeded: {str(e)}"
+                
+                # 성공한 트랜잭션들로 번들 재구성
+                user_ops = successful_ops
+                pending_txs = successful_txs
 
             # 실제 전송
             raw_tx = entry_point.functions.handleOps(user_ops, relayer.relayer_address).build_transaction({
@@ -97,8 +120,12 @@ def process_bundle_and_send():
                 tx.status = TransactionStatus.SUCCESS if receipt.status == 1 else TransactionStatus.FAILED
                 tx.save()
                 RelayerLog.objects.create(
-                    content_object=tx, relayer=relayer, tx_hash=tx_hash.hex(),
-                    gas_used=receipt.gasUsed, sent_at=timezone.now()
+                    content_object=tx, 
+                    relayer=relayer, 
+                    tx_hash=tx_hash.hex(),
+                    relayer_nonce=relayer.current_nonce - 1,
+                    gas_used=receipt.gasUsed, 
+                    sent_at=timezone.now()
                 )
             return f"Bundle sent. Hash: {tx_hash.hex()}"
 

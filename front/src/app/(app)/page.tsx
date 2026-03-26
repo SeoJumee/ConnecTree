@@ -15,6 +15,7 @@ import {
   User,
   Copy,
   Plus,
+  LocateFixed,
 } from 'lucide-react';
 import Environment from '@/components/3D/Environment';
 import Bunny from '@/components/3D/Bunny';
@@ -158,6 +159,17 @@ export default function App() {
   const [currentWalletIdx, setCurrentWalletIdx] = useState(0);
   const totalWalletPages = MOCK_WALLETS.length + 1;
 
+  const focusMyTree = () => {
+    const myNode = currentNodes.find((node) => node.id === 'me');
+
+    if (!myNode) return;
+
+    setCamTarget({
+      pos: new THREE.Vector3(myNode.x + 200, 150, myNode.z + 200),
+      lookAt: new THREE.Vector3(myNode.x, 20, myNode.z),
+    });
+  };
+
   useEffect(() => {
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
@@ -179,6 +191,19 @@ export default function App() {
     return { currentNodes: nodes, forestRadius: maxR };
   }, [subTab, categories]);
 
+  const filteredUserIds = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const visibleUserIds = categories[subTab]?.filter((userId) => userId !== 'me') ?? [];
+
+    if (!normalizedQuery) {
+      return visibleUserIds;
+    }
+
+    return visibleUserIds.filter((userId) =>
+      users[userId]?.name?.toLowerCase().includes(normalizedQuery),
+    );
+  }, [categories, searchQuery, subTab, users]);
+
   const handleCopyId = () => {
     navigator.clipboard.writeText(myFriendId);
     toast.success('아이디가 복사되었습니다!');
@@ -190,26 +215,6 @@ export default function App() {
     setCurrentWalletIdx(0);
   };
 
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!searchQuery.trim() || !users) return;
-
-    const userList = Object.values(users) as any[];
-    const targetUser = userList.find((u) => u?.name?.includes(searchQuery));
-
-    if (targetUser && targetUser.id) {
-      const targetNode = currentNodes.find((n: any) => n.id === targetUser.id);
-
-      if (targetNode) {
-        setCamTarget({
-          pos: new THREE.Vector3(targetNode.x + 200, 150, targetNode.z + 200),
-          lookAt: new THREE.Vector3(targetNode.x, 20, targetNode.z),
-        });
-      }
-    }
-  };
-
   const handleMyTreeChange = (newType: number | null, newColor: string | null) => {
     setUsers((prev: any) => ({
       ...prev,
@@ -219,6 +224,7 @@ export default function App() {
         color: newColor !== null ? newColor : prev.me.color,
       },
     }));
+    focusMyTree();
   };
 
   const handleSave = async () => {
@@ -266,23 +272,25 @@ export default function App() {
 
       <S.RightSidePanel>
         <S.HeaderBar>
-          <S.TabsScrollArea
-            onWheel={(e) => {
-              if (e.deltaY !== 0) {
-                e.currentTarget.scrollLeft += e.deltaY;
-              }
-            }}
-          >
-            {Object.keys(categories).map((cat) => (
-              <S.TabButton
-                key={cat}
-                $isActive={subTab === cat}
-                onClick={() => handleTabChange(cat)}
-              >
-                {cat} <S.TabCount $isActive={subTab === cat}>{categories[cat].length}</S.TabCount>
-              </S.TabButton>
-            ))}
-          </S.TabsScrollArea>
+          <S.TabScroller>
+            <S.TabsScrollArea
+              onWheel={(e) => {
+                if (e.deltaY !== 0) {
+                  e.currentTarget.scrollLeft += e.deltaY;
+                }
+              }}
+            >
+              {Object.keys(categories).map((cat) => (
+                <S.TabButton
+                  key={cat}
+                  $isActive={subTab === cat}
+                  onClick={() => handleTabChange(cat)}
+                >
+                  {cat} <S.TabCount $isActive={subTab === cat}>{categories[cat].length}</S.TabCount>
+                </S.TabButton>
+              ))}
+            </S.TabsScrollArea>
+          </S.TabScroller>
           <S.AddGroupButton onClick={() => setIsGroupModalOpen(true)}>
             <Users size={16} /> 그룹 추가
           </S.AddGroupButton>
@@ -330,22 +338,12 @@ export default function App() {
           </S.PaginationDots>
         </S.FloatingCard>
 
-        <S.MyIdCard>
-          <S.IdSection>
-            <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
-            <S.IdValue>{myFriendId}</S.IdValue>
-          </S.IdSection>
-          <S.CopyIconButton onClick={handleCopyId} title="아이디 복사하기">
-            <Copy size={16} />
-          </S.CopyIconButton>
-        </S.MyIdCard>
-
         <S.SearchCard>
-          <S.SearchForm onSubmit={handleSearch}>
+          <S.SearchForm>
             <Search size={18} color="#94a3b8" />
             <S.SearchInput
               type="text"
-              placeholder="친구 이름으로 찾기"
+              placeholder="이름으로 구성원 찾기"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -359,77 +357,95 @@ export default function App() {
         </S.SearchCard>
 
         <S.UserListCard>
-          {categories[subTab].length > 1 ? (
-            <S.UserList>
-              {categories[subTab].map((userId) => {
-                const user = users[userId];
-                if (userId === 'me') return null;
-                return (
-                  <S.UserItem
-                    key={userId}
-                    onClick={() => {
-                      const node = currentNodes.find((n) => n.id === userId);
-                      if (node)
-                        setCamTarget({
-                          pos: new THREE.Vector3(node.x + 200, 150, node.z + 200),
-                          lookAt: new THREE.Vector3(node.x, 20, node.z),
-                        });
-                    }}
-                  >
-                    <S.UserAvatar>
-                      <User size={16} color="#64748b" />
-                    </S.UserAvatar>
-                    <S.UserName>{user.name}</S.UserName>
-                  </S.UserItem>
-                );
-              })}
-            </S.UserList>
-          ) : (
-            <S.EmptyState>아직 추가된 친구가 없어요!</S.EmptyState>
-          )}
+          <S.UserListScrollArea>
+            {filteredUserIds.length > 0 ? (
+              <S.UserList>
+                {filteredUserIds.map((userId) => {
+                  const user = users[userId];
+                  return (
+                    <S.UserItem
+                      key={userId}
+                      onClick={() => {
+                        const node = currentNodes.find((n) => n.id === userId);
+                        if (node)
+                          setCamTarget({
+                            pos: new THREE.Vector3(node.x + 200, 150, node.z + 200),
+                            lookAt: new THREE.Vector3(node.x, 20, node.z),
+                          });
+                      }}
+                    >
+                      <S.UserAvatar>
+                        <User size={16} color="#64748b" />
+                      </S.UserAvatar>
+                      <S.UserName>{user.name}</S.UserName>
+                    </S.UserItem>
+                  );
+                })}
+              </S.UserList>
+            ) : (
+              <S.EmptyState>
+                {searchQuery.trim() ? '검색 결과가 없습니다.' : '아직 추가된 친구가 없어요!'}
+              </S.EmptyState>
+            )}
+          </S.UserListScrollArea>
         </S.UserListCard>
       </S.RightSidePanel>
 
-      <S.CustomizerContainer>
-        <S.CustomizerTitle>
-          <Palette size={18} /> 내 나무 꾸미기
-        </S.CustomizerTitle>
-        <S.CustomizerSection>
-          <S.ShapeContainer>
-            {[
-              { type: 1, icon: '🌳' },
-              { type: 2, icon: '🌲' },
-              { type: 3, icon: '🎄' },
-            ].map((item) => (
-              <S.ShapeButton
-                key={item.type}
-                $isActive={users['me'].type === item.type}
-                onClick={() => handleMyTreeChange(item.type, null)}
-              >
-                {item.icon}
-              </S.ShapeButton>
-            ))}
-          </S.ShapeContainer>
-        </S.CustomizerSection>
-        <S.CustomizerSection>
-          <S.ColorContainer>
-            {Object.entries(TREE_COLORS).map(([colorName, colorHex]) => (
-              <S.ColorButton
-                key={colorName}
-                $isActive={users['me'].color === colorHex}
-                $bgColor={colorHex}
-                onClick={() => handleMyTreeChange(null, colorHex)}
-              />
-            ))}
-          </S.ColorContainer>
-        </S.CustomizerSection>
-        <S.SaveButton onClick={handleSave} disabled={isSaving}>
-          <S.SaveIconSlot>
-            <Save size={16} />
-          </S.SaveIconSlot>
-          {isSaving ? '저장 중...' : '설정 저장하기'}
-        </S.SaveButton>
-      </S.CustomizerContainer>
+      <S.LeftControlStack>
+        <S.FocusMyTreeButton onClick={focusMyTree}>
+          <LocateFixed size={16} />내 나무로 이동
+        </S.FocusMyTreeButton>
+        <S.MyIdCard>
+          <S.IdSection>
+            <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
+            <S.IdValue>{myFriendId}</S.IdValue>
+          </S.IdSection>
+          <S.CopyIconButton onClick={handleCopyId} title="아이디 복사하기">
+            <Copy size={16} />
+          </S.CopyIconButton>
+        </S.MyIdCard>
+
+        <S.CustomizerContainer>
+          <S.CustomizerTitle>
+            <Palette size={18} /> 내 나무 꾸미기
+          </S.CustomizerTitle>
+          <S.CustomizerSection>
+            <S.ShapeContainer>
+              {[
+                { type: 1, icon: '🌳' },
+                { type: 2, icon: '🌲' },
+                { type: 3, icon: '🎄' },
+              ].map((item) => (
+                <S.ShapeButton
+                  key={item.type}
+                  $isActive={users['me'].type === item.type}
+                  onClick={() => handleMyTreeChange(item.type, null)}
+                >
+                  {item.icon}
+                </S.ShapeButton>
+              ))}
+            </S.ShapeContainer>
+          </S.CustomizerSection>
+          <S.CustomizerSection>
+            <S.ColorContainer>
+              {Object.entries(TREE_COLORS).map(([colorName, colorHex]) => (
+                <S.ColorButton
+                  key={colorName}
+                  $isActive={users['me'].color === colorHex}
+                  $bgColor={colorHex}
+                  onClick={() => handleMyTreeChange(null, colorHex)}
+                />
+              ))}
+            </S.ColorContainer>
+          </S.CustomizerSection>
+          <S.SaveButton onClick={handleSave} disabled={isSaving}>
+            <S.SaveIconSlot>
+              <Save size={16} />
+            </S.SaveIconSlot>
+            {isSaving ? '저장 중...' : '설정 저장하기'}
+          </S.SaveButton>
+        </S.CustomizerContainer>
+      </S.LeftControlStack>
 
       <AddGroupModal isOpen={isGroupModalOpen} onClose={() => setIsGroupModalOpen(false)} />
       <AddFriendModal isOpen={isFriendModalOpen} onClose={() => setIsFriendModalOpen(false)} />
