@@ -1,8 +1,8 @@
 export interface User {
   id: string;
   name: string;
-  role: string;
-  photo: string;
+  role?: string;
+  photo?: string;
   color: string;
   type: number;
 }

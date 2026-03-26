@@ -82,8 +82,8 @@ class AssetTransaction(models.Model):
 
 class VaultDetail(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    transaction = models.OneToOneField(AssetTransaction, on_delete=models.CASCADE)
-    vault = models.ForeignKey(Vault, on_delete=models.CASCADE)
+    transaction = models.ForeignKey(AssetTransaction, on_delete=models.CASCADE)
+    vault = models.ForeignKey(Vault, on_delete=models.CASCADE, related_name='detail')
     proposer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     call_data = models.TextField()
     safe_tx_hash = models.CharField(max_length=255)

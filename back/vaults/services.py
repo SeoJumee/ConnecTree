@@ -22,7 +22,7 @@ from . import selectors
 logger = logging.getLogger(__name__)
 
 # Web3 및 컨트랙트 초기화
-w3 = get_web3()
+w3 = Web3(Web3.HTTPProvider(settings.PRIVATE_CHAIN_RPC_URL))
 ENTRY_POINT_ABI = get_abi(getattr(settings, 'ENTRY_POINT_ABI_PATH', ''))
 ACCOUNT_FACTORY_ABI = get_abi(getattr(settings, 'ACCOUNT_FACTORY_ABI_PATH', ''))
 ACCOUNT_ABI = get_abi(getattr(settings, 'ACCOUNT_ABI_PATH', ''))

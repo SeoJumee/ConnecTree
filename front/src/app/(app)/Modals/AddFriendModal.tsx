@@ -1,49 +1,100 @@
 'use client';
 
-import React, { useState } from 'react';
-import { X } from 'lucide-react';
-import * as S from './Modal.style';
+import { useMemo, useState } from 'react';
+import { User, X } from 'lucide-react';
 import styled from 'styled-components';
 import { toast } from 'react-toastify';
+import * as S from './Modal.style';
+import { useAddConnectionMembersMutation, useSearchUsersMutation } from '@/hooks/queries/story';
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'response' in error &&
+    typeof (error as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+  ) {
+    return (error as { response?: { data?: { message?: string } } }).response!.data!.message!;
+  }
+
+  return fallback;
+};
 
 interface AddFriendModalProps {
   isOpen: boolean;
   onClose: () => void;
+  connectionId: string | null;
+  connectionName: string | null;
 }
 
-const MOCK_USER_DATA = {
-  id: 'akane1234',
-  name: '쿠로카와 아카네',
-  profileImg: 'https://via.placeholder.com/100',
-};
-
-export default function AddFriendModal({ isOpen, onClose }: AddFriendModalProps) {
+export default function AddFriendModal({
+  isOpen,
+  onClose,
+  connectionId,
+  connectionName,
+}: AddFriendModalProps) {
+  const searchUsersMutation = useSearchUsersMutation();
+  const addMembersMutation = useAddConnectionMembersMutation(connectionId ?? '');
   const [searchValue, setSearchValue] = useState('');
-  const [isSearched, setIsSearched] = useState(false);
-  const [searchedUser, setSearchedUser] = useState<typeof MOCK_USER_DATA | null>(null);
+
+  const searchedUser = useMemo(
+    () => searchUsersMutation.data?.[0] ?? null,
+    [searchUsersMutation.data],
+  );
 
   if (!isOpen) return null;
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      if (searchValue === MOCK_USER_DATA.id) {
-        setSearchedUser(MOCK_USER_DATA);
-        setIsSearched(true);
-      } else {
-        toast.error('유저를 찾을 수 없습니다.');
-        setIsSearched(false);
-      }
-    }
-  };
-
   const handleClose = () => {
     setSearchValue('');
-    setIsSearched(false);
+    searchUsersMutation.reset();
     onClose();
   };
 
-  const handleClick = () => {
-    toast.success('구성원이 추가되었습니다.');
+  const handleSearch = async () => {
+    if (!connectionId) {
+      toast.error('먼저 그룹을 선택해 주세요.');
+      return;
+    }
+
+    const query = searchValue.trim();
+    if (!query) {
+      toast.error('추가할 사용자 UUID를 입력해 주세요.');
+      return;
+    }
+
+    try {
+      const result = await searchUsersMutation.mutateAsync(query);
+      if (!result.length) {
+        toast.error('일치하는 사용자를 찾지 못했습니다.');
+      }
+    } catch {
+      toast.error('사용자 검색에 실패했습니다.');
+    }
+  };
+
+  const handleAddMember = async () => {
+    if (!connectionId) {
+      toast.error('먼저 그룹을 선택해 주세요.');
+      return;
+    }
+
+    if (!searchedUser) {
+      toast.error('먼저 추가할 사용자를 검색해 주세요.');
+      return;
+    }
+
+    try {
+      await addMembersMutation.mutateAsync([
+        {
+          user_id: searchedUser.id,
+          role: 'MEMBER',
+        },
+      ]);
+      toast.success('구성원을 추가했습니다.');
+      handleClose();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, '구성원 추가에 실패했습니다.'));
+    }
   };
 
   return (
@@ -56,35 +107,58 @@ export default function AddFriendModal({ isOpen, onClose }: AddFriendModalProps)
           </S.CloseButton>
         </S.Header>
 
+        <GroupHint>{connectionName ? `${connectionName} 그룹에 추가` : '선택된 그룹 없음'}</GroupHint>
+
         <S.FormGroup>
           <S.Input
-            placeholder="아이디를 입력해주세요"
+            placeholder="추가할 사용자 UUID를 입력해주세요"
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
-            onKeyDown={handleKeyDown}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleSearch();
+              }
+            }}
             autoFocus
           />
         </S.FormGroup>
 
-        {isSearched && searchedUser && (
+        {searchUsersMutation.isPending ? (
           <ProfileCard>
-            <ProfileImage src={searchedUser.profileImg} alt="profile" />
-            <ProfileName>{searchedUser.name}</ProfileName>
+            <ProfileName>검색 중입니다.</ProfileName>
           </ProfileCard>
-        )}
+        ) : searchedUser ? (
+          <ProfileCard>
+            <Avatar>
+              <User size={28} color="#64748b" />
+            </Avatar>
+            <ProfileName>{searchedUser.nickname}</ProfileName>
+            <ProfileMeta>{searchedUser.id}</ProfileMeta>
+          </ProfileCard>
+        ) : null}
 
         <S.ButtonGroup>
           <S.Button $variant="cancel" onClick={handleClose}>
             취소
           </S.Button>
-          <S.Button $variant="confirm" disabled={!isSearched} onClick={handleClick}>
-            구성원 추가하기
+          <S.Button
+            $variant="confirm"
+            disabled={!connectionId || !searchedUser || addMembersMutation.isPending}
+            onClick={() => void handleAddMember()}
+          >
+            {addMembersMutation.isPending ? '추가 중...' : '구성원 추가하기'}
           </S.Button>
         </S.ButtonGroup>
       </S.ModalContainer>
     </S.Overlay>
   );
 }
+
+const GroupHint = styled.div`
+  font-size: 0.85rem;
+  color: #64748b;
+`;
 
 const ProfileCard = styled.div`
   display: flex;
@@ -99,17 +173,27 @@ const ProfileCard = styled.div`
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 `;
 
-const ProfileImage = styled.img`
-  width: 100px;
-  height: 100px;
+const Avatar = styled.div`
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  object-fit: cover;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 12px;
-  border: 1px solid #e2e8f0;
 `;
 
 const ProfileName = styled.div`
   font-size: 1.1rem;
   font-weight: 800;
   color: #1e293b;
+`;
+
+const ProfileMeta = styled.div`
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: #64748b;
+  text-align: center;
+  word-break: break-all;
 `;
