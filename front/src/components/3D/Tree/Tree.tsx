@@ -1,14 +1,17 @@
 'use client';
 
 import { Html } from '@react-three/drei';
-import { User, ConnectionNode } from '@/types/garden';
+import type { ThreeEvent } from '@react-three/fiber';
+import type { ConnectionNode, GardenUser } from '@/types/garden';
 import * as S from './Tree.style';
 
 interface TreeProps {
-  user: User;
+  user: GardenUser;
   nodeData: ConnectionNode;
-  onSelect?: (user: User) => void;
-  onPointerDown?: (e: any, id: string) => void;
+  scale?: number;
+  showLabel?: boolean;
+  onSelect?: (user: GardenUser) => void;
+  onPointerDown?: (e: ThreeEvent<PointerEvent>, id: string) => void;
 }
 
 // 1번 나무 잎사귀
@@ -21,9 +24,9 @@ const FIXED_LEAVES = [
   { position: [4, 16, -2] as [number, number, number], radius: 6.8 },
 ];
 
-export default function Tree({ user, nodeData }: TreeProps) {
+export default function Tree({ user, nodeData, scale = 1, showLabel = true }: TreeProps) {
   return (
-    <group position={[nodeData.x, 0, nodeData.z]}>
+    <group position={[nodeData.x, 0, nodeData.z]} scale={scale}>
       {/* 나무 기둥 */}
       <mesh position={[0, 6, 0]} castShadow>
         <cylinderGeometry args={[1.0, 1.8, 12, 12]} />
@@ -56,13 +59,15 @@ export default function Tree({ user, nodeData }: TreeProps) {
       )}
 
       {/* 이름표 */}
-      <Html position={[0, 40, 0]} center zIndexRange={[100, 0]}>
-        <S.LabelWrapper>
-          <S.NameCard>
-            <S.NameText>{user.name}</S.NameText>
-          </S.NameCard>
-        </S.LabelWrapper>
-      </Html>
+      {showLabel && (
+        <Html position={[0, 40, 0]} center zIndexRange={[100, 0]}>
+          <S.LabelWrapper>
+            <S.NameCard>
+              <S.NameText>{user.name}</S.NameText>
+            </S.NameCard>
+          </S.LabelWrapper>
+        </Html>
+      )}
     </group>
   );
 }

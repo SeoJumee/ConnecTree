@@ -3,8 +3,9 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { useRef } from 'react';
-import type { ConnectionNode, User } from '@/types/garden';
+import { useEffect, useRef } from 'react';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import type { ConnectionNode, GardenUser } from '@/types/garden';
 import Environment from '@/components/3D/Environment';
 import Bunny from '@/components/3D/Bunny';
 import Particles from '@/components/3D/Particles';
@@ -18,21 +19,45 @@ type CameraTarget = {
 interface ForestSceneProps {
   currentNodes: ConnectionNode[];
   activeSubTab: string;
-  mergedUsers: Record<string, User>;
+  mergedUsers: Record<string, GardenUser>;
   camTarget: CameraTarget;
   forestRadius: number;
+  guestMode?: boolean;
+  lockOverview?: boolean;
   onClearTarget: () => void;
 }
 
 function CameraController({
   searchTarget,
   forestRadius,
+  guestMode = false,
+  lockOverview = false,
 }: {
   searchTarget: CameraTarget;
   forestRadius: number;
+  guestMode?: boolean;
+  lockOverview?: boolean;
 }) {
   const { camera } = useThree();
-  const controlsRef = useRef<any>(null);
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const overviewDistance = forestRadius * 0.8 || 1000;
+  const lockedPolarAngle = Math.PI / 2 - 0.1;
+  const guestStartAzimuth = -Math.PI / 4;
+
+  useEffect(() => {
+    if (!lockOverview || !controlsRef.current) {
+      return;
+    }
+
+    const target = new THREE.Vector3(0, 20, 0);
+    const position = new THREE.Vector3()
+      .setFromSphericalCoords(overviewDistance, lockedPolarAngle, guestStartAzimuth)
+      .add(target);
+
+    camera.position.copy(position);
+    controlsRef.current.target.copy(target);
+    controlsRef.current.update();
+  }, [camera, guestStartAzimuth, lockOverview, lockedPolarAngle, overviewDistance]);
 
   useFrame(() => {
     if (!controlsRef.current) {
@@ -60,10 +85,15 @@ function CameraController({
       makeDefault
       enableDamping
       dampingFactor={0.1}
-      maxDistance={forestRadius * 1.8 || 1000}
-      minDistance={120}
-      maxPolarAngle={Math.PI / 2 - 0.1}
-      minPolarAngle={0.4}
+      enablePan={!lockOverview}
+      enableRotate={!lockOverview}
+      enableZoom={!lockOverview}
+      autoRotate={guestMode && lockOverview}
+      autoRotateSpeed={-0.35}
+      maxDistance={overviewDistance}
+      minDistance={lockOverview ? overviewDistance : 120}
+      maxPolarAngle={lockOverview ? lockedPolarAngle : Math.PI / 2 - 0.1}
+      minPolarAngle={lockOverview ? lockedPolarAngle : 0.4}
     />
   );
 }
@@ -74,6 +104,8 @@ export default function ForestScene({
   mergedUsers,
   camTarget,
   forestRadius,
+  guestMode = false,
+  lockOverview = false,
   onClearTarget,
 }: ForestSceneProps) {
   return (
@@ -89,7 +121,12 @@ export default function ForestScene({
         outputColorSpace: THREE.SRGBColorSpace,
       }}
     >
-      <CameraController searchTarget={camTarget} forestRadius={forestRadius} />
+      <CameraController
+        searchTarget={camTarget}
+        forestRadius={forestRadius}
+        guestMode={guestMode}
+        lockOverview={lockOverview}
+      />
       <Environment />
       <Particles count={500} />
       {Array.from({ length: 12 }).map((_, i) => (
@@ -100,6 +137,8 @@ export default function ForestScene({
           key={`${activeSubTab}-${node.id}`}
           user={mergedUsers[node.id] ?? mergedUsers.me}
           nodeData={node}
+          scale={guestMode ? 3 : 1}
+          showLabel={!guestMode}
           onSelect={() => {}}
           onPointerDown={() => {}}
         />
