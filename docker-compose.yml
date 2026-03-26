@@ -33,6 +33,7 @@ services:
                uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --timeout 300"
     depends_on:
       - db
+      - ipfs
     restart: always
 
   # 3. Frontend: Next.js
