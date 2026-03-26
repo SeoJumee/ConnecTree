@@ -224,7 +224,7 @@ SOCIALACCOUNT_PROVIDERS = {
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
-BASE_URL = env('BASE_URL', default='http://localhost:8000')
+BASE_URL = env('NEXT_PUBLIC_API_BASE_URL', default='http://localhost:8000')
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:3000')
 
 # ── 이메일 (Gmail SMTP) ───────────────────────────────────────────────────────
