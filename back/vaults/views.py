@@ -134,9 +134,9 @@ class TransactionViewSet(viewsets.GenericViewSet):
         try:
             transactions = selectors.get_transaction_list(vault_id=vault_id, user=request.user)
             serializer = self.get_serializer(transactions, many=True)
-            return success(data=serializer.data, message="트랜잭션 목록 조회 성공")
+            return _success(data=serializer.data, message="트랜잭션 목록 조회 성공")
         except Exception as e:
-            return error(message=str(e))
+            return _error(message=str(e))
 
     def retrieve(self, request, pk=None, vault_id=None):
         """특정 트랜잭션 상세 조회 (GET /vaults/{vault_id}/transactions/{pk}/)"""
@@ -144,6 +144,6 @@ class TransactionViewSet(viewsets.GenericViewSet):
             # pk가 tx_id 역할을 합니다.
             transaction = selectors.get_transaction_detail(tx_id=pk, user=request.user)
             serializer = self.get_serializer(transaction)
-            return success(data=serializer.data, message="트랜잭션 상세 조회 성공")
+            return _success(data=serializer.data, message="트랜잭션 상세 조회 성공")
         except Exception as e:
-            return error(message=str(e))
+            return _error(message=str(e))
