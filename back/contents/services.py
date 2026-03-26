@@ -189,6 +189,131 @@ def request_nft_mint(*, content: Content, user) -> ValueToken:
     )
 
 
+def check_vault_goal_achieved(*, vault, user) -> None:
+    """
+    NFT 발급 전제 조건 검사:
+    1. 요청자가 해당 금고의 ADMIN 멤버인지
+    2. 이미 MINTED 상태의 NFT가 없는지
+    3. 목표 달성 여부 (금액/날짜/자유형)
+    """
+    from django.utils import timezone
+    from vaults.models import VaultRole, VaultMember
+
+    member = VaultMember.objects.filter(vault=vault, user=user).first()
+    if not member or member.role != VaultRole.ADMIN:
+        raise PermissionDenied("금고의 ADMIN만 NFT를 발급할 수 있습니다.")
+
+    if ValueToken.objects.filter(vault=vault, status="MINTED").exists():
+        raise ValidationError("이미 발급된 NFT가 있는 금고입니다.")
+
+    # 목표 금액 검사
+    if vault.target_amount is not None:
+        balance = vault.asset.balance if vault.asset else 0
+        if balance < vault.target_amount:
+            raise ValidationError(
+                f"목표 금액 미달성: 현재 잔액 {balance}, 목표 {vault.target_amount}"
+            )
+    # 목표 날짜 검사
+    elif vault.target_date is not None:
+        if timezone.now() < vault.target_date:
+            raise ValidationError(
+                f"목표 날짜 미도달: 목표 날짜 {vault.target_date}"
+            )
+    # 자유형 — 별도 조건 없음
+
+
+def generate_nft_metadata(*, photo_file, description: str, vault) -> dict:
+    """Colab AI를 통해 NFT 메타데이터 생성 (제목, 이미지 URL, 설명)."""
+    from integrations.ai import generate_nft_content
+    return generate_nft_content(
+        photo_file=photo_file,
+        description=description,
+        vault_name=vault.vault_name,
+    )
+
+
+def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: str) -> dict:
+    """
+    NFT 발급 전체 흐름:
+    1. Content(NFT) 생성
+    2. Media 연결
+    3. IPFS 업로드 → CID 저장
+    4. 온체인 민팅 → ValueToken 업데이트
+    """
+    # Content 생성
+    content = Content.objects.create(
+        author=user,
+        connection=vault.connection,
+        type=ContentType.NFT,
+        title=title,
+        body_md=description,
+        cid="",
+        visibility="PRIVATE",
+        status=ContentStatus.ACTIVE,
+        onchain_sync_status=SyncStatus.PENDING,
+    )
+
+    # Media 연결
+    if image_url:
+        media = Media.objects.create(file_url=image_url, file_hash="")
+        ContentMediaMapping.objects.create(content=content, media=media, sort_order=0)
+
+    # ValueToken 초기 생성 (DRAFT)
+    token = ValueToken.objects.create(
+        content=content,
+        user=user,
+        vault=vault,
+        nft_token_id="",
+        contract_address="",
+        status="DRAFT",
+    )
+
+    # IPFS 업로드
+    from integrations.ipfs import IPFSUploadError, upload_to_ipfs
+    content_data = {
+        "id": str(content.id),
+        "type": content.type,
+        "title": content.title,
+        "body_md": content.body_md,
+        "image_url": image_url,
+        "author_id": str(user.id),
+        "vault_id": str(vault.id),
+        "created_at": content.created_at.isoformat(),
+    }
+    cid = ""
+    try:
+        cid = upload_to_ipfs(content_data=content_data)
+        content.cid = cid
+        content.save(update_fields=["cid"])
+    except IPFSUploadError as e:
+        logger.warning("NFT IPFS 업로드 실패: %s", e)
+
+    # 온체인 민팅
+    token_uri = f"ipfs://{cid}" if cid else image_url
+    vault_address = vault.vault_address
+
+    try:
+        from integrations.blockchain.nft import NFTMintError, mint_nft
+        result = mint_nft(to_address=vault_address, token_uri=token_uri)
+        token.nft_token_id = result["token_id"]
+        token.contract_address = result["contract_address"]
+        token.status = "MINTED"
+        token.save(update_fields=["nft_token_id", "contract_address", "status"])
+        content.onchain_sync_status = SyncStatus.SYNCED
+        content.save(update_fields=["onchain_sync_status"])
+    except Exception as e:
+        logger.warning("NFT 온체인 민팅 실패 (DRAFT 유지): %s", e)
+
+    return {
+        "content_id": content.id,
+        "value_token_id": token.id,
+        "nft_token_id": token.nft_token_id or "",
+        "contract_address": token.contract_address or "",
+        "cid": cid,
+        "status": token.status,
+    }
+
+
 def recalculate_merkle_root(*, content: Content) -> None:
     """ContentPermission 목록 기반으로 merkle_root 재계산 후 PENDING 상태로 업데이트."""
     perms = (
