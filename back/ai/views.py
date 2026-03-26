@@ -2,7 +2,7 @@ import secrets
 
 from django.shortcuts import redirect
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
@@ -25,7 +25,8 @@ from ai.services.google_calendar_service import (
     exchange_code_for_google_tokens,
     save_google_calendar_account,
 )
-
+from ai.services.nft_summary_service import fill_value_token_ai_summary
+from contents.models import ValueToken
 
 class AIWritingSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -40,7 +41,11 @@ class AIOpeningGenerateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, session_id):
-        session = get_object_or_404(AIWritingSession, id=session_id)
+        session = get_object_or_404(
+            AIWritingSession,
+            id=session_id,
+            user=request.user,
+        )
 
         serializer = AIOpeningGenerateRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -76,7 +81,7 @@ class GoogleCalendarConnectStartView(APIView):
 
 
 class GoogleCalendarConnectCallbackView(APIView):
-    permission_classes = []
+    permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
@@ -109,3 +114,24 @@ class GoogleCalendarConnectCallbackView(APIView):
         request.session.pop("google_calendar_oauth_user_id", None)
 
         return Response({"detail": "Google Calendar connected successfully."}, status=200)
+
+
+class NFTSummaryGenerateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, value_token_id):
+        value_token = get_object_or_404(
+            ValueToken,
+            id=value_token_id,
+            vault__members__user=request.user,
+        )
+
+        summary = fill_value_token_ai_summary(value_token)
+
+        return Response(
+            {
+                "value_token_id": str(value_token.id),
+                "summary": summary,
+            },
+            status=status.HTTP_200_OK,
+        )

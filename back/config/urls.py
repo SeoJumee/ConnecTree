@@ -37,7 +37,7 @@ urlpatterns = [
     path('api/v1/', include('contents.urls')),
     path('api/v1/', include('accounts.urls')),
     path('api/v1/', include('connections.urls')),
-    path('api/v1/', include('ai.urls')),
+    path('api/v1/ai/', include('ai.urls')),
 ]
 
 if settings.DEBUG:

@@ -1,50 +1,51 @@
-from typing import Optional
 from contents.models import ValueToken
 
 
-def generate_value_token_summary(value_token: ValueToken) -> str:
-    """
-    ValueToken의 Content를 기반으로 NFT 표시용 요약을 생성한다.
-    현재는 rule-based fallback.
-    이후 LLM 연결 시 이 함수만 교체하면 됨.
-    """
-
-    content = getattr(value_token, "content", None)
-    if not content:
+def _build_group_phrase(group_name: str) -> str:
+    group_name = (group_name or "").strip()
+    if not group_name:
         return ""
 
-    title = (getattr(content, "title", "") or "").strip()
-    body_md = (getattr(content, "body_md", "") or "").strip()
+    last_char = group_name[-1]
+    has_final_consonant = (ord(last_char) - ord("가")) % 28 != 0 if "가" <= last_char <= "힣" else False
 
-    # 요약 source 텍스트 구성
-    if title and body_md:
-        source_text = f"{title}\n{body_md}"
+    particle = "과" if has_final_consonant else "와"
+    return f"{group_name}{particle} 함께"
+
+
+def _generate_value_token_summary(value_token: ValueToken) -> str:
+    vault = getattr(value_token, "vault", None)
+
+    goal_name = ""
+    group_name = ""
+
+    if vault:
+        goal_name = (getattr(vault, "vault_name", "") or "").strip()
+
+        connection = getattr(vault, "connection", None)
+        if connection:
+            group_name = (getattr(connection, "name", "") or "").strip()
+
+    group_phrase = _build_group_phrase(group_name)
+
+    if group_phrase and goal_name:
+        summary = f"{group_phrase} {goal_name} 목표를 이루기까지의 시간을 담은 기록이다."
+    elif goal_name:
+        summary = f"{goal_name} 목표를 이루기까지의 시간을 담은 기록이다."
     else:
-        source_text = body_md or title
+        summary = "함께 목표를 이뤄낸 시간을 담은 기록이다."
 
-    if not source_text:
-        return ""
+    return summary[:80]
 
-    # 길이 제한 (NFT description 용)
-    MAX_LENGTH = 200
 
-    summary = source_text[:MAX_LENGTH].strip()
-
-    if len(source_text) > MAX_LENGTH:
-        summary += "..."
-
-    return summary
+def generate_value_token_summary(value_token: ValueToken) -> str:
+    return _generate_value_token_summary(value_token)
 
 
 def fill_value_token_ai_summary(
     value_token: ValueToken,
     save: bool = True,
 ) -> str:
-    """
-    ValueToken.ai_summary 필드를 채운다.
-    생성 로직에서 이 함수만 호출하면 됨.
-    """
-
     summary = generate_value_token_summary(value_token)
 
     value_token.ai_summary = summary

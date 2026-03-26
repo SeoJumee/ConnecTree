@@ -35,7 +35,6 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env.bool('DEBUG', default=False)
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
@@ -198,7 +197,9 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
-BLOCKCHAIN_RPC_URL = env('BLOCKCHAIN_RPC_URL', default='http://127.0.0.1:8545')
+KUBO_API_URL = env('KUBO_API_URL', default='http://ipfs:5001')
+ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
+SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
@@ -207,10 +208,6 @@ MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
 GOOGLE_CLIENT_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
 GOOGLE_REDIRECT_URI = env('GOOGLE_REDIRECT_URI', default='http://localhost:8000/api/v1/auth/oauth/google/callback')
-GOOGLE_CALENDAR_SCOPE = env(
-    "GOOGLE_CALENDAR_SCOPE",
-    default="https://www.googleapis.com/auth/calendar.events.readonly",
-)
 
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
@@ -253,18 +250,26 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     CONTRACTS = deployed_data.get('contracts', {})
     CHAIN_ID = deployed_data.get('chainId')
     ENTRY_POINT_ADDRESS = CONTRACTS.get('EntryPoint')
+    ACCOUNT_FACTORY_ADDRESS = CONTRACTS.get('AccountFactory')
+    SERVICE_PAYMASTER_ADDRESS = CONTRACTS.get('ServicePaymaster')
+    # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
+    if not MERKLE_CONTRACT_ADDRESS:
+        MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
     ENTRY_POINT_ADDRESS = None
+    ACCOUNT_FACTORY_ADDRESS = None
+    SERVICE_PAYMASTER_ADDRESS = None
     print(f"경고: {DEPLOYED_ADDRESSES_PATH} 파일을 찾을 수 없습니다.")
 
 HARDHAT_ARTIFACTS_PATH = PROJECT_ROOT / 'blockchain' / 'artifacts' / 'contracts'
 ENTRY_POINT_ABI_PATH = env('ENTRY_POINT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'EntryPoint.sol' / 'EntryPoint.json'))
 ACCOUNT_FACTORY_ABI_PATH = env('ACCOUNT_FACTORY_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'Factory.sol' / 'AccountFactory.json'))
+ACCOUNT_ABI_PATH = env('ACCOUNT_ABI_PATH', default=str(HARDHAT_ARTIFACTS_PATH / 'MultiSigAccount.sol' / 'MultiSigAccount.json'))
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'
-CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='')
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 
@@ -274,8 +279,16 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'relayer.tasks.process_bundle_and_send',
         'schedule': 5.0,
     },
+    'open-due-capsules-every-minute': {
+        'task': 'contents.tasks.open_due_capsules',
+        'schedule': 60.0,
+    },
 }
-# ── AI 글쓰기 설정 ───────────────────────────────────────────────────────────
+
+# ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
+AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='').rstrip('/')
+AI_INFERENCE_TIMEOUT = env.int('AI_INFERENCE_TIMEOUT', default=60)
+
 AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')
 AI_OPENING_ADAPTER_PATH = env('AI_OPENING_ADAPTER_PATH', default='')
 AI_OPENING_USE_BF16 = env.bool('AI_OPENING_USE_BF16', default=False)

@@ -1,11 +1,9 @@
-# ai/services/record_analysis_service.py
-
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from ai.models import RecordAIAnalysis
+from ai.services.inference_client import post_json, InferenceClientError
 
 
 EMOTION_LABELS = {
@@ -54,16 +52,31 @@ JOY, WARMTH, SADNESS, REGRET, ANXIETY, CALM, UNKNOWN
 
 def call_record_analysis_llm(content_text: str) -> dict[str, Any]:
     """
-    실제 범용 LLM 호출부.
-    지금은 인터페이스만 고정해두고, 내부 구현은 사용하는 SDK에 맞게 연결.
+    외부 inference 서버 호출.
+    실패 시 fallback 반환.
     """
-    prompt = build_record_analysis_prompt(content_text)
+    fallback = {
+        "primary_emotion": "UNKNOWN",
+        "emotion_score": 0.0,
+        "keywords": [],
+        "people": [],
+        "places": [],
+    }
 
-    # 예시 구조
-    # raw_text = llm_client.generate(prompt)
-    # parsed = json.loads(raw_text)
+    cleaned_text = (content_text or "").strip()
+    if not cleaned_text:
+        return fallback
 
-    raise NotImplementedError("여기에 실제 범용 LLM 호출 구현 연결")
+    try:
+        result = post_json(
+            "/analyze-record",
+            {
+                "content": cleaned_text,
+            },
+        )
+        return result or fallback
+    except InferenceClientError:
+        return fallback
 
 
 def normalize_analysis_result(result: dict[str, Any]) -> dict[str, Any]:
@@ -113,7 +126,7 @@ def save_record_analysis(content, analysis_result: dict[str, Any]) -> RecordAIAn
 
 
 def analyze_and_save_record(content) -> RecordAIAnalysis:
-    content_text = getattr(content, "content", "") or getattr(content, "text", "") or ""
+    content_text = (getattr(content, "body_md", "") or "").strip()
     result = call_record_analysis_llm(content_text)
     return save_record_analysis(content, result)
 

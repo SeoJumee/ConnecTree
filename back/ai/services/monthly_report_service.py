@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from ai.models import MonthlyAIReport
 from ai.services.record_analysis_service import get_or_create_record_analysis
+from ai.services.inference_client import post_json, InferenceClientError
 from contents.models import Content
 
 
@@ -109,6 +110,42 @@ def select_highlight_content(record_analysis_pairs):
     return scored[0][1]
 
 
+def generate_monthly_ai_fields(record_texts: list[str]) -> dict:
+    fallback_result = {
+        "dominant_emotion": "WARMTH",
+        "dominant_topic": "일상",
+        "key_person": "팀원들",
+        "highlight_text": "이번 달은 조용하지만 꾸준히 기록을 이어간 시간이었다.",
+    }
+
+    cleaned_records = [
+        (text or "").strip()
+        for text in record_texts
+        if (text or "").strip()
+    ]
+
+    if not cleaned_records:
+        return fallback_result
+
+    try:
+        result = post_json(
+            "/generate-monthly-report",
+            {
+                "records": cleaned_records,
+            },
+        )
+
+        return {
+            "dominant_emotion": (result.get("dominant_emotion") or fallback_result["dominant_emotion"]).strip(),
+            "dominant_topic": (result.get("dominant_topic") or fallback_result["dominant_topic"]).strip(),
+            "key_person": (result.get("key_person") or fallback_result["key_person"]).strip(),
+            "highlight_text": (result.get("highlight_text") or fallback_result["highlight_text"]).strip(),
+        }
+
+    except InferenceClientError:
+        return fallback_result
+
+
 def build_monthly_report(user, target_month: date) -> MonthlyAIReport:
     records = collect_monthly_records(user, target_month)
 
@@ -124,6 +161,26 @@ def build_monthly_report(user, target_month: date) -> MonthlyAIReport:
     dominant_topic = calculate_dominant_topic(analyses)
     key_person = calculate_key_person(analyses)
     highlight_content = select_highlight_content(record_analysis_pairs)
+
+    # 기록 본문 리스트 추출
+    record_texts = [
+        (getattr(record, "body_md", "") or "").strip()
+        for record in records
+        if (getattr(record, "body_md", "") or "").strip()
+    ]
+
+    # 외부 AI 결과 시도
+    ai_result = generate_monthly_ai_fields(record_texts)
+
+    # 기존 집계값이 있으면 우선 유지, 없을 때만 AI로 보완
+    if not dominant_emotion:
+        dominant_emotion = ai_result["dominant_emotion"]
+
+    if not dominant_topic:
+        dominant_topic = ai_result["dominant_topic"]
+
+    if not key_person:
+        key_person = ai_result["key_person"]
 
     report, _ = MonthlyAIReport.objects.update_or_create(
         user=user,

@@ -9,13 +9,14 @@ from ai.services.event_question_service import (
 from ai.services.google_calendar_service import get_today_google_calendar_events
 from ai.services.opening_generation_service import generate_opening
 from ai.services.random_question_service import select_random_questions
+from ai.services.source_text_utils import build_event_source_text, classify_source_type
 
 
 @transaction.atomic
 def create_ai_writing_session(user):
     """
     우선순위
-    1. 오늘 일정 있으면 EVENT
+    1. 오늘 일정 있으면 EVENT / ANNIVERSARY 자동 분류
     2. 없으면 RANDOM
     """
     try:
@@ -26,9 +27,13 @@ def create_ai_writing_session(user):
     representative_event = select_representative_event(events)
 
     if representative_event:
+        source_text = build_event_source_text(representative_event)
+        source_type = classify_source_type(source_text)
+
         session = AIWritingSession.objects.create(
             user=user,
-            source_type="EVENT",
+            source_type=source_type,
+            source_text=source_text,
         )
 
         questions = generate_event_questions(representative_event)
@@ -53,6 +58,7 @@ def create_random_ai_writing_session(user):
     session = AIWritingSession.objects.create(
         user=user,
         source_type="RANDOM",
+        source_text="오늘 하루",
     )
 
     selected_questions = select_random_questions()

@@ -78,8 +78,12 @@ class AIWritingSession(models.Model):
         on_delete=models.SET_NULL,
         related_name="ai_writing_sessions",
     )
+
     source_type = models.CharField(max_length=20, choices=SOURCE_TYPE_CHOICES)
+    source_text = models.TextField(blank=True, default="")
+
     generated_opening_sentence = models.TextField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -98,8 +102,6 @@ class AIQuestion(models.Model):
         AIWritingSession,
         on_delete=models.CASCADE,
         related_name="questions",
-        null=True,
-        blank=True,
     )
     question_order = models.PositiveSmallIntegerField(default=0)
     question_text = models.TextField()
