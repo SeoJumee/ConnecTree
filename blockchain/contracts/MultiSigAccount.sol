@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import "@account-abstraction/contracts/core/BaseAccount.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@account-abstraction/contracts/core/EntryPoint.sol";
+import "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 
 contract MultiSigAccount is BaseAccount {
     using ECDSA for bytes32;
@@ -105,6 +106,16 @@ contract MultiSigAccount is BaseAccount {
         _requireFromEntryPoint();
         (bool success, ) = dest.call{value: value}(func);
         require(success, "Transaction execution failed");
+    }
+
+    function onERC721Received(
+        address operator,
+        address from,
+        uint256 tokenId,
+        bytes calldata data
+    )    
+    external pure returns (bytes4) {
+        return IERC721Receiver.onERC721Received.selector;
     }
 
     receive() external payable {}
