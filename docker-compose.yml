@@ -29,8 +29,8 @@ services:
     expose:
       - "8000"
     command: >
-      bash -c "uv run python manage.py migrate && 
-               uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --timeout 300"
+      bash -c "uv run python manage.py migrate &&
+               uv run gunicorn --bind 0.0.0.0:8000 config.wsgi:application --workers 3 --timeout 300"
     depends_on:
       - db
       - ipfs
