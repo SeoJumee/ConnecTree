@@ -49,7 +49,7 @@ class VaultSerializer(serializers.ModelSerializer):
             return "기간형"
         return "자유형"
 
-    def get_progress_rate(self, obj):
+    def get_progressRate(self, obj):
         # 1. 목표 금액형 진행률 계산
         if obj.target_amount and obj.target_amount > 0:
             balance = obj.asset.balance if obj.asset else 0
