@@ -453,7 +453,7 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════
   # AUTH
   # ═══════════════════════════════════════════════════════════════════════
-  /api/v1/auth/check-username/:
+  /auth/check-username/:
     post:
       summary: "아이디 중복 및 유효성 확인"
       description: "입력받은 아이디가 정규식에 맞는지, 예약어인지, 이미 사용 중인지 검사합니다."
@@ -504,7 +504,7 @@ paths:
                     items:
                       type: string
                     example: ["아이디는 영어 소문자로 시작하고 소문자·숫자만 포함, 4~12자여야 합니다."]
-  /auth/registrations:
+  /auth/registrations/:
     post:
       tags: [Auth]
       summary: 회원가입
@@ -555,7 +555,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /auth/tokens:
+  /auth/tokens/:
     post:
       tags: [Auth]
       summary: 로그인
@@ -663,7 +663,7 @@ paths:
                 data: null
                 message: 로그아웃 완료
 
-  /auth/password-resets:
+  /auth/password-resets/:
     post:
       tags: [Auth]
       summary: 비밀번호 재설정 — OTP 발송
@@ -729,7 +729,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /auth/password-resets/verify:
+  /auth/password-resets/verify/:
     post:
       tags: [Auth]
       summary: 비밀번호 재설정 — OTP 검증
@@ -768,7 +768,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /auth/oauth/{provider}:
+  /auth/oauth/{provider}/:
     get:
       tags: [Auth]
       summary: 소셜 로그인 — 인가 URL 조회
@@ -799,7 +799,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /auth/oauth/{provider}/callback:
+  /auth/oauth/{provider}/callback/:
     get:
       tags: [Auth]
       summary: 소셜 로그인 — 콜백 (자동 처리)
@@ -827,7 +827,7 @@ paths:
   # USERS
   # ═══════════════════════════════════════════════════════════════════════
 
-  /users/me:
+  /users/me/:
     get:
       tags: [Users]
       summary: 내 프로필 조회
@@ -917,7 +917,7 @@ paths:
                 data: {deleted: true}
                 message: 회원 탈퇴 완료
 
-  /users:
+  /users/:
     get:
       tags: [Users]
       summary: 유저 검색
@@ -954,7 +954,7 @@ paths:
   # CONTENTS
   # ═══════════════════════════════════════════════════════════════════════
 
-  /contents:
+  /contents/:
     get:
       tags: [Contents]
       summary: 콘텐츠 목록 조회
@@ -1066,7 +1066,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /contents/capsules/upcoming:
+  /contents/capsules/upcoming/:
     get:
       tags: [Contents]
       summary: 공개 예정 타임캡슐 목록
@@ -1093,7 +1093,7 @@ paths:
                     author: {id: uuid, nickname: 홍길동}
                 message: 공개 예정 타임캡슐 목록 조회 완료
 
-  /contents/{id}:
+  /contents/{id}/:
     get:
       tags: [Contents]
       summary: 콘텐츠 상세 조회
@@ -1221,7 +1221,7 @@ paths:
                 data: {deleted: true}
                 message: 삭제 완료
 
-  /contents/{id}/media:
+  /contents/{id}/media/:
     post:
       tags: [Contents]
       summary: 미디어 업로드
@@ -1266,7 +1266,7 @@ paths:
                     sort_order: 0
                 message: 미디어 업로드 완료
 
-  /contents/{id}/media/{media_id}:
+  /contents/{id}/media/{media_id}/:
     delete:
       tags: [Contents]
       summary: 미디어 삭제
@@ -1292,7 +1292,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /contents/{id}/permissions:
+  /contents/{id}/permissions/:
     get:
       tags: [Contents]
       summary: 권한 목록 조회
@@ -1363,7 +1363,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /contents/{id}/permissions/{user_id}:
+  /contents/{id}/permissions/{user_id}/:
     delete:
       tags: [Contents]
       summary: 특정 사용자 권한 삭제
@@ -1389,7 +1389,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
 
-  /contents/{id}/read-logs:
+  /contents/{id}/read-logs/:
     post:
       tags: [Contents]
       summary: 읽음 기록
@@ -1416,7 +1416,7 @@ paths:
                   last_read_at: "2026-03-18T00:00:00Z"
                 message: 읽음 기록 완료
 
-  /contents/{id}/nft:
+  /contents/{id}/nft/:
     post:
       tags: [Contents]
       summary: NFT 발행 요청
@@ -1444,7 +1444,7 @@ paths:
                   status: DRAFT
                 message: NFT 발행 요청 완료
 
-  /contents/{id}/favorite:
+  /contents/{id}/favorite/:
     post:
       tags: [Contents]
       summary: 즐겨찾기 토글
@@ -1467,7 +1467,7 @@ paths:
                 data: {is_favorited: true}
                 message: 즐겨찾기 추가 완료
 
-  /contents/{id}/merkle-proof:
+  /contents/{id}/merkle-proof/:
     get:
       tags: [Contents]
       summary: 머클 Proof 조회
@@ -1518,7 +1518,7 @@ paths:
   # CONNECTIONS
   # ═══════════════════════════════════════════════════════════════════════
 
-  /connections:
+  /connections/:
     get:
       tags: [Connections]
       summary: 내 모임 목록
@@ -1607,7 +1607,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /connections/{id}:
+  /connections/{id}/:
     parameters:
       - name: id
         in: path
@@ -1718,7 +1718,7 @@ paths:
                 error_code: HAS_VAULT
                 message: 연결된 지갑이 있어 삭제할 수 없습니다.
 
-  /connections/{connection_id}/members:
+  /connections/{connection_id}/members/:
     parameters:
       - name: connection_id
         in: path
@@ -1819,7 +1819,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /connections/{connection_id}/members/me:
+  /connections/{connection_id}/members/me/:
     parameters:
       - name: connection_id
         in: path
@@ -1857,7 +1857,7 @@ paths:
                 error_code: LAST_ADMIN
                 message: ADMIN이 최소 1명 필요합니다. 다른 멤버를 ADMIN으로 지정한 후 시도해주세요.
 
-  /connections/{connection_id}/members/{user_id}/role:
+  /connections/{connection_id}/members/{user_id}/role/:
     parameters:
       - name: connection_id
         in: path
@@ -1906,7 +1906,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /connections/{connection_id}/members/{user_id}:
+  /connections/{connection_id}/members/{user_id}/:
     parameters:
       - name: connection_id
         in: path
@@ -1947,7 +1947,7 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════
   # VOICES
   # ═══════════════════════════════════════════════════════════════════════
-  /voices/train:
+  /voices/train/:
     post:
       tags: [Voices]
       summary: 음성 모델 학습 시작
@@ -1993,7 +1993,7 @@ paths:
                 error_code: NO_FILES
                 message: 녹음 파일을 첨부해 주세요.
 
-  /voices/my-model:
+  /voices/my-model/:
     get:
       tags: [Voices]
       summary: 내 음성 모델 상태 조회
@@ -2028,7 +2028,7 @@ paths:
                 error_code: NOT_FOUND
                 message: 음성 모델이 없습니다.
 
-  /voices/available-models:
+  /voices/available-models/:
     get:
       tags: [Voices]
       summary: 사용 가능한 음성 모델 목록
@@ -2059,7 +2059,7 @@ paths:
                     status: READY
                 message: 조회 완료
 
-  /voices/tts:
+  /voices/tts/:
     post:
       tags: [Voices]
       summary: TTS 생성
@@ -2120,7 +2120,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /voices/my-model/permissions:
+  /voices/my-model/permissions/:
     post:
       tags: [Voices]
       summary: 음성 모델 사용 권한 부여
@@ -2162,7 +2162,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /voices/my-model/permissions/{user_id}:
+  /voices/my-model/permissions/{user_id}/:
     delete:
       tags: [Voices]
       summary: 음성 모델 사용 권한 해제
