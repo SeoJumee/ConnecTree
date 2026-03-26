@@ -31,8 +31,7 @@ export const useLoginMutation = () => {
       const refreshToken = response.data?.refresh_token;
 
       if (accessToken && refreshToken) {
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', refreshToken);
+        setAuthSession({ accessToken, refreshToken });
       }
 
       toast.success(response.message || '로그인이 완료되었습니다.');

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearAuthSession } from '@/lib/auth-session';
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE_URL,
@@ -46,8 +47,7 @@ api.interceptors.response.use(
     if (errorCode === 'INVALID_TOKEN') {
       if (typeof window !== 'undefined') {
         alert('세션이 만료되었습니다. 다시 로그인해주세요.');
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        clearAuthSession();
         window.location.href = '/login';
       }
       return Promise.reject(error);
@@ -61,7 +61,7 @@ api.interceptors.response.use(
         const refreshToken = localStorage.getItem('refreshToken');
 
         if (!refreshToken) {
-          localStorage.removeItem('accessToken');
+          clearAuthSession();
           if (typeof window !== 'undefined') window.location.href = '/login';
           return Promise.reject(new Error('리프레시 토큰이 없습니다.'));
         }
@@ -79,8 +79,7 @@ api.interceptors.response.use(
       } catch (refreshError) {
         // 리프레시 요청 자체가 실패한 경우
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
+          clearAuthSession();
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);
