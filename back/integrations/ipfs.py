@@ -109,7 +109,7 @@ def _pin_to_kubo(cid: str) -> None:
         response = requests.post(
             f"{kubo_url}/api/v0/pin/add",
             params={"arg": cid},
-            timeout=60,
+            timeout=10,
         )
         response.raise_for_status()
         logger.info("Kubo pin 완료: %s", cid)
