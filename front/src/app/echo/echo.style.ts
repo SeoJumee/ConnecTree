@@ -3,7 +3,6 @@ import styled from 'styled-components';
 export const Container = styled.div`
   width: 100%;
   margin: 0 auto;
-  font-family: sans-serif;
 `;
 
 export const PageHeader = styled.header`
@@ -170,6 +169,12 @@ export const UserTag = styled.span`
   font-size: ${({ theme }) => theme.fontSize.caption};
   color: ${({ theme }) => theme.colors.gray400};
   ${({ theme }) => theme.util.truncate()}
+`;
+
+export const UserStatus = styled.span`
+  font-size: ${({ theme }) => theme.fontSize.caption};
+  color: ${({ theme }) => theme.colors.green900};
+  margin-top: 0.25rem;
 `;
 
 export const MeBadge = styled.span`
@@ -384,4 +389,67 @@ export const PlayButton = styled.button<{ $isDisabled?: boolean }>`
     background-color: ${({ $isDisabled, theme }) =>
       $isDisabled ? theme.colors.gray200 : theme.colors.green950};
   }
+
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
+`;
+
+export const TestPanel = styled.section`
+  margin-top: 1rem;
+  border: 1px solid ${({ theme }) => theme.colors.gray100};
+  border-radius: 0.75rem;
+  background: ${({ theme }) => theme.colors.gray50};
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+`;
+
+export const TestPanelHeader = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: ${({ theme }) => theme.colors.gray700};
+`;
+
+export const TestPanelTitle = styled.h4`
+  ${({ theme }) => theme.typography.button}
+  color: ${({ theme }) => theme.colors.gray900};
+`;
+
+export const TestRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+  }
+`;
+
+export const TestLabel = styled.span`
+  ${({ theme }) => theme.typography.caption}
+  color: ${({ theme }) => theme.colors.gray500};
+`;
+
+export const TestValue = styled.span`
+  ${({ theme }) => theme.typography.caption}
+  color: ${({ theme }) => theme.colors.gray900};
+  word-break: break-all;
+  text-align: right;
+`;
+
+export const AudioPlayer = styled.audio`
+  width: 100%;
 `;
