@@ -22,7 +22,7 @@ User = get_user_model()
 
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
-    return Response({"status": "success", "data": data, "message": message}, status_code)
+    return Response({"status": "success", "data": data, "message": message}, status=status_code)
 
 
 def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
@@ -53,6 +53,8 @@ class TokenView(APIView):
 
     def put(self, request):
         token_str = request.data.get('refresh_token') or request.COOKIES.get('connectree-refresh-token')
+        if not token_str:
+            return _error("refresh_token이 필요합니다.", "MISSING_TOKEN", 401)
         try:
             refresh = RefreshToken(token_str)
             return _success({"access_token": str(refresh.access_token)}, "토큰 갱신 완료")
