@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -98,6 +99,7 @@ const fallbackTransactions: Transaction[] = [
 ];
 
 const ProfilePage = () => {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarErrorSrc, setAvatarErrorSrc] = useState<string | null>(null);
   const [editingNickname, setEditingNickname] = useState(false);
@@ -184,6 +186,13 @@ const ProfilePage = () => {
     } catch {
       toast.error('계좌번호를 복사하지 못했습니다.');
     }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    toast.success('로그아웃되었습니다.');
+    router.replace('/login');
   };
 
   if (isLoading) {
@@ -303,7 +312,12 @@ const ProfilePage = () => {
                 </S.FieldRow>
               </S.ProfileField>
 
-              <S.ChangePasswordButton type="button">비밀번호 변경</S.ChangePasswordButton>
+              <S.ProfileActionRow>
+                <S.ChangePasswordButton type="button">비밀번호 변경</S.ChangePasswordButton>
+                <S.LogoutButton type="button" onClick={handleLogout}>
+                  로그아웃
+                </S.LogoutButton>
+              </S.ProfileActionRow>
             </S.Card>
 
             <S.Card>

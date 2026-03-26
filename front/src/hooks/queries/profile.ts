@@ -5,10 +5,11 @@ import { toast } from 'react-toastify';
 
 const MY_PROFILE_QUERY_KEY = ['myProfile'];
 
-export const useMyProfileQuery = () =>
+export const useMyProfileQuery = (enabled = true) =>
   useQuery({
     queryKey: MY_PROFILE_QUERY_KEY,
     queryFn: profileService.getMyProfile,
+    enabled,
     staleTime: Infinity,
     gcTime: Infinity,
     refetchOnMount: false,

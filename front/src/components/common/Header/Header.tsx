@@ -8,6 +8,7 @@ import { Shrub, BookOpen, Wallet, AudioLines, User } from 'lucide-react';
 import logo from '@/assets/logos/logo.png';
 import * as S from './Header.style';
 import theme from '@/app/theme';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
 
 const iconComponents = {
   forest: Shrub,
@@ -21,7 +22,7 @@ const Header = () => {
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
-
+  const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsMounted(true);
@@ -83,7 +84,11 @@ const Header = () => {
         {isMounted &&
           (isLoggedIn ? (
             <S.ProfileLink href="/profile" $isActive={isProfileActive}>
-              <User size={24} color={theme.colors.gray500} strokeWidth={2} />
+              {profile?.profile_image ? (
+                <S.ProfileAvatar src={profile.profile_image} alt={profile.nickname || 'Profile'} />
+              ) : (
+                <User size={24} color={theme.colors.gray500} strokeWidth={2} />
+              )}
             </S.ProfileLink>
           ) : (
             <S.AuthButtons>
