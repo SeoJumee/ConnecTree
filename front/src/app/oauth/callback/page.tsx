@@ -4,14 +4,13 @@ import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-toastify';
 
-const OAuthCallback = () => {
+const OAuthCallbackHandler = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   useEffect(() => {
     const accessToken = searchParams.get('access_token');
     const refreshToken = searchParams.get('refresh_token');
-    const isNew = searchParams.get('is_new'); // 신규 유저 여부 확인
 
     if (accessToken && refreshToken) {
       localStorage.setItem('accessToken', accessToken);
@@ -25,7 +24,13 @@ const OAuthCallback = () => {
     }
   }, [searchParams, router]);
 
-  return <Suspense fallback={<div>로그인 처리 중...</div>}></Suspense>;
+  return <div>로그인 처리 중...</div>;
 };
 
-export default OAuthCallback;
+export default function OAuthCallback() {
+  return (
+    <Suspense fallback={<div>로그인 처리 중...</div>}>
+      <OAuthCallbackHandler />
+    </Suspense>
+  );
+}
