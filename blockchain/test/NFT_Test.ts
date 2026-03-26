@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import hre from "hardhat";
-import { encodeFunctionData, parseGwei, concat, Hex } from "viem";
+import { encodeFunctionData, parseGwei, parseEther, concat, Hex } from "viem"; // 🔥 parseEther 추가
 
 describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
   
@@ -29,6 +29,13 @@ describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
       [owner1.account.address, owner2.account.address],
       2n
     ]);
+
+    // 🔥 [핵심 수정] Hardhat 로컬 테스트 통과를 위한 가스비(ETH) 강제 주입
+    // (실제 프라이빗 체인 배포 시에는 가스비가 0이므로 없어도 무방한 코드입니다)
+    await owner1.sendTransaction({
+      to: multiSig.address,
+      value: parseEther("1.0")
+    });
 
     // 3. NFT 컨트랙트 배포
     const nft = await viem.deployContract("ConnectreeNFT" as any);

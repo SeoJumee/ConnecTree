@@ -108,6 +108,53 @@ contract MultiSigAccount is BaseAccount {
         require(success, "Transaction execution failed");
     }
 
+    /**
+     * @dev 새로운 멤버(Owner)를 추가합니다.
+     * @param newOwner 추가할 지갑 주소
+     */
+    function addOwner(address newOwner) external onlyAccount {
+        require(newOwner != address(0), "Invalid owner address");
+        require(!isOwner[newOwner], "Already an owner");
+
+        isOwner[newOwner] = true;
+        owners.push(newOwner);
+    }
+
+    /**
+     * @dev 기존 멤버를 삭제하고, 필요에 따라 threshold를 조정합니다.
+     * @param ownerToRemove 삭제할 지갑 주소
+     * @param newThreshold 멤버 삭제 후 새롭게 적용할 서명 기준치
+     */
+    function removeOwner(address ownerToRemove, uint256 newThreshold) external onlyAccount {
+        require(isOwner[ownerToRemove], "Address is not an owner");
+        require(owners.length - 1 >= newThreshold, "New threshold is too high");
+        require(newThreshold > 0, "Threshold must be at least 1");
+
+        // 1. 매핑에서 권한 제거
+        isOwner[ownerToRemove] = false;
+
+        // 2. 배열에서 삭제 (가장 마지막 요소와 자리를 바꾼 뒤 pop)
+        for (uint256 i = 0; i < owners.length; i++) {
+            if (owners[i] == ownerToRemove) {
+                owners[i] = owners[owners.length - 1];
+                owners.pop();
+                break;
+            }
+        }
+
+        // 3. 기준치 업데이트
+        threshold = newThreshold;
+    }
+
+    /**
+     * @dev 서명 기준치(Threshold)만 단독으로 변경합니다.
+     * @param newThreshold 새롭게 적용할 서명 기준치
+     */
+    function changeThreshold(uint256 newThreshold) external onlyAccount {
+        require(newThreshold > 0 && newThreshold <= owners.length, "Invalid threshold");
+        threshold = newThreshold;
+    }
+
     function onERC721Received(
         address operator,
         address from,
