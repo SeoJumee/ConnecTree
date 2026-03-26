@@ -2,24 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  Camera,
-  ChevronDown,
-  Filter,
-  Mic,
-  Search,
-  Star,
-  User,
-  X,
-} from 'lucide-react';
+import { ArrowRight, Camera, ChevronDown, Filter, Mic, Search, Star, User, X } from 'lucide-react';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useStoryListQuery, useToggleFavoriteMutation } from '@/hooks/queries/story';
-import type {
-  ContentListItem,
-  ContentType,
-  ContentVisibility,
-} from '@/types/content';
+import type { ContentListItem, ContentType, ContentVisibility } from '@/types/content';
 import * as S from './story.style';
 import { writeOptions } from './writeOptions';
 
@@ -38,13 +24,15 @@ const formatDate = (value: string) =>
     day: '2-digit',
   }).format(new Date(value));
 
-const typeLabelMap: Record<ContentType, { label: string; tone: 'violet' | 'pink' | 'blue' | 'coral' | 'gray' }> =
-  {
-    RECORD: { label: '기록', tone: 'violet' },
-    MESSAGE: { label: '마음 전하기', tone: 'pink' },
-    CAPSULE: { label: '타임캡슐', tone: 'blue' },
-    NFT: { label: 'NFT', tone: 'coral' },
-  };
+const typeLabelMap: Record<
+  ContentType,
+  { label: string; tone: 'violet' | 'pink' | 'blue' | 'coral' | 'gray' }
+> = {
+  RECORD: { label: '기록', tone: 'violet' },
+  MESSAGE: { label: '마음 전하기', tone: 'pink' },
+  CAPSULE: { label: '타임캡슐', tone: 'blue' },
+  NFT: { label: 'NFT', tone: 'coral' },
+};
 
 const visibilityLabelMap: Record<ContentVisibility, string> = {
   PUBLIC: '전체공개',
@@ -187,7 +175,7 @@ const StoryPage = () => {
 
           {!isLoading && !isError && filteredStories.length === 0 ? (
             <S.StoryCard>
-              <S.StoryMain>조건에 맞는 이야기가 없습니다.</S.StoryMain>
+              <S.StoryMain>조회할 수 있는 이야기가 없습니다.</S.StoryMain>
             </S.StoryCard>
           ) : null}
 
@@ -249,10 +237,7 @@ const StoryPage = () => {
           <S.ModalCard onClick={(event) => event.stopPropagation()}>
             <S.ModalHeader>
               <S.ModalTitle>작성 방법 선택</S.ModalTitle>
-              <S.ModalCloseButton
-                type="button"
-                onClick={() => setIsWriteModalOpen(false)}
-              >
+              <S.ModalCloseButton type="button" onClick={() => setIsWriteModalOpen(false)}>
                 <X size={18} />
               </S.ModalCloseButton>
             </S.ModalHeader>
@@ -275,9 +260,7 @@ const StoryPage = () => {
                     </S.WriteOptionIcon>
                     <S.WriteOptionText>
                       <S.WriteOptionTitle>{option.title}</S.WriteOptionTitle>
-                      <S.WriteOptionDescription>
-                        {option.description}
-                      </S.WriteOptionDescription>
+                      <S.WriteOptionDescription>{option.description}</S.WriteOptionDescription>
                     </S.WriteOptionText>
                   </S.WriteOption>
                 );
