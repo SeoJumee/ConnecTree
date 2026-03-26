@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -232,7 +233,7 @@ const mergeMembers = (
   return Array.from(memberMap.values());
 };
 
-const StoryWritePage = () => {
+const StoryWriteContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -682,4 +683,18 @@ const StoryWritePage = () => {
   );
 };
 
-export default StoryWritePage;
+const StoryWriteFallback = () => (
+  <CenteredPageWrapper>
+    <S.Inner>
+      <S.Shell />
+    </S.Inner>
+  </CenteredPageWrapper>
+);
+
+export default function StoryWritePage() {
+  return (
+    <Suspense fallback={<StoryWriteFallback />}>
+      <StoryWriteContent />
+    </Suspense>
+  );
+}
