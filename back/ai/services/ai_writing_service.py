@@ -11,7 +11,6 @@ from ai.services.opening_generation_service import generate_opening
 from ai.services.random_question_service import select_random_questions
 from ai.services.source_text_utils import build_event_source_text, classify_source_type
 
-
 @transaction.atomic
 def create_ai_writing_session(user):
     """

@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     'vaults',
     'voices',
     'wallets',
+    'ai',
+    'relayer',
 
     'drf_spectacular',
     'rest_framework',
@@ -65,8 +67,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'ai',
-    'relayer',
 ]
 
 SITE_ID = 1
@@ -215,8 +215,16 @@ SOCIALACCOUNT_PROVIDERS = {
             'client_id': env('GOOGLE_CLIENT_ID', default=''),
             'secret': env('GOOGLE_CLIENT_SECRET', default=''),
         },
-        'SCOPE': ['profile', 'email'],
-        'AUTH_PARAMS': {'access_type': 'online'},
+        'SCOPE': [
+            'profile',
+            'email',
+            'openid',
+            'https://www.googleapis.com/auth/calendar.readonly',
+        ],
+        'AUTH_PARAMS': {
+            'access_type': 'offline',
+            'prompt': 'consent',
+        },
     },
 }
 

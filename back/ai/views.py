@@ -1,8 +1,5 @@
-import secrets
-
-from django.shortcuts import redirect
 from rest_framework.views import APIView
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
@@ -20,18 +17,26 @@ from ai.services.ai_writing_service import (
 )
 from ai.services.monthly_report_service import get_or_create_monthly_report
 from ai.services.monthly_report_presenter import serialize_monthly_report
-from ai.services.google_calendar_service import (
-    build_google_calendar_authorize_url,
-    exchange_code_for_google_tokens,
-    save_google_calendar_account,
-)
 from ai.services.nft_summary_service import fill_value_token_ai_summary
 from contents.models import ValueToken
+from accounts.models import SocialToken
+
 
 class AIWritingSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        social_token = SocialToken.objects.filter(
+            user=request.user,
+            provider="google",
+        ).first()
+
+        if not social_token:
+            return Response(
+                {"detail": "구글 로그인 사용자만 AI 기록 작성 기능을 사용할 수 있습니다."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         session, questions = create_ai_writing_session(request.user)
         serializer = AIWritingSessionResponseSerializer(session)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -67,53 +72,6 @@ class MonthlyAIReportView(APIView):
         data = serialize_monthly_report(report)
         serializer = MonthlyAIReportResponseSerializer(data)
         return Response(serializer.data)
-
-
-class GoogleCalendarConnectStartView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        state = secrets.token_urlsafe(32)
-        request.session["google_calendar_oauth_state"] = state
-        request.session["google_calendar_oauth_user_id"] = str(request.user.id)
-        url = build_google_calendar_authorize_url(state)
-        return redirect(url)
-
-
-class GoogleCalendarConnectCallbackView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def get(self, request):
-        from django.contrib.auth import get_user_model
-
-        code = request.query_params.get("code")
-        state = request.query_params.get("state")
-        saved_state = request.session.get("google_calendar_oauth_state")
-        user_id = request.session.get("google_calendar_oauth_user_id")
-
-        if not code:
-            return Response({"detail": "Authorization code is missing."}, status=400)
-
-        if not state or state != saved_state:
-            return Response({"detail": "Invalid OAuth state."}, status=400)
-
-        if not user_id:
-            return Response({"detail": "OAuth session is missing."}, status=400)
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return Response({"detail": "User not found."}, status=404)
-
-        token_data = exchange_code_for_google_tokens(code)
-        save_google_calendar_account(user, token_data)
-
-        request.session.pop("google_calendar_oauth_state", None)
-        request.session.pop("google_calendar_oauth_user_id", None)
-
-        return Response({"detail": "Google Calendar connected successfully."}, status=200)
 
 
 class NFTSummaryGenerateView(APIView):
