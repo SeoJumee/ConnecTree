@@ -1,0 +1,210 @@
+import Link from 'next/link';
+import styled from 'styled-components';
+
+export const Page = styled.div`
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(180deg, #fbfcfd 0%, #f6f8fb 100%);
+  padding: 24px 0 40px;
+`;
+
+export const Inner = styled.div`
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+`;
+
+export const BackLink = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #8a8f98;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  margin-bottom: 1.5rem;
+`;
+
+export const Card = styled.article`
+  border-radius: 2rem;
+  border: 1px solid rgba(232, 235, 239, 0.9);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
+  padding: 1.65rem 1.8rem 1.6rem;
+`;
+
+export const Header = styled.header`
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+`;
+
+export const AuthorSection = styled.div`
+  min-width: 0;
+`;
+
+export const AuthorRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+`;
+
+export const Avatar = styled.div`
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: #f0f2f5;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+export const AuthorName = styled.span`
+  color: #4b5563;
+  font-size: 1rem;
+  font-weight: 700;
+`;
+
+export const Role = styled.span`
+  color: #7d8590;
+  font-size: 0.85rem;
+  font-weight: 600;
+`;
+
+export const Category = styled.span`
+  padding: 0.22rem 0.48rem;
+  border-radius: 999px;
+  background: #f1ebff;
+  color: #7c3aed;
+  font-size: 0.75rem;
+  font-weight: 800;
+`;
+
+export const Date = styled.p`
+  margin: 0.2rem 0 0;
+  color: #a0a7b2;
+  font-size: 0.86rem;
+  font-weight: 500;
+`;
+
+export const Actions = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  position: relative;
+`;
+
+export const IconButton = styled.button<{ $favorite?: boolean }>`
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: ${({ $favorite }) => ($favorite ? '#f3b321' : '#9ca3af')};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+`;
+
+export const VisibilityPill = styled.button`
+  position: absolute;
+  top: 2.1rem;
+  right: 0;
+  border: 1px solid #edf0f3;
+  border-radius: 0.7rem;
+  background: #ffffff;
+  color: #666d76;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  box-shadow: 0 12px 20px rgba(15, 23, 42, 0.06);
+  white-space: nowrap;
+`;
+
+export const Title = styled.h1`
+  margin: 1.5rem 0 0.55rem;
+  color: #272d35;
+  font-size: clamp(1.9rem, 2.6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+`;
+
+export const Body = styled.div`
+  margin: 0;
+  color: #383d45;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.42;
+  max-width: 92%;
+
+  p {
+    margin: 0 0 0.8rem;
+  }
+`;
+
+export const Photo = styled.div`
+  margin-top: 1rem;
+  width: min(360px, 100%);
+  aspect-ratio: 1.08 / 0.82;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  position: relative;
+  background: #eef2f7;
+`;
+
+export const PhotoImage = styled.img`
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+`;
+
+export const VoiceBanner = styled.section`
+  margin-top: 1.7rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, #effeee 0%, #ebfae8 100%);
+  padding: 0.5rem 0.8rem 0.5rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+`;
+
+export const VoiceLabel = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #2d7a35;
+  font-size: 0.92rem;
+  font-weight: 700;
+`;
+
+export const VoiceIcon = styled.span`
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: #d9f5d5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #32a14a;
+`;
+
+export const PlayButton = styled.button`
+  border: 0;
+  border-radius: 0.6rem;
+  background: linear-gradient(180deg, #17982f 0%, #118223 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.65rem 1rem;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+`;

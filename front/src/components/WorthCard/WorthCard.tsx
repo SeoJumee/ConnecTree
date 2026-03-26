@@ -18,9 +18,10 @@ interface WorthCardProps {
     status: string;
     participantCount: number;
   };
+  onClick?: () => void;
 }
 
-const WorthCard = ({ account }: WorthCardProps) => {
+const WorthCard = ({ account, onClick }: WorthCardProps) => {
   const {
     type,
     status,
@@ -49,7 +50,7 @@ const WorthCard = ({ account }: WorthCardProps) => {
   const displayType = TYPE_NAME_MAP[type];
 
   return (
-    <S.Card $isDisabled={isTerminated}>
+    <S.Card $isDisabled={isTerminated} onClick={onClick}>
       <S.CardHeader>
         <S.BadgeGroup>
           <S.TypeBadge $type={displayType}>{displayType}</S.TypeBadge>

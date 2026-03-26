@@ -7,6 +7,7 @@ import { Search, SlidersHorizontal, Plus, ChevronDown } from 'lucide-react';
 import WorthCard from '@/components/WorthCard/WorthCard';
 import FilterModal from './FilterModal/FilterModal';
 import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
+import { useRouter } from 'next/navigation';
 
 export const ACCOUNT_DATA: any[] = [
   {
@@ -70,6 +71,7 @@ export const ACCOUNT_DATA: any[] = [
 ];
 
 const WorthPage = () => {
+  const router = useRouter();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('전체 계좌');
 
@@ -142,7 +144,11 @@ const WorthPage = () => {
         />
         <S.CardGrid>
           {ACCOUNT_DATA.map((account) => (
-            <WorthCard key={account.id} account={account} />
+            <WorthCard
+              key={account.id}
+              account={account}
+              onClick={() => router.push(`/worth/${account.id}`)}
+            />
           ))}
         </S.CardGrid>
       </S.Container>

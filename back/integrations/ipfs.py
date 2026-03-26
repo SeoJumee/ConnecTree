@@ -57,7 +57,8 @@ def upload_to_ipfs(*, content_data: dict) -> str:
         cid = response.json()["IpfsHash"]
         logger.info("Pinata 업로드 완료: %s", cid)
 
-        _pin_to_kubo(cid)
+        from integrations.tasks import pin_to_kubo_task
+        pin_to_kubo_task.delay(cid)
         return cid
     except requests.RequestException as e:
         logger.error("IPFS 업로드 실패: %s", e)
