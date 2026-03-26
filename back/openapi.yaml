@@ -130,6 +130,11 @@ components:
         profile_image:
           type: string
           nullable: true
+        tree_type:
+          type: integer
+          example: 1
+        tree_color:
+          $ref: '#/components/schemas/TreeColor'
         role:
           $ref: '#/components/schemas/ConnectionRole'
         joined_at:
@@ -585,6 +590,8 @@ paths:
                     id: uuid
                     username: john123
                     nickname: 홍길동
+                    tree_type: 1
+                    tree_color: green
                 message: 로그인 완료
         '401':
           description: 인증 실패
@@ -2256,6 +2263,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+    patch:
+      tags: [Vaults]
+      summary: 금고 상태 변경 (관리자 전용)
+      description: 금고 상태를 ACTIVE / FROZEN / CLOSED 중 하나로 변경합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ACTIVE, FROZEN, CLOSED]
+                  example: FROZEN
+      responses:
+        '200':
+          description: 상태 변경 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: 유효하지 않은 상태값
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /vaults/{id}/user-op-template:
     parameters:
@@ -2312,12 +2348,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [to_address, amount, description, user_op_data]
+              required: [account_id, to_address, amount, signature]
               properties:
-                to_address: { type: string }
-                amount: { type: string }
-                description: { type: string }
-                user_op_data: { $ref: '#/components/schemas/UserOperation' }
+                account_id: { type: string, format: uuid }
+                to_address: { type: string, example: "0xAbc..." }
+                amount: { type: string, example: "1000000000000000000" }
+                description: { type: string, example: "여행 경비" }
+                signature: { type: string, example: "0x..." }
       responses:
         '201':
           description: 제안 완료
@@ -2371,3 +2408,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+
+  /wallets/authorize:
+    post:
+      tags: [Wallets]
+      summary: 세션 키 권한 부여 (Authorize)
+      description: 스마트 계정의 세션 키를 설정하기 위해 UserOperation에 서명하여 번들러에 전송
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, session_key_address]
+              properties:
+                password:
+                  type: string
+                  example: "mypassword123!"
+                session_key_address:
+                  type: string
+                  example: "0xAbc..."
+                duration_hours:
+                  type: integer
+                  default: 1
+                  example: 24
+      responses:
+        '202':
+          description: 권한 부여 요청 전송 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: 입력 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
