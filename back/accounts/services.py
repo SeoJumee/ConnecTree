@@ -22,7 +22,7 @@ def _otp_cache_key(email: str) -> str:
 # ── 프로필 ────────────────────────────────────────────────────────────────────
 
 def update_profile(*, user: User, data: dict) -> User:
-    for field in ('nickname', 'profile_image'):
+    for field in ('nickname', 'profile_image', 'tree_type', 'tree_color'):
         if field in data:
             setattr(user, field, data[field])
     user.save()

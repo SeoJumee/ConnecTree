@@ -1,0 +1,226 @@
+import json
+import secrets
+import logging
+from django.db import transaction
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from web3 import Web3
+from eth_account import Account
+from eth_account.messages import encode_defunct
+
+from utils.utils import get_abi
+from integrations.blockchain.client import get_web3
+from wallets.models import Wallet, WalletMember as UserWalletMember, WalletType
+from relayer.models import Network
+from .models import (
+    Vault, VaultMember, AssetAccount, AssetTransaction, VaultDetail, 
+    TransactionApproval, VaultRole, TransactionStatus, TransactionType, VaultStatus
+)
+from . import selectors
+
+# 로거 설정
+logger = logging.getLogger(__name__)
+
+# Web3 및 컨트랙트 초기화
+w3 = get_web3()
+ENTRY_POINT_ABI = get_abi(getattr(settings, 'ENTRY_POINT_ABI_PATH', ''))
+ACCOUNT_FACTORY_ABI = get_abi(getattr(settings, 'ACCOUNT_FACTORY_ABI_PATH', ''))
+ACCOUNT_ABI = get_abi(getattr(settings, 'ACCOUNT_ABI_PATH', ''))
+
+ENTRY_POINT_ADDRESS = Web3.to_checksum_address(getattr(settings, 'ENTRY_POINT_ADDRESS', '0x0000000000000000000000000000000000000000'))
+FACTORY_ADDRESS = Web3.to_checksum_address(settings.CONTRACTS.get('AccountFactory', '0x0000000000000000000000000000000000000000'))
+
+factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_ABI)
+entry_point_contract = w3.eth.contract(address=ENTRY_POINT_ADDRESS, abi=ENTRY_POINT_ABI)
+
+def _get_user_signer_address(user):
+    """유저의 개인 지갑 EOA 주소를 안전하게 가져옴"""
+    personal_info = UserWalletMember.objects.filter(user=user, wallet__type=WalletType.PERSONAL).first()
+    if not personal_info:
+        raise ValidationError(f"{user.username}의 개인 지갑이 존재하지 않습니다.")
+    return Web3.to_checksum_address(personal_info.signer_address)
+
+@transaction.atomic
+def create_vault_service(creator_user, connection, vault_name, member_users, threshold, target_date=None, target_amount=None):
+    """새로운 금고(Multisig) 생성"""
+    total_signers = len(member_users)
+    if threshold > total_signers or threshold < 1:
+        raise ValidationError("유효하지 않은 정족수(Threshold)입니다.")
+
+    # 1. 멤버 주소 수집 및 정렬
+    owners = [_get_user_signer_address(user) for user in member_users]
+    owners.sort() 
+    salt = secrets.randbits(256)
+
+    # 2. 온체인 주소 예측
+    try:
+        vault_address = factory_contract.functions.getAddress(owners, threshold, salt).call()
+    except Exception as e:
+        logger.error(f"주소 예측 실패: {str(e)}")
+        raise ValidationError(f"금고 주소 생성 실패: {str(e)}")
+
+    # 3. 모델 인스턴스 생성 (Wallet -> AssetAccount -> Vault)
+    wallet = Wallet.objects.create(wallet_address=vault_address, type=WalletType.MULTISIG, salt=str(salt))
+    
+    network = Network.objects.filter(is_active=True).first()
+    if not network: raise ValidationError("활성화된 네트워크가 없습니다.")
+
+    asset_account = AssetAccount.objects.create(user=creator_user, network=network, wallet=wallet, balance=0)
+
+    vault = Vault.objects.create(
+        asset=asset_account, connection=connection, vault_name=vault_name,
+        vault_address=vault_address, total_signers=total_signers, threshold=threshold,
+        vault_status=VaultStatus.ACTIVE, target_date=target_date, target_amount=target_amount
+    )
+
+    # 4. 멤버 관계 설정
+    members_to_create = [
+        VaultMember(vault=vault, user=user, role=VaultRole.ADMIN if user == creator_user else VaultRole.MEMBER)
+        for user in member_users
+    ]
+    VaultMember.objects.bulk_create(members_to_create)
+
+    return vault
+
+from eth_abi import abi
+
+def _aggregate_signatures(approvals, vault):
+    """서명들을 주소 순서대로 정렬하여 병합 (ERC-4337 MultiSigAccount 호환)"""
+    approvals_with_addr = []
+    for app in approvals:
+        addr = _get_user_signer_address(app.member.user)
+        approvals_with_addr.append((addr, app.signature))
+    
+    # 주소 오름차순 정렬 (MultiSigAccount.sol의 signer > lastSigner 조건 충족)
+    approvals_with_addr.sort(key=lambda x: x[0].lower())
+    return "0x" + "".join([s[1].replace("0x", "") for s in approvals_with_addr])
+
+@transaction.atomic
+def propose_transfer_service(vault_id, proposer_user, to_address, amount, description, user_op_data):
+    """
+    금고 송금 제안 (프론트엔드에서 생성된 UserOperation 기반)
+    user_op_data: 프론트엔드에서 조립된 UserOperation 객체
+    """
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=proposer_user)
+    proposer_member = vault.members.filter(user=proposer_user).first()
+
+    # 1. UserOperation 검증 (간단한 Sender 체크)
+    if Web3.to_checksum_address(user_op_data['sender']) != Web3.to_checksum_address(vault.vault_address):
+        raise ValidationError("UserOperation의 sender가 금고 주소와 일치하지 않습니다.")
+
+    # 2. 트랜잭션 레코드 생성
+    asset_tx = AssetTransaction.objects.create(
+        account=vault.asset, to_address=to_address, amount=amount, 
+        nonce=int(user_op_data['nonce'], 16),
+        type=TransactionType.EXPENSE, status=TransactionStatus.PENDING, 
+        description=description,
+        user_op_data=user_op_data # 프론트에서 준 UserOp 원본 저장
+    )
+
+    VaultDetail.objects.create(
+        transaction=asset_tx, vault=vault, proposer=proposer_user, 
+        call_data=user_op_data['callData']
+    )
+
+    # 3. 제안자 서명 저장
+    TransactionApproval.objects.create(
+        transaction=asset_tx, member=proposer_member, 
+        signature=user_op_data['signature'], is_approved=True
+    )
+
+    # 4. 정족수가 1인 경우 즉시 READY 전환
+    if vault.threshold == 1:
+        asset_tx.status = TransactionStatus.READY
+        asset_tx.save()
+
+    return asset_tx
+
+@transaction.atomic
+def approve_transaction_service(transaction_id, user, signature):
+    """트랜잭션 승인 및 모든 서명 집합"""
+    asset_tx = AssetTransaction.objects.select_for_update().get(id=transaction_id)
+    vault = asset_tx.vaultdetail.vault
+    member = vault.members.filter(user=user).first()
+    
+    if not member: raise ValidationError("금고 멤버가 아닙니다.")
+    if TransactionApproval.objects.filter(transaction=asset_tx, member=member).exists():
+        raise ValidationError("이미 이 트랜잭션에 서명하였습니다.")
+
+    # 새 서명 저장
+    TransactionApproval.objects.create(
+        transaction=asset_tx, member=member, 
+        signature=signature, is_approved=True
+    )
+
+    # 정족수 확인 및 서명 병합
+    approvals = asset_tx.approvals.filter(is_approved=True)
+    if approvals.count() >= vault.threshold and asset_tx.status == TransactionStatus.PENDING:
+        # 모든 서명을 모아 최종 UserOperation 업데이트
+        combined_signature = _aggregate_signatures(approvals, vault)
+        
+        # UserOp 데이터 업데이트
+        updated_user_op = asset_tx.user_op_data.copy()
+        updated_user_op['signature'] = combined_signature
+        
+        asset_tx.user_op_data = updated_user_op
+        asset_tx.status = TransactionStatus.READY
+        asset_tx.save()
+
+    return asset_tx
+
+@transaction.atomic
+def update_vault_status_service(vault_id, user, new_status):
+    """금고 상태 업데이트 (관리자 전용)"""
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
+    if not selectors.is_vault_admin(vault=vault, user=user):
+        raise ValidationError("금고 관리자만 상태를 변경할 수 있습니다.")
+    
+    vault.vault_status = new_status
+    vault.save(update_fields=['vault_status'])
+    return vault
+
+def get_user_op_data_service(vault_id, to_address, amount):
+    """
+    프론트엔드가 UserOperation을 생성하고 서명할 수 있도록 
+    필요한 모든 온체인 데이터(nonce, initCode, gasPrice, callData)를 모아서 반환.
+    """
+    vault = Vault.objects.get(id=vault_id)
+    checksum_vault_addr = Web3.to_checksum_address(vault.vault_address)
+    salt = vault.asset.wallet.salt
+    
+    # 1. 온체인 배포 여부 확인 (initCode 결정)
+    code = w3.eth.get_code(checksum_vault_addr)
+    init_code = "0x"
+    is_deployed = not (code == b'' or code == Web3.to_bytes(hexstr='0x'))
+    
+    if not is_deployed:
+        # 배포 전이면 initCode 생성 (Factory 호출 데이터)
+        owners = [_get_user_signer_address(m.user) for m in vault.members.all()]
+        owners.sort()
+        factory_data = factory_contract.encode_abi("createAccount", args=[owners, vault.threshold, int(salt)])
+        init_code = FACTORY_ADDRESS + factory_data.replace("0x", "")
+
+    # 2. 온체인 논스 및 현재 가스비 조회
+    nonce = entry_point_contract.functions.getNonce(checksum_vault_addr, 0).call()
+    gas_price = w3.eth.gas_price
+
+    # 3. execute 메서드 호출용 callData 미리 인코딩
+    account_contract = w3.eth.contract(abi=ACCOUNT_ABI)
+    execute_call_data = account_contract.encode_abi(
+        "execute", 
+        args=[Web3.to_checksum_address(to_address), int(amount), b'']
+    )
+
+    return {
+        'sender': checksum_vault_addr,
+        'nonce': hex(nonce),
+        'initCode': init_code,
+        'callData': execute_call_data,
+        'maxFeePerGas': hex(gas_price),
+        'maxPriorityFeePerGas': hex(gas_price),
+        'callGasLimit': hex(1000000) if not is_deployed else hex(500000),
+        'verificationGasLimit': hex(600000) if not is_deployed else hex(300000),
+        'preVerificationGas': hex(200000),
+        'paymasterAndData': '0x',
+        'is_deployed': is_deployed
+    }

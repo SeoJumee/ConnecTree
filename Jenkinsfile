@@ -46,9 +46,16 @@ node {
                 """
             }
 
+            def composeEnvVars = """COMPOSE_PROJECT_NAME=${PROJ_NAME} \
+                                    NGINX_PORT=${PORT} \
+                                    NGINX_SSL_PORT=${SSL_PORT} \
+                                    IPFS_API=${IPFS_API} \
+                                    IPFS_GW=${IPFS_GW} \
+                                    IPFS_P2P=${IPFS_P2P}"""
+
             stage('Build Check') {
                 echo "🛠️ 전체 이미지 빌드 테스트 중..."
-                sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
+                sh "${composeEnvVars} docker-compose build"
             }
 
             if (shouldDeploy) {
@@ -56,13 +63,7 @@ node {
                     echo "🚢 실서버 배포를 시작합니다."
                     
                     sh """
-                    COMPOSE_PROJECT_NAME=${PROJ_NAME} \
-                    NGINX_PORT=${PORT} \
-                    NGINX_SSL_PORT=${SSL_PORT} \
-                    IPFS_API=${IPFS_API} \
-                    IPFS_GW=${IPFS_GW} \
-                    IPFS_P2P=${IPFS_P2P} \
-                    docker-compose up -d --build
+                    ${composeEnvVars} docker-compose up -d --build
                     """
                 }
             }
