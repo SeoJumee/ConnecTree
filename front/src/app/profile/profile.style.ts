@@ -195,7 +195,7 @@ export const CancelButton = styled(IconButton)`
 `;
 
 export const ChangePasswordButton = styled.button`
-  width: 100%;
+  flex: 1;
   padding: 12px;
   border: 1px solid ${({ theme }) => theme.colors.green900};
   border-radius: 10px;
@@ -209,6 +209,29 @@ export const ChangePasswordButton = styled.button`
 
   &:hover {
     background-color: ${({ theme }) => theme.colors.greenlight50};
+  }
+`;
+
+export const ProfileActionRow = styled.div`
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+`;
+
+export const LogoutButton = styled.button`
+  flex: 1;
+  padding: 12px;
+  border: 1px solid ${({ theme }) => theme.colors.gray300};
+  border-radius: 10px;
+  background-color: ${({ theme }) => theme.colors.white};
+  color: ${({ theme }) => theme.colors.gray700};
+  ${({ theme }) => theme.typography.button}
+  cursor: pointer;
+  transition: background-color 0.15s;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: ${({ theme }) => theme.colors.gray50};
   }
 `;
 

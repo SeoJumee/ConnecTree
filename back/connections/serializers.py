@@ -10,7 +10,7 @@ class MemberSerializer(serializers.ModelSerializer):
     nickname = serializers.CharField(source="user.nickname")
     profile_image = serializers.ImageField(source="user.profile_image", read_only=True)
     tree_type = serializers.IntegerField(source="user.tree_type", read_only=True)
-    tree_color = serializers.IntegerField(source="user.tree_color", read_only=True)
+    tree_color = serializers.CharField(source="user.tree_color", read_only=True)
 
 
     class Meta:
