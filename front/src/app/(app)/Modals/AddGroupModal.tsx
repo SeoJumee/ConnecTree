@@ -8,6 +8,35 @@ import * as S from './Modal.style';
 import { useCreateConnectionMutation, useSearchUsersMutation } from '@/hooks/queries/story';
 import type { ConnectionSearchUser } from '@/types/connection';
 
+const TEXT = {
+  groupAdd: '그룹 추가',
+  groupName: '그룹 이름',
+  groupNamePlaceholder: '그룹 이름을 작성해 주세요.',
+  memberAdd: '구성원 추가',
+  search: '검색',
+  add: '추가',
+  added: '추가됨',
+  cancel: '취소',
+  createInProgress: '생성 중...',
+  createGroup: '그룹 추가하기',
+  searching: '검색 중입니다.',
+  noResults: '검색 결과가 없습니다.',
+  noQueryUuid: '추가할 사용자 UUID를 입력해 주세요.',
+  noQueryName: '추가할 사용자 이름을 입력해 주세요.',
+  noUserUuid: '일치하는 UUID의 사용자를 찾지 못했습니다.',
+  noUserName: '일치하는 이름의 사용자를 찾지 못했습니다.',
+  searchFailed: '사용자 검색에 실패했습니다.',
+  alreadyAdded: '이미 추가한 사용자입니다.',
+  requireGroupName: '그룹 이름을 입력해 주세요.',
+  createSuccess: '그룹이 생성되었습니다.',
+  createFailed: '그룹 생성에 실패했습니다.',
+  emptyUuidGuide: 'UUID로 사용자를 검색하면 여기 표시됩니다.',
+  emptyNameGuide: '이름으로 사용자를 검색하면 여기 표시됩니다.',
+  searchUuidPlaceholder: '추가할 사용자 UUID를 입력하세요',
+  searchNamePlaceholder: '추가할 사용자 이름을 입력하세요',
+  name: '이름',
+} as const;
+
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (
     typeof error === 'object' &&
@@ -21,28 +50,42 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+type SearchMode = 'uuid' | 'name';
+
+const SEARCH_MODE_OPTIONS: Array<{ value: SearchMode; label: string }> = [
+  { value: 'uuid', label: 'UUID' },
+  { value: 'name', label: TEXT.name },
+];
+
 interface AddGroupModalProps {
   isOpen: boolean;
   onClose: () => void;
+  availableUsers: ConnectionSearchUser[];
 }
 
-export default function AddGroupModal({ isOpen, onClose }: AddGroupModalProps) {
+export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGroupModalProps) {
   const createConnectionMutation = useCreateConnectionMutation();
   const searchUsersMutation = useSearchUsersMutation();
   const [groupName, setGroupName] = useState('');
+  const [searchMode, setSearchMode] = useState<SearchMode>('uuid');
   const [searchValue, setSearchValue] = useState('');
+  const [hasNameSearchResult, setHasNameSearchResult] = useState(false);
+  const [nameSearchResults, setNameSearchResults] = useState<ConnectionSearchUser[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<ConnectionSearchUser[]>([]);
 
-  const searchResult = useMemo(
-    () => searchUsersMutation.data?.[0] ?? null,
-    [searchUsersMutation.data],
+  const searchResults = useMemo(
+    () => (searchMode === 'uuid' ? searchUsersMutation.data ?? [] : nameSearchResults),
+    [nameSearchResults, searchMode, searchUsersMutation.data],
   );
 
   if (!isOpen) return null;
 
   const resetAndClose = () => {
     setGroupName('');
+    setSearchMode('uuid');
     setSearchValue('');
+    setHasNameSearchResult(false);
+    setNameSearchResults([]);
     setSelectedUsers([]);
     searchUsersMutation.reset();
     onClose();
@@ -51,44 +94,60 @@ export default function AddGroupModal({ isOpen, onClose }: AddGroupModalProps) {
   const handleSearch = async () => {
     const query = searchValue.trim();
     if (!query) {
-      toast.error('추가할 사용자 UUID를 입력해 주세요.');
+      toast.error(searchMode === 'uuid' ? TEXT.noQueryUuid : TEXT.noQueryName);
       return;
     }
 
     try {
+      if (searchMode === 'name') {
+        const normalizedQuery = query.toLowerCase();
+        const result = availableUsers.filter((user) => user.nickname.toLowerCase().includes(normalizedQuery));
+
+        setHasNameSearchResult(true);
+        setNameSearchResults(result);
+
+        if (!result.length) {
+          toast.error(TEXT.noUserName);
+        }
+        return;
+      }
+
       const result = await searchUsersMutation.mutateAsync(query);
       if (!result.length) {
-        toast.error('일치하는 사용자를 찾지 못했습니다.');
+        toast.error(searchMode === 'uuid' ? TEXT.noUserUuid : TEXT.noUserName);
       }
     } catch {
-      toast.error('사용자 검색에 실패했습니다.');
+      toast.error(TEXT.searchFailed);
     }
   };
 
-  const handleAddUser = () => {
-    if (!searchResult) {
-      toast.error('먼저 추가할 사용자를 검색해 주세요.');
-      return;
-    }
-
+  const handleAddUser = (user: ConnectionSearchUser) => {
     setSelectedUsers((prev) => {
-      if (prev.some((user) => user.id === searchResult.id)) {
+      if (prev.some((selectedUser) => selectedUser.id === user.id)) {
+        toast.info(TEXT.alreadyAdded);
         return prev;
       }
-      return [...prev, searchResult];
+
+      return [...prev, user];
     });
-    setSearchValue('');
-    searchUsersMutation.reset();
   };
 
   const handleRemoveUser = (userId: string) => {
     setSelectedUsers((prev) => prev.filter((user) => user.id !== userId));
   };
 
+  const handleSearchModeChange = (nextMode: SearchMode) => {
+    setSearchMode(nextMode);
+    setSearchValue('');
+    setHasNameSearchResult(false);
+    setNameSearchResults([]);
+    searchUsersMutation.reset();
+  };
+
   const handleSubmit = async () => {
     const trimmedName = groupName.trim();
     if (!trimmedName) {
-      toast.error('그룹 이름을 입력해 주세요.');
+      toast.error(TEXT.requireGroupName);
       return;
     }
 
@@ -101,38 +160,60 @@ export default function AddGroupModal({ isOpen, onClose }: AddGroupModalProps) {
         })),
       });
 
-      toast.success('그룹을 생성했습니다.');
+      toast.success(TEXT.createSuccess);
       resetAndClose();
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, '그룹 생성에 실패했습니다.'));
+      toast.error(getErrorMessage(error, TEXT.createFailed));
     }
   };
+
+  const searchPlaceholder =
+    searchMode === 'uuid' ? TEXT.searchUuidPlaceholder : TEXT.searchNamePlaceholder;
+  const emptyMessage = searchUsersMutation.data
+    ? TEXT.noResults
+    : searchMode === 'uuid'
+      ? TEXT.emptyUuidGuide
+      : hasNameSearchResult
+        ? TEXT.noResults
+        : TEXT.emptyNameGuide;
 
   return (
     <S.Overlay onClick={resetAndClose}>
       <S.ModalContainer onClick={(e) => e.stopPropagation()}>
         <S.Header>
-          그룹 추가
+          {TEXT.groupAdd}
           <S.CloseButton onClick={resetAndClose}>
             <X size={20} />
           </S.CloseButton>
         </S.Header>
 
         <S.FormGroup>
-          <S.Label>그룹 이름</S.Label>
+          <S.Label>{TEXT.groupName}</S.Label>
           <S.Input
-            placeholder="그룹 이름을 작성해주세요."
+            placeholder={TEXT.groupNamePlaceholder}
             value={groupName}
             onChange={(e) => setGroupName(e.target.value)}
           />
         </S.FormGroup>
 
         <S.FormGroup>
-          <S.Label>구성원 추가</S.Label>
+          <S.Label>{TEXT.memberAdd}</S.Label>
+          <ModeSwitcher>
+            {SEARCH_MODE_OPTIONS.map((option) => (
+              <ModeButton
+                key={option.value}
+                type="button"
+                $active={searchMode === option.value}
+                onClick={() => handleSearchModeChange(option.value)}
+              >
+                {option.label}
+              </ModeButton>
+            ))}
+          </ModeSwitcher>
           <SearchInputRow>
             <Search size={16} color="#94a3b8" />
             <SearchInput
-              placeholder="추가할 사용자 UUID를 입력하세요"
+              placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
               onKeyDown={(e) => {
@@ -143,7 +224,7 @@ export default function AddGroupModal({ isOpen, onClose }: AddGroupModalProps) {
               }}
             />
             <InlineButton type="button" onClick={() => void handleSearch()}>
-              검색
+              {TEXT.search}
             </InlineButton>
           </SearchInputRow>
           {selectedUsers.length ? (
@@ -161,42 +242,68 @@ export default function AddGroupModal({ isOpen, onClose }: AddGroupModalProps) {
         </S.FormGroup>
 
         <UserList>
-          {searchUsersMutation.isPending ? (
-            <EmptyText>검색 중입니다.</EmptyText>
-          ) : searchResult ? (
-            <UserItem>
-              <Avatar>
-                <User size={14} color="#64748b" />
-              </Avatar>
-              <UserInfo>
-                <UserName>{searchResult.nickname}</UserName>
-                <UserMeta>{searchResult.id}</UserMeta>
-              </UserInfo>
-              <InlineButton type="button" onClick={handleAddUser}>
-                추가
-              </InlineButton>
-            </UserItem>
+          {searchMode === 'uuid' && searchUsersMutation.isPending ? (
+            <EmptyText>{TEXT.searching}</EmptyText>
+          ) : searchResults.length ? (
+            searchResults.map((user) => {
+              const isSelected = selectedUsers.some((selectedUser) => selectedUser.id === user.id);
+
+              return (
+                <UserItem key={user.id}>
+                  <Avatar>
+                    <User size={14} color="#64748b" />
+                  </Avatar>
+                  <UserInfo>
+                    <UserName>{user.nickname}</UserName>
+                    <UserMeta>{user.id}</UserMeta>
+                  </UserInfo>
+                  <InlineButton type="button" disabled={isSelected} onClick={() => handleAddUser(user)}>
+                    {isSelected ? TEXT.added : TEXT.add}
+                  </InlineButton>
+                </UserItem>
+              );
+            })
           ) : (
-            <EmptyText>UUID로 사용자를 검색하면 여기 표시됩니다.</EmptyText>
+            <EmptyText>{emptyMessage}</EmptyText>
           )}
         </UserList>
 
         <S.ButtonGroup>
           <S.Button $variant="cancel" onClick={resetAndClose}>
-            취소
+            {TEXT.cancel}
           </S.Button>
           <S.Button
             $variant="confirm"
             onClick={() => void handleSubmit()}
             disabled={createConnectionMutation.isPending}
           >
-            {createConnectionMutation.isPending ? '생성 중...' : '그룹 추가하기'}
+            {createConnectionMutation.isPending ? TEXT.createInProgress : TEXT.createGroup}
           </S.Button>
         </S.ButtonGroup>
       </S.ModalContainer>
     </S.Overlay>
   );
 }
+
+const ModeSwitcher = styled.div`
+  display: inline-flex;
+  width: fit-content;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 10px;
+  background: #f1f5f9;
+`;
+
+const ModeButton = styled.button<{ $active: boolean }>`
+  border: none;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  background: ${({ $active }) => ($active ? '#16a34a' : 'transparent')};
+  color: ${({ $active }) => ($active ? '#ffffff' : '#475569')};
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+`;
 
 const SearchInputRow = styled.div`
   display: flex;
@@ -223,6 +330,11 @@ const InlineButton = styled.button`
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+
+  &:disabled {
+    background: #cbd5e1;
+    cursor: not-allowed;
+  }
 `;
 
 const TagList = styled.div`
@@ -257,7 +369,7 @@ const UserList = styled.div`
   display: flex;
   flex-direction: column;
   min-height: 88px;
-  max-height: 160px;
+  max-height: 220px;
   overflow-y: auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;

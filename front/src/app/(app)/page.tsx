@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import * as THREE from 'three';
 import {
   Search,
@@ -17,10 +16,6 @@ import {
   Plus,
   LocateFixed,
 } from 'lucide-react';
-import Environment from '@/components/3D/Environment';
-import Bunny from '@/components/3D/Bunny';
-import Particles from '@/components/3D/Particles';
-import Tree from '@/components/3D/Tree/Tree';
 
 import * as S from './page.style';
 import { toast } from 'react-toastify';
@@ -29,6 +24,7 @@ import AddGroupModal from './Modals/AddGroupModal';
 import AddFriendModal from './Modals/AddFriendModal';
 import { useAllConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
+import type { ConnectionSearchUser } from '@/types/connection';
 
 export const TREE_COLORS = {
   green: '#5EBA7D',
@@ -40,6 +36,11 @@ export const TREE_COLORS = {
   navy: '#5487E3',
   pink: '#FF8EBD',
 } as const;
+
+const ForestScene = dynamic(() => import('@/components/3D/ForestScene'), {
+  ssr: false,
+  loading: () => null,
+});
 
 const MOCK_WALLETS = [
   { id: 1, title: '우리 가족 첫 해외여행', date: '2026-12-25' },
@@ -86,44 +87,6 @@ const generateSafeForestLayout = (ids: string[], rootId: string) => {
     return node;
   });
 };
-
-function CameraController({
-  searchTarget,
-  forestRadius,
-}: {
-  searchTarget: any;
-  forestRadius: number;
-}) {
-  const { camera } = useThree();
-  const controlsRef = useRef<any>(null);
-  useFrame(() => {
-    if (controlsRef.current) {
-      const ctrl = controlsRef.current;
-      if (searchTarget) {
-        camera.position.lerp(searchTarget.pos, 0.08);
-        ctrl.target.lerp(searchTarget.lookAt, 0.08);
-      } else {
-        const limit = forestRadius || 500;
-        ctrl.target.x = THREE.MathUtils.clamp(ctrl.target.x, -limit, limit);
-        ctrl.target.z = THREE.MathUtils.clamp(ctrl.target.z, -limit, limit);
-        ctrl.target.y = THREE.MathUtils.clamp(ctrl.target.y, 0, 40);
-      }
-      ctrl.update();
-    }
-  });
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enableDamping
-      dampingFactor={0.1}
-      maxDistance={forestRadius * 1.8 || 1000}
-      minDistance={120}
-      maxPolarAngle={Math.PI / 2 - 0.1}
-      minPolarAngle={0.4}
-    />
-  );
-}
 
 export default function App() {
   const { data: profile } = useMyProfileQuery();
@@ -230,8 +193,37 @@ export default function App() {
     [myTree, myUserId, users],
   );
 
-  const myFriendId = profile?.id ? `FOREST-${profile.id.slice(0, 8).toUpperCase()}` : '로그인 정보 없음';
+  const myFriendId = profile?.id ?? '로그인 정보 없음';
   const activeSubTab = categories[subTab] ? subTab : (Object.keys(categories)[0] ?? '');
+  const availableUsersForGroupAdd = useMemo<ConnectionSearchUser[]>(() => {
+    const userMap = new Map<string, ConnectionSearchUser>();
+
+    connections.forEach((connection) => {
+      const members = itemsByConnection[connection.id]?.items ?? [];
+
+      members.forEach((member) => {
+        if (member.user_id === myUserId) {
+          return;
+        }
+
+        const existingUser = userMap.get(member.user_id);
+
+        if (existingUser) {
+          existingUser.shared_connections.push({ id: connection.id, name: connection.name });
+          return;
+        }
+
+        userMap.set(member.user_id, {
+          id: member.user_id,
+          nickname: member.nickname,
+          profile_image: member.profile_image,
+          shared_connections: [{ id: connection.id, name: connection.name }],
+        });
+      });
+    });
+
+    return Array.from(userMap.values());
+  }, [connections, itemsByConnection, myUserId]);
 
   const focusMyTree = () => {
     const myNode = currentNodes.find((node) => node.id === myUserId);
@@ -311,36 +303,16 @@ export default function App() {
   if (!mergedUsers || !currentNodes.length) return null;
 
   return (
-    <S.Container>
+      <S.Container>
       <S.CanvasWrapper>
-        <Canvas
-          dpr={[1, 1.5]}
-          camera={{ position: [800, 600, 800], fov: 40, far: 50000 }}
-          shadows
-          onPointerDown={() => setCamTarget(null)}
-          gl={{
-            antialias: true,
-            alpha: true,
-            toneMapping: THREE.NoToneMapping,
-            outputColorSpace: THREE.SRGBColorSpace,
-          }}
-        >
-          <CameraController searchTarget={camTarget} forestRadius={forestRadius} />
-          <Environment />
-          <Particles count={500} />
-          {Array.from({ length: 12 }).map((_, i) => (
-            <Bunny key={i} />
-          ))}
-          {currentNodes.map((node: any) => (
-            <Tree
-              key={`${activeSubTab}-${node.id}`}
-              user={mergedUsers[node.id] ?? mergedUsers.me}
-              nodeData={node}
-              onSelect={() => {}}
-              onPointerDown={() => {}}
-            />
-          ))}
-        </Canvas>
+        <ForestScene
+          currentNodes={currentNodes}
+          activeSubTab={activeSubTab}
+          mergedUsers={mergedUsers}
+          camTarget={camTarget}
+          forestRadius={forestRadius}
+          onClearTarget={() => setCamTarget(null)}
+        />
       </S.CanvasWrapper>
 
       <S.RightSidePanel>
@@ -521,7 +493,11 @@ export default function App() {
         </S.CustomizerContainer>
       </S.LeftControlStack>
 
-      <AddGroupModal isOpen={isGroupModalOpen} onClose={() => setIsGroupModalOpen(false)} />
+      <AddGroupModal
+        isOpen={isGroupModalOpen}
+        onClose={() => setIsGroupModalOpen(false)}
+        availableUsers={availableUsersForGroupAdd}
+      />
       <AddFriendModal
         isOpen={isFriendModalOpen}
         onClose={() => setIsFriendModalOpen(false)}
