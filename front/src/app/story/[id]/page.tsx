@@ -4,6 +4,7 @@ import { ArrowLeft, Mic, MoreVertical, Star, User } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useStoryDetailQuery, useToggleFavoriteMutation } from '@/hooks/queries/story';
+import { renderMarkdown } from '@/lib/markdown';
 import type { ContentType, ContentVisibility } from '@/types/content';
 import * as S from './styles';
 
@@ -26,23 +27,6 @@ const visibilityLabelMap: Record<ContentVisibility, string> = {
   PRIVATE: '비공개',
   RELATIONSHIP: '모임공개',
   SPECIFIC: '일부공개',
-};
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-const renderMarkdown = (value: string) => {
-  const escaped = escapeHtml(value);
-  return escaped
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => `<p>${line}</p>`)
-    .join('');
 };
 
 const StoryDetailPage = () => {

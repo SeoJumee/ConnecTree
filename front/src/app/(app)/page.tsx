@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { usePathname } from 'next/navigation';
 import * as THREE from 'three';
 import {
   Search,
@@ -23,7 +24,7 @@ import { toast } from 'react-toastify';
 import AddGroupModal from './Modals/AddGroupModal';
 import AddFriendModal from './Modals/AddFriendModal';
 import { useAllConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
-import { useMyProfileQuery } from '@/hooks/queries/profile';
+import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
 import type { ConnectionSearchUser } from '@/types/connection';
 
 export const TREE_COLORS = {
@@ -36,6 +37,17 @@ export const TREE_COLORS = {
   navy: '#5487E3',
   pink: '#FF8EBD',
 } as const;
+
+const DEFAULT_TREE_COLOR = TREE_COLORS.green;
+const DEFAULT_TREE_TYPE = 1;
+
+const resolveTreeColor = (treeColor: string | null | undefined) =>
+  treeColor && treeColor in TREE_COLORS
+    ? TREE_COLORS[treeColor as keyof typeof TREE_COLORS]
+    : DEFAULT_TREE_COLOR;
+
+const resolveTreeType = (treeType: number | null | undefined) =>
+  treeType && treeType > 0 ? treeType : DEFAULT_TREE_TYPE;
 
 const ForestScene = dynamic(() => import('@/components/3D/ForestScene'), {
   ssr: false,
@@ -89,11 +101,16 @@ const generateSafeForestLayout = (ids: string[], rootId: string) => {
 };
 
 export default function App() {
+  const pathname = usePathname();
   const { data: profile } = useMyProfileQuery();
+  const updateMyProfileMutation = useUpdateMyProfileMutation();
   const { data: connections = [] } = useConnectionsQuery();
   const { itemsByConnection } = useAllConnectionMembersQuery(
     connections.map((connection) => connection.id),
   );
+  const forestLayoutCacheRef = useRef<
+    Map<string, { currentNodes: ReturnType<typeof generateSafeForestLayout>; forestRadius: number }>
+  >(new Map());
   const myUserId = profile?.id ?? 'me';
   const [subTab, setSubTab] = useState<string>('');
   const [myTreeOverride, setMyTreeOverride] = useState<{ color: string; type: number } | null>(null);
@@ -130,6 +147,14 @@ export default function App() {
     }, {});
   }, [connections]);
 
+  const myConnectionMember = useMemo(
+    () =>
+      connections
+        .flatMap((connection) => itemsByConnection[connection.id]?.items ?? [])
+        .find((member) => member.user_id === myUserId),
+    [connections, itemsByConnection, myUserId],
+  );
+
   const users = useMemo(
     () =>
       connections.length
@@ -141,8 +166,8 @@ export default function App() {
               acc[myUserId] = {
                 id: myUserId,
                 name: profile?.nickname || profile?.username || '나의 나무',
-                color: TREE_COLORS.green,
-                type: 1,
+                color: resolveTreeColor(myConnectionMember?.tree_color),
+                type: resolveTreeType(myConnectionMember?.tree_type),
               };
             }
 
@@ -155,8 +180,10 @@ export default function App() {
               acc[member.user_id] = {
                 id: member.user_id,
                 name: member.nickname,
-                color: palette[index % palette.length],
-                type: (index % 3) + 1,
+                color: member.tree_color
+                  ? resolveTreeColor(member.tree_color)
+                  : palette[index % palette.length],
+                type: resolveTreeType(member.tree_type),
               };
             });
 
@@ -168,11 +195,11 @@ export default function App() {
           [myUserId]: {
             id: myUserId,
             name: profile?.nickname || profile?.username || '나의 나무',
-            color: TREE_COLORS.green,
-            type: 1,
+            color: resolveTreeColor(myConnectionMember?.tree_color),
+            type: resolveTreeType(myConnectionMember?.tree_type),
           },
         },
-    [connections, itemsByConnection, myUserId, profile?.nickname, profile?.username],
+    [connections, itemsByConnection, myConnectionMember?.tree_color, myConnectionMember?.tree_type, myUserId, profile?.nickname, profile?.username],
   );
 
   const myTree = myTreeOverride
@@ -249,13 +276,29 @@ export default function App() {
     };
   }, []);
 
+  const activeCategoryUserIds = categories[activeSubTab] ?? [];
+  const forestLayoutKey = useMemo(
+    () => `${pathname}::${activeSubTab}::${myUserId}::${activeCategoryUserIds.join(',')}`,
+    [activeCategoryUserIds, activeSubTab, myUserId, pathname],
+  );
+
   const { currentNodes, forestRadius } = useMemo(() => {
-    if (!categories[activeSubTab]) return { currentNodes: [], forestRadius: 0 };
-    const nodes = generateSafeForestLayout(categories[activeSubTab], myUserId);
+    if (!activeCategoryUserIds.length) {
+      return { currentNodes: [], forestRadius: 0 };
+    }
+
+    const cachedLayout = forestLayoutCacheRef.current.get(forestLayoutKey);
+    if (cachedLayout) {
+      return cachedLayout;
+    }
+
+    const nodes = generateSafeForestLayout(activeCategoryUserIds, myUserId);
     const maxR =
       nodes.length > 0 ? Math.max(...nodes.map((n) => Math.sqrt(n.x ** 2 + n.z ** 2))) + 150 : 500;
-    return { currentNodes: nodes, forestRadius: maxR };
-  }, [activeSubTab, categories, myUserId]);
+    const nextLayout = { currentNodes: nodes, forestRadius: maxR };
+    forestLayoutCacheRef.current.set(forestLayoutKey, nextLayout);
+    return nextLayout;
+  }, [activeCategoryUserIds, forestLayoutKey, myUserId]);
 
   const filteredUserIds = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -293,6 +336,28 @@ export default function App() {
   };
 
   const handleSave = async () => {
+    const currentTree = myTree ?? mergedUsers[myUserId];
+
+    if (!currentTree) {
+      return;
+    }
+
+    const colorName =
+      Object.entries(TREE_COLORS).find(([, colorHex]) => colorHex === currentTree.color)?.[0] ?? 'green';
+
+    setIsSaving(true);
+    try {
+      await updateMyProfileMutation.mutateAsync({
+        tree_type: currentTree.type,
+        tree_color: colorName,
+      });
+      toast.success('트리 설정이 저장되었습니다.');
+    } catch {
+      toast.error('트리 설정 저장하기가 실패했습니다.');
+    } finally {
+      setIsSaving(false);
+    }
+    return;
     setIsSaving(true);
     setTimeout(() => {
       toast.success('트리 설정이 저장되었습니다.');
