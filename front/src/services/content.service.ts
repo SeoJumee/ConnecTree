@@ -108,7 +108,10 @@ export const contentService = {
       },
     );
 
-    return data.data ?? [];
+    return (data.data ?? []).map((item) => ({
+      ...item,
+      file_url: toAbsoluteUrl(item.file_url) ?? item.file_url,
+    }));
   },
 
   async removeMedia(id: string, mediaId: string) {

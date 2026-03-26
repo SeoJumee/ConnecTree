@@ -5,12 +5,16 @@ export interface UserProfile {
   email: string;
   nickname: string;
   profile_image: string | null;
+  tree_type?: number | null;
+  tree_color?: string | null;
   date_joined: string;
 }
 
 export interface UpdateMyProfilePayload {
   nickname?: string;
   profile_image?: File | null;
+  tree_type?: number | null;
+  tree_color?: string | null;
 }
 
 export interface AccountData {
