@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { AxiosError } from 'axios';
 
 import { authService, checkUsernameService, LoginService } from '@/services/auth.service';
+import { setAuthSession } from '@/lib/auth-session';
 import { LoginRequest, SignUpRequest } from '@/types/auth.type';
 import { ApiResponse } from '@/types/common';
 
@@ -33,8 +34,7 @@ export const useLoginMutation = () => {
       const refreshToken = response.data?.refresh_token;
 
       if (accessToken && refreshToken) {
-        localStorage.setItem('accessToken', accessToken);
-        localStorage.setItem('refreshToken', refreshToken);
+        setAuthSession({ accessToken, refreshToken });
       }
 
       toast.success(response.message || '로그인이 완료되었습니다.');
