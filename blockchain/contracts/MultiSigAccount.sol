@@ -1,39 +1,64 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.0; // SSAFY 환경에 흔한 0.8.x 버전들과 호환되도록 설정
+pragma solidity ^0.8.28;
 
 import "@account-abstraction/contracts/core/BaseAccount.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@account-abstraction/contracts/core/EntryPoint.sol";
 
-/**
- * @title MultiSigAccount
- * @dev OZ 4.9.3 및 AA 0.6.0 버전에 최적화된 멀티시그 계정입니다.
- */
 contract MultiSigAccount is BaseAccount {
-    using ECDSA for bytes32; // OZ 4.x에서는 ECDSA가 메시지 해싱(toEthSignedMessageHash) 기능까지 다 가지고 있습니다.
+    using ECDSA for bytes32;
 
     IEntryPoint private immutable _entryPoint;
+    address public immutable factory; // 팩토리 주소 고정
     
     address[] public owners;
+    mapping(address => bool) public isOwner; 
     uint256 public threshold;
 
-    constructor(IEntryPoint anEntryPoint) {
+    struct SessionKey {
+        uint256 validUntil;
+        uint256 allowance; // 인출 한도 추가
+    }
+    mapping(address => SessionKey) public sessionKeys;
+
+    modifier onlyAccount() {
+        require(msg.sender == address(this), "Only account can call");
+        _;
+    }
+
+    constructor(IEntryPoint anEntryPoint, address _factory) {
         _entryPoint = anEntryPoint;
+        factory = _factory;
     }
 
     function entryPoint() public view virtual override returns (IEntryPoint) {
         return _entryPoint;
     }
 
-    /**
-     * @dev 초기화 함수
-     */
     function initialize(address[] memory _owners, uint256 _threshold) public {
-        require(owners.length == 0, "Already initialized");
-        require(_owners.length > 0 && _threshold > 0 && _threshold <= _owners.length, "Invalid threshold");
+        // 보안: 팩토리에서 호출되었거나 아직 초기화되지 않은 경우만 허용
+        require(msg.sender == factory || owners.length == 0, "Unauthorized or already initialized");
+        require(_owners.length > 0, "At least one owner required");
         
-        owners = _owners;
+        if (_owners.length == 1) {
+            require(_threshold == 1, "Personal wallet threshold must be 1");
+        } else {
+            require(_threshold > 0 && _threshold <= _owners.length, "Invalid threshold");
+        }
+        
+        for (uint256 i = 0; i < _owners.length; i++) {
+            address owner = _owners[i];
+            require(owner != address(0), "Invalid owner");
+            require(!isOwner[owner], "Duplicate owner");
+            isOwner[owner] = true;
+            owners.push(owner);
+        }
         threshold = _threshold;
+    }
+
+    function registerSessionKey(address _sessionKey, uint256 _validUntil, uint256 _allowance) external onlyAccount {
+        require(_validUntil > block.timestamp, "Invalid expiration time");
+        sessionKeys[_sessionKey] = SessionKey(_validUntil, _allowance);
     }
 
     function _validateSignature(UserOperation calldata userOp, bytes32 userOpHash)
@@ -41,38 +66,39 @@ contract MultiSigAccount is BaseAccount {
         
         bytes32 hash = userOpHash.toEthSignedMessageHash();
         bytes calldata signatures = userOp.signature;
+
+        // 1. 세션 키 검증 (단일 서명 65바이트)
+        if (signatures.length == 65) {
+            address signer = hash.recover(signatures);
+            SessionKey memory key = sessionKeys[signer];
+            
+            if (key.validUntil > block.timestamp) {
+                if (userOp.callData.length >= 4) {
+                    bytes4 selector = bytes4(userOp.callData[0:4]);
+                    if (selector == this.execute.selector) {
+                        (address dest, uint256 value, ) = abi.decode(userOp.callData[4:], (address, uint256, bytes));
+                        require(dest != address(this), "Session key cannot modify account");
+                        require(value <= key.allowance, "Exceeds session allowance");
+                    }
+                }
+                return 0;
+            }
+        }
         
+        // 2. 멀티시그 검증
         require(signatures.length >= threshold * 65, "Not enough signatures");
 
-        uint256 validSignaturesCount = 0;
         address lastSigner = address(0);
-
         for (uint256 i = 0; i < threshold; i++) {
             bytes calldata currentSignature = signatures[i * 65 : (i + 1) * 65];
-            
             address signer = hash.recover(currentSignature);
-
             require(signer > lastSigner, "Invalid signer order or duplicate");
-            require(isOwner(signer), "Signer is not an owner");
-
+            require(isOwner[signer], "Signer is not an owner");
+ 
             lastSigner = signer;
-            validSignaturesCount++;
-        }
-
-        if (validSignaturesCount < threshold) {
-            return SIG_VALIDATION_FAILED;
         }
 
         return 0;
-    }
-
-    function isOwner(address account) internal view returns (bool) {
-        for (uint256 i = 0; i < owners.length; i++) {
-            if (owners[i] == account) {
-                return true;
-            }
-        }
-        return false;
     }
 
     function execute(address dest, uint256 value, bytes calldata func) external {

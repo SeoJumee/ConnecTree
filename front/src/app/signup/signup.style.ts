@@ -3,7 +3,7 @@
 import styled from 'styled-components';
 
 export const PageWrapper = styled.div`
-  min-height: 100vh;
+  min-height: calc(100vh - 80px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,8 +13,8 @@ export const PageWrapper = styled.div`
 
 export const Container = styled.div`
   width: 100%;
-  max-width: 460px;
-  padding: 60px 40px;
+  max-width: 420px;
+  padding: 40px 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -26,14 +26,14 @@ export const Container = styled.div`
 export const Title = styled.h2`
   ${({ theme }) => theme.typography.h2}
   color: ${({ theme }) => theme.colors.gray900};
-  margin: 30px 0;
+  margin: 20px 0;
 `;
 
 export const Form = styled.form`
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 `;
 
 export const InputGroup = styled.div`
@@ -69,7 +69,7 @@ export const InputWrapper = styled.div`
 
 export const Input = styled.input`
   width: 100%;
-  height: 52px;
+  height: 48px;
   padding: 0 45px;
   border: 1px solid ${({ theme }) => theme.colors.gray200};
   border-radius: 12px;
@@ -97,7 +97,7 @@ export const IdWrapper = styled.div`
 export const CheckButton = styled.button`
   flex-shrink: 0;
   padding: 0 16px;
-  height: 52px;
+  height: 48px;
   background-color: ${({ theme }) => theme.colors.greengray100};
   color: ${({ theme }) => theme.colors.greengray700};
   border: 1px solid ${({ theme }) => theme.colors.greengray200};
@@ -108,19 +108,25 @@ export const CheckButton = styled.button`
   white-space: nowrap;
   transition: all 0.2s;
 
-  &:hover {
+  &:not(:disabled):hover {
     background-color: ${({ theme }) => theme.colors.greengray200};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+    color: ${({ theme }) => theme.colors.greengray400};
+    background-color: ${({ theme }) => theme.colors.greengray50};
   }
 `;
 
 export const MainButton = styled.button`
   width: 100%;
-  height: 56px;
+  height: 52px;
   background-color: ${({ theme }) => theme.colors.green900};
   color: ${({ theme }) => theme.colors.white};
   border: none;
   border-radius: 12px;
-  margin-top: 10px;
   ${({ theme }) => theme.typography.h6}
   cursor: pointer;
   transition: background-color 0.2s;
@@ -131,6 +137,7 @@ export const MainButton = styled.button`
 
   &:disabled {
     background-color: ${({ theme }) => theme.colors.gray300};
+    color: ${({ theme }) => theme.colors.gray500};
     cursor: not-allowed;
 
     &:hover {
@@ -145,7 +152,7 @@ export const Divider = styled.div`
   text-align: center;
   color: ${({ theme }) => theme.colors.gray400};
   ${({ theme }) => theme.typography.body2}
-  margin: 30px 0;
+  margin: 24px 0;
 
   &::before,
   &::after {
@@ -165,12 +172,12 @@ export const Divider = styled.div`
 
 export const SocialButton = styled.button`
   width: 100%;
-  height: 56px;
+  height: 52px;
   background-color: ${({ theme }) => theme.colors.white};
   color: ${({ theme }) => theme.colors.gray800};
   border: 1px solid ${({ theme }) => theme.colors.gray200};
   border-radius: 12px;
-  ${({ theme }) => theme.typography.subtitle3}
+  ${({ theme }) => theme.typography.button}
   display: flex;
   align-items: center;
   justify-content: center;
@@ -184,11 +191,11 @@ export const SocialButton = styled.button`
 `;
 
 export const FooterText = styled.div`
-  margin-top: 40px;
+  margin-top: 24px;
   ${({ theme }) => theme.typography.body2}
   color: ${({ theme }) => theme.colors.gray600};
 
-  span {
+  a {
     color: ${({ theme }) => theme.colors.greengray700};
     font-weight: ${({ theme }) => theme.fontWeight.bold};
     cursor: pointer;

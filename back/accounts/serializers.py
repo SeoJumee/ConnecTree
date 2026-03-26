@@ -95,13 +95,18 @@ class CheckUsernameInputSerializer(serializers.Serializer):
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'email', 'nickname', 'profile_image', 'date_joined']
-        read_only_fields = ['id', 'email', 'date_joined']
+        fields = ['id', 'username', 'email', 'nickname', 'profile_image', 'tree_type', 'tree_color', 'date_joined']
+        read_only_fields = ['id', 'username', 'email', 'date_joined']
 
 
 class UserUpdateSerializer(serializers.Serializer):
     nickname = serializers.CharField(min_length=2, max_length=20, required=False)
     profile_image = serializers.ImageField(required=False, allow_null=True)
+    tree_type = serializers.IntegerField(min_value=1, max_value=3, required=False)
+    tree_color = serializers.ChoiceField(
+        choices=['green', 'blue', 'red', 'yellow', 'purple', 'orange', 'navy', 'pink'],
+        required=False,
+    )
 
     def validate_nickname(self, value: str) -> str:
         if not re.fullmatch(r'[가-힣a-zA-Z0-9]{2,20}', value):

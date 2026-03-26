@@ -3,6 +3,15 @@
 import styled from 'styled-components';
 import Link from 'next/link';
 
+export const PageWrapper = styled.div`
+  min-height: calc(100vh - 80px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: ${({ theme }) => theme.colors.bgColor};
+  padding: 20px;
+`;
+
 export const Container = styled.div`
   width: 100%;
   max-width: 420px;

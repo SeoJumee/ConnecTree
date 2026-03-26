@@ -13,14 +13,15 @@ node {
     def isTargetBranch = (TARGET_BR == 'main' || TARGET_BR == 'dev')
     def shouldDeploy = isPush && isTargetBranch
 
+    def ENV_CRED_ID = (TARGET_BR == 'main') ? 'connectree-env-main' : 'connectree-env-dev'
+
     try {
         updateGitlabCommitStatus(name: 'jenkins-pipeline', state: 'running')
 
         withCredentials([
-            file(credentialsId: 'connectree-env', variable: 'ENV_FILE'),
+            file(credentialsId: ENV_CRED_ID, variable: 'ENV_FILE'),
             string(credentialsId: 'mattermost-webhook-url', variable: 'MATTERMOST_HOOK')
         ]) {
-
             stage('Setting Environment') {
                 echo "📢 실행 브랜치: ${TARGET_BR}"
                 echo "📂 프로젝트명: ${PROJ_NAME}"
@@ -31,24 +32,38 @@ node {
                 checkout scm
             }
 
+            stage('Prepare .env') {
+                echo "⚙️ 환경 변수 파일(.env) 세팅 중"
+                sh """
+                # 1. 기존에 남아있을지 모르는 파일들 싹 청소
+                rm -rf .env front/.env
+                
+                # 2. docker-compose가 읽을 최상위 폴더에 복사
+                cp '${ENV_FILE}' .env
+                
+                # 3. 🌟 프론트엔드 도커가 빌드할 때 읽을 수 있도록 프론트 폴더 안에도 복사
+                cp '${ENV_FILE}' front/.env
+                """
+            }
+
+            def composeEnvVars = """COMPOSE_PROJECT_NAME=${PROJ_NAME} \
+                                    NGINX_PORT=${PORT} \
+                                    NGINX_SSL_PORT=${SSL_PORT} \
+                                    IPFS_API=${IPFS_API} \
+                                    IPFS_GW=${IPFS_GW} \
+                                    IPFS_P2P=${IPFS_P2P}"""
+
             stage('Build Check') {
                 echo "🛠️ 전체 이미지 빌드 테스트 중..."
-                sh "COMPOSE_PROJECT_NAME=${PROJ_NAME} NGINX_PORT=${PORT} docker-compose build"
+                sh "${composeEnvVars} docker-compose build"
             }
 
             if (shouldDeploy) {
                 stage('Deploy') {
                     echo "🚢 실서버 배포를 시작합니다."
-                    sh "cp \$ENV_FILE .env"
                     
                     sh """
-                    COMPOSE_PROJECT_NAME=${PROJ_NAME} \
-                    NGINX_PORT=${PORT} \
-                    NGINX_SSL_PORT=${SSL_PORT} \
-                    IPFS_API=${IPFS_API} \
-                    IPFS_GW=${IPFS_GW} \
-                    IPFS_P2P=${IPFS_P2P} \
-                    docker-compose up -d --build
+                    ${composeEnvVars} docker-compose up -d --build
                     """
                 }
             }
