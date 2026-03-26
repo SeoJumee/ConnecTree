@@ -62,7 +62,7 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
     # 3. 모델 인스턴스 생성 (Wallet -> AssetAccount -> Vault)
     wallet = Wallet.objects.create(wallet_address=vault_address, type=WalletType.MULTISIG, salt=str(salt))
     
-    network = Network.objects.filter(is_active=True).first()
+    network = Network.objects.first()
     if not network: raise ValidationError("활성화된 네트워크가 없습니다.")
 
     asset_account = AssetAccount.objects.create(user=creator_user, network=network, wallet=wallet, balance=0)
@@ -139,7 +139,10 @@ def propose_transfer_service(vault_id, proposer_user, to_address, amount, descri
 def approve_transaction_service(transaction_id, user, signature):
     """트랜잭션 승인 및 모든 서명 집합"""
     asset_tx = AssetTransaction.objects.select_for_update().get(id=transaction_id)
-    vault = asset_tx.vaultdetail.vault
+    vault_detail = asset_tx.vaultdetail_set.first()
+    if not vault_detail:
+        raise ValidationError("트랜잭션 상세 정보가 존재하지 않습니다.")
+    vault = vault_detail.vault
     member = vault.members.filter(user=user).first()
     
     if not member: raise ValidationError("금고 멤버가 아닙니다.")
