@@ -66,7 +66,7 @@ api.interceptors.response.use(
           return Promise.reject(new Error('리프레시 토큰이 없습니다.'));
         }
 
-        const res = await axios.put(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/tokens`, {
+        const res = await axios.put(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/tokens/`, {
           refresh_token: refreshToken,
         });
 

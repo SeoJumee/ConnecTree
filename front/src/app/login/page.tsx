@@ -40,7 +40,7 @@ const Login = () => {
 
   const handleGoogleLogin = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/oauth/google`);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/oauth/google/`);
       const result = await response.json();
 
       if (result.status === 'success' && result.data?.auth_url) {
