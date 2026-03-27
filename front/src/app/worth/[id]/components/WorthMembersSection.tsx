@@ -34,7 +34,7 @@ const WorthMembersSection = ({
             <Users size={20} /> 참여 중인 구성원 ({members.length}명)
           </S.SectionTitle>
           <S.AddMemberButton type="button" onClick={onOpenInviteModal}>
-            <Plus size={16} /> 멤버 추가
+            <Plus size={16} /> 멤버 수정
           </S.AddMemberButton>
         </S.SectionHeader>
 

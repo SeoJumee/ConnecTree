@@ -120,7 +120,7 @@ export const MemberInviteModal = ({
     <S.ModalOverlay onClick={onClose}>
       <S.ModalCard onClick={(event) => event.stopPropagation()}>
         <S.ModalHeader>
-          <S.ModalTitle>멤버 추가 초대</S.ModalTitle>
+          <S.ModalTitle>멤버 수정</S.ModalTitle>
           <S.ModalCloseButton type="button" onClick={onClose}>
             <X size={18} />
           </S.ModalCloseButton>
@@ -128,7 +128,7 @@ export const MemberInviteModal = ({
 
         <S.GroupHint>
           <S.GroupHintTag>{connectionName}</S.GroupHintTag>
-          그룹 멤버만 추가할 수 있어요.
+          그룹 멤버만 추가/삭제할 수 있어요.
         </S.GroupHint>
 
         <S.InviteSearchBox>
@@ -136,7 +136,7 @@ export const MemberInviteModal = ({
           <input
             value={memberQuery}
             onChange={(event) => onMemberQueryChange(event.target.value)}
-            placeholder="초대할 멤버를 검색해보세요"
+            placeholder="멤버를 검색해보세요"
           />
         </S.InviteSearchBox>
 
@@ -155,7 +155,7 @@ export const MemberInviteModal = ({
           </S.SelectedChipList>
         ) : null}
 
-        <S.ModalSectionTitle>초대 가능한 멤버</S.ModalSectionTitle>
+        <S.ModalSectionTitle>멤버</S.ModalSectionTitle>
 
         <S.InviteMemberList>
           {filteredGroupMembers.length ? (
@@ -180,9 +180,7 @@ export const MemberInviteModal = ({
             })
           ) : (
             <S.EmptyInviteState>
-              {groupMembers.length
-                ? '검색 결과가 없습니다.'
-                : '현재 모임에서 초대 가능한 멤버를 불러오지 못했어요.'}
+              {groupMembers.length ? '검색 결과가 없습니다.' : '멤버를 불러오지 못했어요.'}
             </S.EmptyInviteState>
           )}
         </S.InviteMemberList>
@@ -192,7 +190,7 @@ export const MemberInviteModal = ({
             취소
           </S.SecondaryButton>
           <S.PrimaryButton type="button" onClick={onApply}>
-            초대하기
+            수정하기
           </S.PrimaryButton>
         </S.ModalActions>
       </S.ModalCard>
@@ -574,7 +572,8 @@ export const DelegateAdminModal = ({
         </S.ModalHeader>
 
         <S.TerminateDescription>
-          금고를 나가기 전에 <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>해야 합니다.
+          금고를 나가기 전에{' '}
+          <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>해야 합니다.
         </S.TerminateDescription>
 
         <S.DelegateSearchBox>
