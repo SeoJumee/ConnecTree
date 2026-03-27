@@ -22,7 +22,7 @@ from . import selectors
 logger = logging.getLogger(__name__)
 
 # Web3 및 컨트랙트 초기화
-w3 = get_web3()
+w3 = Web3(Web3.HTTPProvider(settings.PRIVATE_CHAIN_RPC_URL))
 ENTRY_POINT_ABI = get_abi(getattr(settings, 'ENTRY_POINT_ABI_PATH', ''))
 ACCOUNT_FACTORY_ABI = get_abi(getattr(settings, 'ACCOUNT_FACTORY_ABI_PATH', ''))
 ACCOUNT_ABI = get_abi(getattr(settings, 'ACCOUNT_ABI_PATH', ''))
@@ -62,8 +62,19 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
     # 3. 모델 인스턴스 생성 (Wallet -> AssetAccount -> Vault)
     wallet = Wallet.objects.create(wallet_address=vault_address, type=WalletType.MULTISIG, salt=str(salt))
     
-    network = Network.objects.filter(is_active=True).first()
-    if not network: raise ValidationError("활성화된 네트워크가 없습니다.")
+    network = Network.objects.first()
+    
+    if not network:
+        logger.warning("활성화된 네트워크가 없습니다. 임시 더미 네트워크를 사용합니다.")
+        network = Network.objects.create(
+            name="Dummy Local Network",
+            network_name="dummy_local",
+            chain_id=1337,  # 로컬 테스트넷에서 흔히 쓰는 체인 ID
+            native_symbol="DUMMY",
+            rpc_url="http://127.0.0.1:8545",
+            explorer_url="https://dummy-explorer.local",
+            is_testnet=True
+        )
 
     asset_account = AssetAccount.objects.create(user=creator_user, network=network, wallet=wallet, balance=0)
 
@@ -139,7 +150,10 @@ def propose_transfer_service(vault_id, proposer_user, to_address, amount, descri
 def approve_transaction_service(transaction_id, user, signature):
     """트랜잭션 승인 및 모든 서명 집합"""
     asset_tx = AssetTransaction.objects.select_for_update().get(id=transaction_id)
-    vault = asset_tx.vaultdetail.vault
+    vault_detail = asset_tx.vaultdetail_set.first()
+    if not vault_detail:
+        raise ValidationError("트랜잭션 상세 정보가 존재하지 않습니다.")
+    vault = vault_detail.vault
     member = vault.members.filter(user=user).first()
     
     if not member: raise ValidationError("금고 멤버가 아닙니다.")
@@ -177,6 +191,89 @@ def update_vault_status_service(vault_id, user, new_status):
     
     vault.vault_status = new_status
     vault.save(update_fields=['vault_status'])
+    return vault
+
+@transaction.atomic
+def update_vault_member_service(vault_id, user, member_users):
+    """금고 멤버 추가 (관리자 전용)"""
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
+    vault.total_signers = len(member_users)
+    
+    if not selectors.is_vault_admin(vault=vault, user=user):
+        raise ValidationError("금고 관리자만 멤버를 추가할 수 있습니다.")
+    
+    existing_member_ids = set(
+        VaultMember.objects.filter(vault=vault).values_list('user_id', flat=True)
+    )
+    
+    new_member_ids = set(m.id for m in member_users)
+
+    to_delete_ids = existing_member_ids - new_member_ids
+    if to_delete_ids:
+        VaultMember.objects.filter(vault=vault, user_id__in=to_delete_ids).delete()
+
+    to_add_ids = new_member_ids - existing_member_ids
+    if to_add_ids:
+        # User 객체 매핑 (id로 객체 찾기용)
+        member_map = {m.id: m for m in member_users}
+        
+        new_members = [
+            VaultMember(
+                vault=vault, 
+                user=member_map[uid], 
+                # 여기서 버그 수정: user == user는 항상 True이므로 member_map[uid] == user로 비교
+                role=VaultRole.ADMIN if member_map[uid] == user else VaultRole.MEMBER
+            ) for uid in to_add_ids
+        ]
+        VaultMember.objects.bulk_create(new_members)
+
+    # 5. 서명자 수 업데이트 (최종 멤버 리스트의 길이로 저장)
+    vault.total_signers = len(new_member_ids)
+    vault.save(update_fields=['total_signers'])
+
+    return vault
+
+@transaction.atomic
+def delete_vault_member_service(vault_id, user, member):
+    """금고 멤버 삭제 (관리자 전용)"""
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
+    if not selectors.is_vault_admin(vault=vault, user=user):
+        raise ValidationError("금고 관리자만 멤버를 삭제할 수 있습니다.")
+    
+    member_qs = VaultMember.objects.filter(vault=vault, user=member)
+    
+    if not member_qs.exists():
+        raise ValidationError("삭제하려는 멤버가 금고에 존재하지 않습니다.")
+    
+    if user == member: raise ValidationError("자기 자신은 삭제할 수 없습니다.")
+
+    member_qs.delete()
+
+    return vault
+
+@transaction.atomic
+def update_vault_name_service(vault_id, user, new_name):
+    """금고 이름 업데이트 (관리자 전용)"""
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
+    if not selectors.is_vault_admin(vault=vault, user=user):
+        raise ValidationError("금고 관리자만 상태를 변경할 수 있습니다.")
+    
+    vault.vault_name = new_name
+    vault.save(update_fields=['vault_name'])
+    return vault
+
+@transaction.atomic
+def update_vault_threshold_service(vault_id, user, new_threshold):
+    """금고 정족수 업데이트 (관리자 전용)"""
+    vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
+    if not selectors.is_vault_admin(vault=vault, user=user):
+        raise ValidationError("금고 관리자만  최소 승인수를 변경할 수 있습니다.")
+    
+    if vault.total_signers < new_threshold:
+        raise ValidationError("정족수가 참여자 수를 넘을 수 없습니다.")
+
+    vault.threshold = new_threshold
+    vault.save(update_fields=['threshold'])
     return vault
 
 def get_user_op_data_service(vault_id, to_address, amount):

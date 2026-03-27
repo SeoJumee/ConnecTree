@@ -13,7 +13,6 @@ from .serializers import (
     MediaUploadResultSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
-    UpcomingCapsuleSerializer,
     ValueTokenSerializer,
 )
 
@@ -28,6 +27,11 @@ def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
 
 class ContentViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=["get"], url_path="filters")
+    def filters(self, request):
+        options = selectors.get_filter_options(user=request.user)
+        return _success(options, "필터 옵션 조회 완료")
 
     def list(self, request):
         filters = {k: v for k, v in request.query_params.items() if k not in ("page", "size")}
@@ -72,11 +76,8 @@ class ContentViewSet(viewsets.ViewSet):
             "수정 완료",
         )
 
-    def destroy(self, request, pk=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        services.delete_content(content=content)
-        return _success({"deleted": True}, "삭제 완료")
+    ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+    ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 
     @action(detail=True, methods=["post"], url_path="media")
     def media_upload(self, request, pk=None):
@@ -86,6 +87,15 @@ class ContentViewSet(viewsets.ViewSet):
         files = request.FILES.getlist("files")
         if not files:
             return _error("업로드할 파일이 없습니다.", "NO_FILE")
+
+        import os
+        for f in files:
+            ext = os.path.splitext(f.name)[1].lower()
+            if f.content_type not in self.ALLOWED_MIME_TYPES or ext not in self.ALLOWED_EXTENSIONS:
+                return _error(
+                    f"'{f.name}'은(는) 허용되지 않는 파일 형식입니다. JPEG, PNG, GIF, WEBP만 업로드할 수 있습니다.",
+                    "INVALID_FILE_TYPE",
+                )
 
         raw_orders = request.data.getlist("sort_order")
         sort_orders = [int(o) for o in raw_orders] if raw_orders else []
@@ -117,13 +127,6 @@ class ContentViewSet(viewsets.ViewSet):
         )
         return _success(result, "권한 설정 완료", status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=["delete"], url_path=r"permissions/(?P<user_id>[^/.]+)")
-    def permission_delete(self, request, pk=None, user_id=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        services.remove_permission(content=content, user_id=user_id)
-        return _success({"deleted": True}, "권한 삭제 완료")
-
     @action(detail=True, methods=["post"], url_path="read-logs")
     def read_logs(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
@@ -137,12 +140,6 @@ class ContentViewSet(viewsets.ViewSet):
             "읽음 기록 완료",
             status.HTTP_201_CREATED,
         )
-
-    @action(detail=False, methods=["get"], url_path="capsules/upcoming")
-    def capsules_upcoming(self, request):
-        days = int(request.query_params.get("days", 30))
-        qs = selectors.get_upcoming_capsules(user=request.user, days=days)
-        return _success(UpcomingCapsuleSerializer(qs, many=True).data, "공개 예정 타임캡슐 목록 조회 완료")
 
     @action(detail=True, methods=["post"], url_path="nft")
     def nft(self, request, pk=None):

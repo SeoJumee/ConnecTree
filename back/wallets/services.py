@@ -10,7 +10,6 @@ from eth_account.messages import encode_defunct
 from web3 import Web3
 
 from utils.utils import get_abi
-from integrations.blockchain.client import get_web3
 from wallets.models import Wallet, WalletMember
 from wallets.selectors import get_user_wallet_info
 
@@ -18,7 +17,7 @@ from wallets.selectors import get_user_wallet_info
 logger = logging.getLogger(__name__)
 
 # 1. 중앙 설정을 통해 Web3 인스턴스 확보
-w3 = get_web3()
+w3 = Web3(Web3.HTTPProvider(settings.PRIVATE_CHAIN_RPC_URL))
 
 # 2. ABI 로드 (Settings에 정의된 경로 활용)
 ENTRY_POINT_ABI = get_abi(getattr(settings, 'ENTRY_POINT_ABI_PATH', ''))
@@ -33,6 +32,8 @@ entry_point_contract = w3.eth.contract(address=ENTRY_POINT_ADDRESS, abi=ENTRY_PO
 factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_ABI)
 
 def create_wallet(user, user_password) -> Wallet:
+    if factory_contract is None:
+        raise ValueError("AccountFactory contract is not configured.")
     """
     유저 객체를 받아 EOA와 CA를 생성하고 DB에 저장 후 Wallet 객체를 반환합니다.
     개인 지갑은 threshold=1 (단일 서명).
