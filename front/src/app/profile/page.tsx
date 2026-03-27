@@ -21,6 +21,7 @@ import { toast } from 'react-toastify';
 import theme from '@/app/theme';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
+import { clearAuthSession } from '@/lib/auth-session';
 import type { AccountData, AiAnalysis, HighlightData, RecordStats, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
@@ -189,8 +190,7 @@ const ProfilePage = () => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
+    clearAuthSession();
     toast.success('로그아웃되었습니다.');
     router.replace('/login');
   };

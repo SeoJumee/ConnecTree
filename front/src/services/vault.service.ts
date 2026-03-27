@@ -1,0 +1,59 @@
+import api from '@/api/instance';
+import type { ApiResponse } from '@/types/common';
+import type { VaultCreatePayload, VaultResponse, VaultTransactionResponse } from '@/types/vault';
+
+const validateVaultCreatePayload = (payload: VaultCreatePayload) => {
+  const hasTargetDate = Boolean(payload.target_date);
+  const hasTargetAmount =
+    payload.target_amount !== undefined &&
+    payload.target_amount !== null &&
+    `${payload.target_amount}`.trim() !== '';
+
+  if (hasTargetDate && hasTargetAmount) {
+    throw new Error('목표 금액과 목표 날짜는 동시에 설정할 수 없습니다.');
+  }
+
+  if (payload.threshold < 1) {
+    throw new Error('최소 승인 수는 1 이상이어야 합니다.');
+  }
+
+  if (payload.threshold > payload.member_ids.length) {
+    throw new Error('최소 승인 수는 참여 멤버 수를 초과할 수 없습니다.');
+  }
+};
+
+export const vaultService = {
+  async list() {
+    const { data } = await api.get<ApiResponse<VaultResponse[]>>('/vaults/');
+    return data.data ?? [];
+  },
+
+  async getById(vaultId: string) {
+    const { data } = await api.get<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`);
+
+    if (!data.data) {
+      throw new Error(data.message || '금고 상세 정보를 불러오지 못했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async listTransactions(vaultId: string) {
+    const { data } = await api.get<ApiResponse<VaultTransactionResponse[]>>(
+      `/vaults/${vaultId}/transactions/`,
+    );
+    return data.data ?? [];
+  },
+
+  async create(payload: VaultCreatePayload) {
+    validateVaultCreatePayload(payload);
+
+    const { data } = await api.post<ApiResponse<VaultResponse>>('/vaults/', payload);
+
+    if (!data.data) {
+      throw new Error(data.message || '금고 생성에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+};
