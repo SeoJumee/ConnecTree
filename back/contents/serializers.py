@@ -191,6 +191,5 @@ class ValueTokenSerializer(serializers.Serializer):
     value_token_id = serializers.UUIDField(source="id")
     nft_token_id = serializers.CharField(allow_blank=True, allow_null=True)
     contract_address = serializers.CharField(allow_blank=True, allow_null=True)
+    ai_summary = serializers.CharField(allow_blank=True, allow_null=True)
     status = serializers.CharField()
-
-

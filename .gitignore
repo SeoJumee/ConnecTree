@@ -17,5 +17,7 @@ Thumbs.db
 static/
 jenkins_home/
 connectree-dev_ipfs_data/
+connectree-main_ipfs_data/s14p21m103_ipfs_data/
+*.ctl
 connectree-main_ipfs_data/
 .claude/
