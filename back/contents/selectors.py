@@ -35,6 +35,7 @@ def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
         )
         .exclude(status=ContentStatus.DELETED)
         .select_related("author", "connection")
+        .prefetch_related("contentmediamapping_set__media")
     )
 
     if not filters:

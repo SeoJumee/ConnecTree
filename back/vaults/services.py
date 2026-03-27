@@ -63,7 +63,19 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
     wallet = Wallet.objects.create(wallet_address=vault_address, type=WalletType.MULTISIG, salt=str(salt))
     
     network = Network.objects.first()
-    if not network: raise ValidationError("활성화된 네트워크가 없습니다.")
+    
+
+    if not network:
+        logger.warning("활성화된 네트워크가 없습니다. 임시 더미 네트워크를 사용합니다.")
+        network = Network.objects.create(
+            name="Dummy Local Network",
+            network_name="dummy_local",
+            chain_id=1337,  # 로컬 테스트넷에서 흔히 쓰는 체인 ID
+            native_symbol="DUMMY",
+            rpc_url="http://127.0.0.1:8545",
+            explorer_url="https://dummy-explorer.local",
+            is_testnet=True
+        )
 
     asset_account = AssetAccount.objects.create(user=creator_user, network=network, wallet=wallet, balance=0)
 

@@ -59,6 +59,8 @@ components:
         id:
           type: string
           format: uuid
+        username:
+          type: string
         email:
           type: string
           format: email
@@ -195,6 +197,143 @@ components:
       type: string
       enum: [PENDING, SYNCED, FAILED]
 
+    # ── AI ──────────────────────────────────────────────────────────────────────
+
+    AIQuestionStatus:
+      type: string
+      enum: [PENDING, ANSWERED]
+
+    AIQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        order:
+          type: integer
+        text:
+          type: string
+        answer_text:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/AIQuestionStatus'
+
+    AIWritingSessionResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        source_type:
+          type: string
+          enum: [ANNIVERSARY, EVENT, RANDOM]
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIQuestion'
+
+    AIOpeningGenerateResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        opening_sentence:
+          type: string
+          nullable: true
+
+    MonthlyHighlightContent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        preview:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    MonthlyAIReportResponse:
+      type: object
+      properties:
+        year_month:
+          type: string
+          format: date
+          example: "2026-03-01"
+        total_records:
+          type: integer
+        dominant_emotion:
+          type: string
+          nullable: true
+        dominant_topic:
+          type: string
+          nullable: true
+        key_person:
+          type: string
+          nullable: true
+        highlight_content:
+          $ref: '#/components/schemas/MonthlyHighlightContent'
+          nullable: true
+
+    NFTSummaryResponse:
+      type: object
+      properties:
+        value_token_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+
+    NFTGenerateResponse:
+      type: object
+      description: AI가 생성한 NFT 제목·이미지·설명 (Step 1 응답)
+      properties:
+        ai_title:
+          type: string
+          description: AI가 생성한 NFT 제목
+          example: "함께한 봄날의 기억"
+        ai_image_url:
+          type: string
+          description: AI가 생성한 이미지 URL (생성 실패 시 원본 사진 URL)
+          example: "https://storage.example.com/nft/ai_generated_abc123.png"
+        ai_description:
+          type: string
+          description: AI가 생성한 NFT 설명 문구
+          example: "2026년 봄, 가족과 함께한 소중한 순간을 담은 NFT입니다."
+
+    NFTMintResponse:
+      type: object
+      description: 온체인 민팅 완료 후 반환되는 NFT 정보 (Step 2 응답)
+      properties:
+        content_id:
+          type: string
+          format: uuid
+          description: 연결된 Content의 UUID
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        value_token_id:
+          type: string
+          format: uuid
+          description: 생성된 ValueToken의 UUID
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        nft_token_id:
+          type: string
+          description: 온체인 NFT 토큰 ID (정수형 문자열)
+          example: "42"
+        contract_address:
+          type: string
+          description: NFT 컨트랙트 주소
+          example: "0xAbC1234567890AbC1234567890AbC1234567890"
+        cid:
+          type: string
+          description: IPFS에 업로드된 NFT 메타데이터 CID
+          example: "QmXyz1234567890abcdef"
+        status:
+          type: string
+          description: ValueToken 상태
+          example: "MINTED"
+
     ContentListItem:
       type: object
       properties:
@@ -216,6 +355,10 @@ components:
           nullable: true
         is_favorited:
           type: boolean
+        thumbnail_url:
+          type: string
+          nullable: true
+          description: 첫 번째 미디어 파일 URL (없으면 null)
         created_at:
           type: string
           format: date-time
@@ -448,6 +591,8 @@ tags:
     description: AI 음성 모델 학습 및 TTS 생성 (Echo 페이지)
   - name: Vaults
     description: 금고(Multi-sig) 생성·관리 및 공동 자산 트랜잭션 (F07/F08/F09)
+  - name: AI
+    description: AI 글쓰기 보조, 월간 리포트, NFT 요약 생성
 
 paths:
   # ═══════════════════════════════════════════════════════════════════════
@@ -1420,7 +1565,9 @@ paths:
     post:
       tags: [Contents]
       summary: NFT 발행 요청
-      description: 작성자만 가능. 비동기로 처리됩니다.
+      description: |
+        작성자만 가능. ValueToken(Draft)을 생성하고 AI 요약을 비동기로 채웁니다.
+        실제 온체인 민팅은 별도로 처리됩니다.
       parameters:
         - name: id
           in: path
@@ -1438,11 +1585,28 @@ paths:
               example:
                 status: success
                 data:
-                  value_token_id: uuid
+                  value_token_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
                   nft_token_id: null
                   contract_address: null
+                  ai_summary: null
                   status: DRAFT
                 message: NFT 발행 요청 완료
+        '400':
+          description: 이미 NFT 발행 요청 중
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: VALIDATION_ERROR
+                message: 이미 NFT 발행 요청 중인 콘텐츠입니다.
+        '403':
+          description: 작성자 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /contents/{id}/favorite/:
     post:
@@ -1513,6 +1677,186 @@ paths:
               example:
                 status: error
                 error_code: PROOF_NOT_READY
+
+  /contents/nft/generate/:
+    post:
+      tags: [Contents]
+      summary: NFT 생성 Step 1 — AI 이미지·제목·설명 생성
+      description: |
+        금고(Vault) 목표 달성 여부를 확인한 후 사진을 AI로 변환하여 NFT 후보 이미지·제목·설명을 반환합니다.
+        - 금고 목표 미달성 시 403 반환
+        - Colab AI API 미설정 또는 실패 시 원본 사진 URL을 `ai_image_url`로 fallback 반환
+        - 이후 Step 2(`POST /contents/nft/mint/`)를 호출하여 실제 온체인 민팅을 진행합니다.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [vault_id, photo]
+              properties:
+                vault_id:
+                  type: string
+                  format: uuid
+                  description: 목표 달성 여부를 확인할 금고 ID
+                  example: "550e8400-e29b-41d4-a716-446655440000"
+                photo:
+                  type: string
+                  format: binary
+                  description: NFT로 만들 원본 사진 파일 (JPEG, PNG, WEBP 등)
+                description:
+                  type: string
+                  description: AI에게 전달할 추가 설명 (선택)
+                  example: "가족 여행 기념 사진"
+      responses:
+        '200':
+          description: AI 생성 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/NFTGenerateResponse'
+                  message:
+                    type: string
+                    example: NFT 후보 생성 완료
+              example:
+                status: success
+                data:
+                  ai_title: "함께한 봄날의 기억"
+                  ai_image_url: "https://storage.example.com/nft/ai_generated_abc123.png"
+                  ai_description: "2026년 봄, 가족과 함께한 소중한 순간을 담은 NFT입니다."
+                message: NFT 후보 생성 완료
+        '400':
+          description: 유효성 검사 실패 (vault_id 누락, 파일 없음 등)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: VALIDATION_ERROR
+                message: vault_id와 photo는 필수입니다.
+        '403':
+          description: 금고 목표 미달성 또는 접근 권한 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: GOAL_NOT_ACHIEVED
+                message: 금고 목표가 달성되지 않았습니다.
+        '404':
+          description: 금고를 찾을 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: NOT_FOUND
+                message: 금고를 찾을 수 없습니다.
+
+  /contents/nft/mint/:
+    post:
+      tags: [Contents]
+      summary: NFT 생성 Step 2 — 온체인 민팅 및 Content 저장
+      description: |
+        Step 1에서 생성된 AI 결과물을 바탕으로 NFT 메타데이터를 IPFS에 업로드하고 온체인 민팅을 수행합니다.
+        - NFT 타입의 `Content` 레코드와 `ValueToken` 레코드가 함께 생성됩니다.
+        - `nft_token_id`와 `contract_address`는 민팅 성공 시에만 채워집니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vault_id, title, image_url, description]
+              properties:
+                vault_id:
+                  type: string
+                  format: uuid
+                  description: 민팅과 연결할 금고 ID
+                  example: "550e8400-e29b-41d4-a716-446655440000"
+                title:
+                  type: string
+                  maxLength: 100
+                  description: NFT 제목 (Step 1의 ai_title 또는 사용자 수정 값)
+                  example: "함께한 봄날의 기억"
+                image_url:
+                  type: string
+                  description: NFT 이미지 URL (Step 1의 ai_image_url)
+                  example: "https://storage.example.com/nft/ai_generated_abc123.png"
+                description:
+                  type: string
+                  description: NFT 설명 (Step 1의 ai_description 또는 사용자 수정 값)
+                  example: "2026년 봄, 가족과 함께한 소중한 순간을 담은 NFT입니다."
+            example:
+              vault_id: "550e8400-e29b-41d4-a716-446655440000"
+              title: "함께한 봄날의 기억"
+              image_url: "https://storage.example.com/nft/ai_generated_abc123.png"
+              description: "2026년 봄, 가족과 함께한 소중한 순간을 담은 NFT입니다."
+      responses:
+        '200':
+          description: 온체인 민팅 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/NFTMintResponse'
+                  message:
+                    type: string
+                    example: NFT 민팅 완료
+              example:
+                status: success
+                data:
+                  content_id: "550e8400-e29b-41d4-a716-446655440000"
+                  value_token_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                  nft_token_id: "42"
+                  contract_address: "0xAbC1234567890AbC1234567890AbC1234567890"
+                  cid: "QmXyz1234567890abcdef"
+                  status: "MINTED"
+                message: NFT 민팅 완료
+        '400':
+          description: 유효성 검사 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: VALIDATION_ERROR
+                message: 필수 필드가 누락되었습니다.
+        '403':
+          description: 금고 접근 권한 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: FORBIDDEN
+                message: 접근 권한이 없습니다.
+        '404':
+          description: 금고를 찾을 수 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: NOT_FOUND
+                message: 금고를 찾을 수 없습니다.
 
   # ═══════════════════════════════════════════════════════════════════════
   # CONNECTIONS
@@ -2447,6 +2791,204 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # AI
+  # ═══════════════════════════════════════════════════════════════════════
+  /ai/sessions/:
+    post:
+      summary: "AI 글쓰기 세션 생성"
+      description: |
+        구글 로그인 유저만 사용 가능합니다.
+        AI가 랜덤 질문 3개를 생성하여 세션과 함께 반환합니다.
+        이후 `/ai/sessions/{session_id}/generate-opening/`을 호출하여 오프닝 문장을 생성합니다.
+      tags: [AI]
+      security:
+        - BearerAuth: []
+      responses:
+        '201':
+          description: 세션 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIWritingSessionResponse'
+              example:
+                session_id: "c3d4e5f6-a7b8-9012-cdef-012345678901"
+                source_type: "RANDOM"
+                questions:
+                  - id: "q1uuid"
+                    order: 1
+                    text: "오늘 가장 기억에 남는 순간은 무엇인가요?"
+                    answer_text: null
+                    status: "PENDING"
+                  - id: "q2uuid"
+                    order: 2
+                    text: "그 순간에 함께 있었던 사람은 누구인가요?"
+                    answer_text: null
+                    status: "PENDING"
+                  - id: "q3uuid"
+                    order: 3
+                    text: "그때 느낀 감정을 한 단어로 표현한다면?"
+                    answer_text: null
+                    status: "PENDING"
+        '403':
+          description: 구글 로그인 유저가 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: 구글 로그인 사용자만 AI 기록 작성 기능을 사용할 수 있습니다.
+
+  /ai/sessions/{session_id}/generate-opening/:
+    post:
+      summary: "AI 오프닝 문장 생성"
+      description: |
+        세션의 3가지 질문에 대한 답변을 저장하고, AI가 글의 오프닝 문장을 생성합니다.
+        반환된 `opening_sentence`를 콘텐츠 작성 시 초안으로 활용합니다.
+      tags: [AI]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: POST /ai/sessions/ 에서 발급받은 세션 UUID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers]
+              properties:
+                answers:
+                  type: array
+                  minItems: 3
+                  maxItems: 3
+                  description: 질문 순서(order)에 대응하는 답변 3개
+                  items:
+                    type: object
+                    required: [order, answer]
+                    properties:
+                      order:
+                        type: integer
+                        minimum: 1
+                        description: 질문 순서 (1, 2, 3)
+                      answer:
+                        type: string
+                        description: 해당 질문에 대한 답변
+            example:
+              answers:
+                - order: 1
+                  answer: "친구와 함께 산책을 했습니다."
+                - order: 2
+                  answer: "오랫동안 보지 못한 친구였습니다."
+                - order: 3
+                  answer: "그리움"
+      responses:
+        '200':
+          description: 오프닝 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIOpeningGenerateResponse'
+              example:
+                session_id: "c3d4e5f6-a7b8-9012-cdef-012345678901"
+                opening_sentence: "오랜만에 다시 만난 친구와 함께 걷는 길, 그리운 마음이 봄바람처럼 가슴을 스쳐 지나갔다."
+        '400':
+          description: 답변 개수가 3개가 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                answers:
+                  - "answers must contain exactly 3 items."
+        '404':
+          description: 세션 없음 또는 본인 세션 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ai/reports/monthly/:
+    get:
+      summary: "월간 AI 리포트 조회"
+      description: |
+        현재 로그인 유저의 이번 달 활동 기반 월간 AI 리포트를 반환합니다.
+        리포트가 없으면 새로 생성합니다.
+        반환 필드: 총 기록 수, 주요 감정, 주요 주제, 핵심 인물, 하이라이트 콘텐츠.
+      tags: [AI]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: 월간 리포트 조회 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyAIReportResponse'
+              example:
+                year_month: "2026-03-01"
+                total_records: 12
+                dominant_emotion: "행복"
+                dominant_topic: "가족"
+                key_person: "엄마"
+                highlight_content:
+                  id: "550e8400-e29b-41d4-a716-446655440000"
+                  preview: "오늘은 정말 행복한 하루였다..."
+                  created_at: "2026-03-15T10:00:00Z"
+        '401':
+          description: 인증 실패
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ai/nft-summary/{value_token_id}/:
+    post:
+      summary: "NFT AI 요약 생성"
+      description: |
+        지정한 ValueToken에 AI 요약 문구를 자동 생성하여 저장합니다.
+        해당 ValueToken이 속한 금고의 멤버만 호출 가능합니다.
+        이미 요약이 있는 경우 덮어씁니다.
+      tags: [AI]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: value_token_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: AI 요약을 생성할 ValueToken의 UUID
+      responses:
+        '200':
+          description: NFT 요약 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NFTSummaryResponse'
+              example:
+                value_token_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                summary: "2026년 봄, 온 가족이 함께한 소중한 여행의 기억이 이 NFT 안에 담겨 있습니다."
+        '403':
+          description: 금고 멤버 아님
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: ValueToken 없음
           content:
             application/json:
               schema:
