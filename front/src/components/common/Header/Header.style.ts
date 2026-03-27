@@ -18,6 +18,14 @@ export const Nav = styled.nav`
   max-width: 1200px;
   margin: 0 auto;
   padding: 0.75rem 6rem;
+
+  @media (max-width: 1024px) {
+    padding: 0.75rem 3rem;
+  }
+
+  @media (max-width: 768px) {
+    padding: 0.75rem 1.5rem;
+  }
 `;
 
 export const LogoWrapper = styled.div`
@@ -38,6 +46,10 @@ export const NavLinks = styled.div`
   justify-content: center;
   gap: 1.5rem;
   flex: 1;
+
+  @media (max-width: 1024px) {
+    gap: 0.5rem;
+  }
 `;
 
 export const MenuItem = styled.div`
@@ -123,4 +135,42 @@ export const SignupButton = styled(Link)`
   &:hover {
     background-color: #e5e7eb;
   }
+`;
+
+export const ProfileLink = styled(Link)<{ $isActive?: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+
+  background-color: ${({ theme }) => theme.colors.gray200};
+
+  border: 2px solid
+    ${({ theme, $isActive }) => ($isActive ? theme.colors.green800 : theme.colors.gray200)};
+
+  text-decoration: none;
+  transition: all 0.2s ease-in-out;
+  overflow: hidden;
+
+  &:hover {
+    background-color: ${({ theme, $isActive }) => ($isActive ? theme.colors.gray200 : '#e5e7eb')};
+    transform: scale(1.05);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  svg {
+    display: block;
+  }
+`;
+
+export const ProfileAvatar = styled.img`
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 `;

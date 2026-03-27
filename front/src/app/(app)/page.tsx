@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import * as THREE from 'three';
 import {
   Search,
@@ -15,17 +14,17 @@ import {
   User,
   Copy,
   Plus,
+  LocateFixed,
 } from 'lucide-react';
-import Environment from '@/components/3D/Environment';
-import Bunny from '@/components/3D/Bunny';
-import Particles from '@/components/3D/Particles';
-import Tree from '@/components/3D/Tree/Tree';
 
 import * as S from './page.style';
 import { toast } from 'react-toastify';
 
 import AddGroupModal from './Modals/AddGroupModal';
 import AddFriendModal from './Modals/AddFriendModal';
+import { useAllConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
+import type { ConnectionSearchUser } from '@/types/connection';
 
 export const TREE_COLORS = {
   green: '#5EBA7D',
@@ -38,34 +37,17 @@ export const TREE_COLORS = {
   pink: '#FF8EBD',
 } as const;
 
-const INITIAL_USERS = {
-  me: { id: 'me', name: '나의 나무', color: TREE_COLORS.green, type: 1 },
-  f2: { id: 'f2', name: '김철수', color: TREE_COLORS.blue, type: 2 },
-  f3: { id: 'f3', name: '이영희', color: TREE_COLORS.red, type: 3 },
-  f4: { id: 'f4', name: '박민준', color: TREE_COLORS.purple, type: 1 },
-  f5: { id: 'f5', name: '최지우', color: TREE_COLORS.navy, type: 2 },
-  f6: { id: 'f6', name: '강동원', color: TREE_COLORS.orange, type: 1 },
-  f7: { id: 'f7', name: '한소희', color: TREE_COLORS.pink, type: 3 },
-  f8: { id: 'f8', name: '정해인', color: TREE_COLORS.yellow, type: 2 },
-  friend1: { id: 'friend1', name: '우리친구', color: TREE_COLORS.yellow, type: 2 },
-  lv1: { id: 'lv1', name: '내사랑', color: TREE_COLORS.pink, type: 2 },
-};
-
-const INITIAL_CATEGORIES = {
-  가족: ['me', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'],
-  친구: ['me', 'friend1'],
-  연인: ['me', 'lv1'],
-  동아리: ['me'],
-  회사: ['me'],
-  스터디: ['me'],
-};
+const ForestScene = dynamic(() => import('@/components/3D/ForestScene'), {
+  ssr: false,
+  loading: () => null,
+});
 
 const MOCK_WALLETS = [
   { id: 1, title: '우리 가족 첫 해외여행', date: '2026-12-25' },
   { id: 2, title: '제주도 한 달 살기', date: '2026-08-15' },
 ];
 
-const generateSafeForestLayout = (ids: string[]) => {
+const generateSafeForestLayout = (ids: string[], rootId: string) => {
   const TREE_MIN_DIST = 50;
   const AREA_PER_TREE = Math.pow(TREE_MIN_DIST, 2) * 1.3;
   const calculatedRadius = Math.sqrt((ids.length * AREA_PER_TREE) / Math.PI) + 50;
@@ -79,7 +61,7 @@ const generateSafeForestLayout = (ids: string[]) => {
     });
   };
   return ids.map((id) => {
-    if (id === 'me') {
+    if (id === rootId) {
       const node = { id, parent: null, x: 0, z: 0 };
       placedNodes.push(node);
       return node;
@@ -100,63 +82,159 @@ const generateSafeForestLayout = (ids: string[]) => {
       }
       attempts++;
     }
-    const node = { id, parent: 'me', x, z };
+    const node = { id, parent: rootId, x, z };
     placedNodes.push(node);
     return node;
   });
 };
 
-function CameraController({
-  searchTarget,
-  forestRadius,
-}: {
-  searchTarget: any;
-  forestRadius: number;
-}) {
-  const { camera } = useThree();
-  const controlsRef = useRef<any>(null);
-  useFrame(() => {
-    if (controlsRef.current) {
-      const ctrl = controlsRef.current;
-      if (searchTarget) {
-        camera.position.lerp(searchTarget.pos, 0.08);
-        ctrl.target.lerp(searchTarget.lookAt, 0.08);
-      } else {
-        const limit = forestRadius || 500;
-        ctrl.target.x = THREE.MathUtils.clamp(ctrl.target.x, -limit, limit);
-        ctrl.target.z = THREE.MathUtils.clamp(ctrl.target.z, -limit, limit);
-        ctrl.target.y = THREE.MathUtils.clamp(ctrl.target.y, 0, 40);
-      }
-      ctrl.update();
-    }
-  });
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enableDamping
-      dampingFactor={0.1}
-      maxDistance={forestRadius * 1.8 || 1000}
-      minDistance={120}
-      maxPolarAngle={Math.PI / 2 - 0.1}
-      minPolarAngle={0.4}
-    />
-  );
-}
-
 export default function App() {
-  const [subTab, setSubTab] = useState('가족');
-  const [users, setUsers] = useState<any>(INITIAL_USERS);
-  const [categories] = useState<Record<string, string[]>>(INITIAL_CATEGORIES);
+  const { data: profile } = useMyProfileQuery();
+  const { data: connections = [] } = useConnectionsQuery();
+  const { itemsByConnection } = useAllConnectionMembersQuery(
+    connections.map((connection) => connection.id),
+  );
+  const myUserId = profile?.id ?? 'me';
+  const [subTab, setSubTab] = useState<string>('');
+  const [myTreeOverride, setMyTreeOverride] = useState<{ color: string; type: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [camTarget, setCamTarget] = useState<any>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [myFriendId] = useState('FOREST-7729-JS');
 
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [isFriendModalOpen, setIsFriendModalOpen] = useState(false);
   const [currentWalletIdx, setCurrentWalletIdx] = useState(0);
   const totalWalletPages = MOCK_WALLETS.length + 1;
+
+  const categories = useMemo<Record<string, string[]>>(() => {
+    if (!connections.length) {
+      return { '내 나무': [myUserId] };
+    }
+
+    return connections.reduce<Record<string, string[]>>((acc, connection) => {
+      const members = itemsByConnection[connection.id]?.items ?? [];
+      const memberIds = Array.from(new Set([myUserId, ...members.map((member) => member.user_id)]));
+      acc[connection.id] = memberIds;
+      return acc;
+    }, {});
+  }, [connections, itemsByConnection, myUserId]);
+
+  const categoryLabels = useMemo<Record<string, string>>(() => {
+    if (!connections.length) {
+      return { '내 나무': '내 나무' };
+    }
+
+    return connections.reduce<Record<string, string>>((acc, connection) => {
+      acc[connection.id] = connection.name;
+      return acc;
+    }, {});
+  }, [connections]);
+
+  const users = useMemo(
+    () =>
+      connections.length
+      ? connections.reduce<Record<string, { id: string; name: string; color: string; type: number }>>(
+          (acc, connection) => {
+            const members = itemsByConnection[connection.id]?.items ?? [];
+
+            if (!acc[myUserId]) {
+              acc[myUserId] = {
+                id: myUserId,
+                name: profile?.nickname || profile?.username || '나의 나무',
+                color: TREE_COLORS.green,
+                type: 1,
+              };
+            }
+
+            members.forEach((member, index) => {
+              if (member.user_id === myUserId) {
+                return;
+              }
+
+              const palette = Object.values(TREE_COLORS);
+              acc[member.user_id] = {
+                id: member.user_id,
+                name: member.nickname,
+                color: palette[index % palette.length],
+                type: (index % 3) + 1,
+              };
+            });
+
+            return acc;
+          },
+          {},
+        )
+      : {
+          [myUserId]: {
+            id: myUserId,
+            name: profile?.nickname || profile?.username || '나의 나무',
+            color: TREE_COLORS.green,
+            type: 1,
+          },
+        },
+    [connections, itemsByConnection, myUserId, profile?.nickname, profile?.username],
+  );
+
+  const myTree = myTreeOverride
+    ? {
+        ...(users[myUserId] ?? {
+          id: myUserId,
+          name: profile?.nickname || profile?.username || '나의 나무',
+        }),
+        ...myTreeOverride,
+      }
+    : users[myUserId];
+
+  const mergedUsers = useMemo(
+    () => ({
+      ...users,
+      ...(myTree ? { [myUserId]: myTree, me: myTree } : {}),
+    }),
+    [myTree, myUserId, users],
+  );
+
+  const myFriendId = profile?.id ?? '로그인 정보 없음';
+  const activeSubTab = categories[subTab] ? subTab : (Object.keys(categories)[0] ?? '');
+  const availableUsersForGroupAdd = useMemo<ConnectionSearchUser[]>(() => {
+    const userMap = new Map<string, ConnectionSearchUser>();
+
+    connections.forEach((connection) => {
+      const members = itemsByConnection[connection.id]?.items ?? [];
+
+      members.forEach((member) => {
+        if (member.user_id === myUserId) {
+          return;
+        }
+
+        const existingUser = userMap.get(member.user_id);
+
+        if (existingUser) {
+          existingUser.shared_connections.push({ id: connection.id, name: connection.name });
+          return;
+        }
+
+        userMap.set(member.user_id, {
+          id: member.user_id,
+          nickname: member.nickname,
+          profile_image: member.profile_image,
+          shared_connections: [{ id: connection.id, name: connection.name }],
+        });
+      });
+    });
+
+    return Array.from(userMap.values());
+  }, [connections, itemsByConnection, myUserId]);
+
+  const focusMyTree = () => {
+    const myNode = currentNodes.find((node) => node.id === myUserId);
+
+    if (!myNode) return;
+
+    setCamTarget({
+      pos: new THREE.Vector3(myNode.x + 200, 150, myNode.z + 200),
+      lookAt: new THREE.Vector3(myNode.x, 20, myNode.z),
+    });
+  };
 
   useEffect(() => {
     const previousBodyOverflow = document.body.style.overflow;
@@ -172,53 +250,46 @@ export default function App() {
   }, []);
 
   const { currentNodes, forestRadius } = useMemo(() => {
-    if (!categories[subTab]) return { currentNodes: [], forestRadius: 0 };
-    const nodes = generateSafeForestLayout(categories[subTab]);
+    if (!categories[activeSubTab]) return { currentNodes: [], forestRadius: 0 };
+    const nodes = generateSafeForestLayout(categories[activeSubTab], myUserId);
     const maxR =
       nodes.length > 0 ? Math.max(...nodes.map((n) => Math.sqrt(n.x ** 2 + n.z ** 2))) + 150 : 500;
     return { currentNodes: nodes, forestRadius: maxR };
-  }, [subTab, categories]);
+  }, [activeSubTab, categories, myUserId]);
+
+  const filteredUserIds = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const visibleUserIds = categories[activeSubTab]?.filter((userId) => userId !== myUserId) ?? [];
+
+    if (!normalizedQuery) {
+      return visibleUserIds;
+    }
+
+    return visibleUserIds.filter((userId) =>
+      mergedUsers[userId]?.name?.toLowerCase().includes(normalizedQuery),
+    );
+  }, [activeSubTab, categories, mergedUsers, myUserId, searchQuery]);
 
   const handleCopyId = () => {
     navigator.clipboard.writeText(myFriendId);
     toast.success('아이디가 복사되었습니다!');
   };
 
-  const handleTabChange = (cat: string) => {
-    setSubTab(cat);
+  const handleTabChange = (categoryId: string) => {
+    setSubTab(categoryId);
     setCamTarget(null);
     setCurrentWalletIdx(0);
   };
 
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!searchQuery.trim() || !users) return;
-
-    const userList = Object.values(users) as any[];
-    const targetUser = userList.find((u) => u?.name?.includes(searchQuery));
-
-    if (targetUser && targetUser.id) {
-      const targetNode = currentNodes.find((n: any) => n.id === targetUser.id);
-
-      if (targetNode) {
-        setCamTarget({
-          pos: new THREE.Vector3(targetNode.x + 200, 150, targetNode.z + 200),
-          lookAt: new THREE.Vector3(targetNode.x, 20, targetNode.z),
-        });
-      }
-    }
-  };
-
   const handleMyTreeChange = (newType: number | null, newColor: string | null) => {
-    setUsers((prev: any) => ({
-      ...prev,
-      me: {
-        ...prev.me,
-        type: newType !== null ? newType : prev.me.type,
-        color: newColor !== null ? newColor : prev.me.color,
-      },
-    }));
+    const current = myTree ?? mergedUsers[myUserId];
+    if (!current) return;
+
+    setMyTreeOverride({
+      type: newType !== null ? newType : current.type,
+      color: newColor !== null ? newColor : current.color,
+    });
+    focusMyTree();
   };
 
   const handleSave = async () => {
@@ -229,67 +300,50 @@ export default function App() {
     }, 500);
   };
 
-  if (!users || !currentNodes.length) return null;
+  if (!mergedUsers || !currentNodes.length) return null;
 
   return (
-    <S.Container>
+      <S.Container>
       <S.CanvasWrapper>
-        <Canvas
-          dpr={[1, 1.5]}
-          camera={{ position: [800, 600, 800], fov: 40, far: 50000 }}
-          shadows
-          onPointerDown={() => setCamTarget(null)}
-          gl={{
-            antialias: true,
-            alpha: true,
-            toneMapping: THREE.NoToneMapping,
-            outputColorSpace: THREE.SRGBColorSpace,
-          }}
-        >
-          <CameraController searchTarget={camTarget} forestRadius={forestRadius} />
-          <Environment />
-          <Particles count={500} />
-          {Array.from({ length: 12 }).map((_, i) => (
-            <Bunny key={i} />
-          ))}
-          {currentNodes.map((node: any) => (
-            <Tree
-              key={`${subTab}-${node.id}`}
-              user={users[node.id]}
-              nodeData={node}
-              onSelect={() => {}}
-              onPointerDown={() => {}}
-            />
-          ))}
-        </Canvas>
+        <ForestScene
+          currentNodes={currentNodes}
+          activeSubTab={activeSubTab}
+          mergedUsers={mergedUsers}
+          camTarget={camTarget}
+          forestRadius={forestRadius}
+          onClearTarget={() => setCamTarget(null)}
+        />
       </S.CanvasWrapper>
 
       <S.RightSidePanel>
         <S.HeaderBar>
-          <S.TabsScrollArea
-            onWheel={(e) => {
-              if (e.deltaY !== 0) {
-                e.currentTarget.scrollLeft += e.deltaY;
-              }
-            }}
-          >
-            {Object.keys(categories).map((cat) => (
-              <S.TabButton
-                key={cat}
-                $isActive={subTab === cat}
-                onClick={() => handleTabChange(cat)}
-              >
-                {cat} <S.TabCount $isActive={subTab === cat}>{categories[cat].length}</S.TabCount>
-              </S.TabButton>
-            ))}
-          </S.TabsScrollArea>
+          <S.TabScroller>
+            <S.TabsScrollArea
+              onWheel={(e) => {
+                if (e.deltaY !== 0) {
+                  e.currentTarget.scrollLeft += e.deltaY;
+                }
+              }}
+            >
+              {Object.keys(categories).map((cat) => (
+                <S.TabButton
+                  key={cat}
+                  $isActive={activeSubTab === cat}
+                  onClick={() => handleTabChange(cat)}
+                >
+                  {categoryLabels[cat] ?? cat}{' '}
+                  <S.TabCount $isActive={activeSubTab === cat}>{categories[cat].length}</S.TabCount>
+                </S.TabButton>
+              ))}
+            </S.TabsScrollArea>
+          </S.TabScroller>
           <S.AddGroupButton onClick={() => setIsGroupModalOpen(true)}>
             <Users size={16} /> 그룹 추가
           </S.AddGroupButton>
         </S.HeaderBar>
 
         <S.FloatingCard>
-          <S.WalletHeader>{subTab} 그룹의 공동 지갑</S.WalletHeader>
+          <S.WalletHeader>{categoryLabels[activeSubTab] ?? activeSubTab} 그룹의 공동 지갑</S.WalletHeader>
           <S.WalletContent>
             <ChevronLeft
               size={24}
@@ -306,7 +360,7 @@ export default function App() {
                 </S.WalletInfo>
               ) : (
                 <S.AddWalletView>
-                  <S.AddWalletText>{subTab} 그룹의 공동 지갑 만들기</S.AddWalletText>
+                  <S.AddWalletText>{categoryLabels[activeSubTab] ?? activeSubTab} 그룹의 공동 지갑 만들기</S.AddWalletText>
                   <S.AddWalletIconWrapper>
                     <Plus size={16} color="#cbd5e1" strokeWidth={3} />
                   </S.AddWalletIconWrapper>
@@ -330,22 +384,12 @@ export default function App() {
           </S.PaginationDots>
         </S.FloatingCard>
 
-        <S.MyIdCard>
-          <S.IdSection>
-            <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
-            <S.IdValue>{myFriendId}</S.IdValue>
-          </S.IdSection>
-          <S.CopyIconButton onClick={handleCopyId} title="아이디 복사하기">
-            <Copy size={16} />
-          </S.CopyIconButton>
-        </S.MyIdCard>
-
         <S.SearchCard>
-          <S.SearchForm onSubmit={handleSearch}>
+          <S.SearchForm>
             <Search size={18} color="#94a3b8" />
             <S.SearchInput
               type="text"
-              placeholder="친구 이름으로 찾기"
+              placeholder="이름으로 구성원 찾기"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -359,80 +403,107 @@ export default function App() {
         </S.SearchCard>
 
         <S.UserListCard>
-          {categories[subTab].length > 1 ? (
-            <S.UserList>
-              {categories[subTab].map((userId) => {
-                const user = users[userId];
-                if (userId === 'me') return null;
-                return (
-                  <S.UserItem
-                    key={userId}
-                    onClick={() => {
-                      const node = currentNodes.find((n) => n.id === userId);
-                      if (node)
-                        setCamTarget({
-                          pos: new THREE.Vector3(node.x + 200, 150, node.z + 200),
-                          lookAt: new THREE.Vector3(node.x, 20, node.z),
-                        });
-                    }}
-                  >
-                    <S.UserAvatar>
-                      <User size={16} color="#64748b" />
-                    </S.UserAvatar>
-                    <S.UserName>{user.name}</S.UserName>
-                  </S.UserItem>
-                );
-              })}
-            </S.UserList>
-          ) : (
-            <S.EmptyState>아직 추가된 친구가 없어요!</S.EmptyState>
-          )}
+          <S.UserListScrollArea>
+            {filteredUserIds.length > 0 ? (
+              <S.UserList>
+                {filteredUserIds.map((userId) => {
+                  const user = mergedUsers[userId];
+                  return (
+                    <S.UserItem
+                      key={userId}
+                      onClick={() => {
+                        const node = currentNodes.find((n) => n.id === userId);
+                        if (node)
+                          setCamTarget({
+                            pos: new THREE.Vector3(node.x + 200, 150, node.z + 200),
+                            lookAt: new THREE.Vector3(node.x, 20, node.z),
+                          });
+                      }}
+                    >
+                      <S.UserAvatar>
+                        <User size={16} color="#64748b" />
+                      </S.UserAvatar>
+                      <S.UserName>{user.name}</S.UserName>
+                    </S.UserItem>
+                  );
+                })}
+              </S.UserList>
+            ) : (
+              <S.EmptyState>
+                {searchQuery.trim() ? '검색 결과가 없습니다.' : '아직 추가된 친구가 없어요!'}
+              </S.EmptyState>
+            )}
+          </S.UserListScrollArea>
         </S.UserListCard>
       </S.RightSidePanel>
 
-      <S.CustomizerContainer>
-        <S.CustomizerTitle>
-          <Palette size={18} /> 내 나무 꾸미기
-        </S.CustomizerTitle>
-        <S.CustomizerSection>
-          <S.ShapeContainer>
-            {[
-              { type: 1, icon: '🌳' },
-              { type: 2, icon: '🌲' },
-              { type: 3, icon: '🎄' },
-            ].map((item) => (
-              <S.ShapeButton
-                key={item.type}
-                $isActive={users['me'].type === item.type}
-                onClick={() => handleMyTreeChange(item.type, null)}
-              >
-                {item.icon}
-              </S.ShapeButton>
-            ))}
-          </S.ShapeContainer>
-        </S.CustomizerSection>
-        <S.CustomizerSection>
-          <S.ColorContainer>
-            {Object.entries(TREE_COLORS).map(([colorName, colorHex]) => (
-              <S.ColorButton
-                key={colorName}
-                $isActive={users['me'].color === colorHex}
-                $bgColor={colorHex}
-                onClick={() => handleMyTreeChange(null, colorHex)}
-              />
-            ))}
-          </S.ColorContainer>
-        </S.CustomizerSection>
-        <S.SaveButton onClick={handleSave} disabled={isSaving}>
-          <S.SaveIconSlot>
-            <Save size={16} />
-          </S.SaveIconSlot>
-          {isSaving ? '저장 중...' : '설정 저장하기'}
-        </S.SaveButton>
-      </S.CustomizerContainer>
+      <S.LeftControlStack>
+        <S.FocusMyTreeButton onClick={focusMyTree}>
+          <LocateFixed size={16} />내 나무로 이동
+        </S.FocusMyTreeButton>
+        <S.MyIdCard>
+          <S.IdSection>
+            <S.IdLabel>내 친구 추가 아이디</S.IdLabel>
+            <S.IdValue>{myFriendId}</S.IdValue>
+          </S.IdSection>
+          <S.CopyIconButton onClick={handleCopyId} title="아이디 복사하기">
+            <Copy size={16} />
+          </S.CopyIconButton>
+        </S.MyIdCard>
 
-      <AddGroupModal isOpen={isGroupModalOpen} onClose={() => setIsGroupModalOpen(false)} />
-      <AddFriendModal isOpen={isFriendModalOpen} onClose={() => setIsFriendModalOpen(false)} />
+        <S.CustomizerContainer>
+          <S.CustomizerTitle>
+            <Palette size={18} /> 내 나무 꾸미기
+          </S.CustomizerTitle>
+          <S.CustomizerSection>
+            <S.ShapeContainer>
+              {[
+                { type: 1, icon: '🌳' },
+                { type: 2, icon: '🌲' },
+                { type: 3, icon: '🎄' },
+              ].map((item) => (
+                <S.ShapeButton
+                  key={item.type}
+                  $isActive={(mergedUsers[myUserId] ?? mergedUsers['me']).type === item.type}
+                  onClick={() => handleMyTreeChange(item.type, null)}
+                >
+                  {item.icon}
+                </S.ShapeButton>
+              ))}
+            </S.ShapeContainer>
+          </S.CustomizerSection>
+          <S.CustomizerSection>
+            <S.ColorContainer>
+              {Object.entries(TREE_COLORS).map(([colorName, colorHex]) => (
+                <S.ColorButton
+                  key={colorName}
+                  $isActive={(mergedUsers[myUserId] ?? mergedUsers['me']).color === colorHex}
+                  $bgColor={colorHex}
+                  onClick={() => handleMyTreeChange(null, colorHex)}
+                />
+              ))}
+            </S.ColorContainer>
+          </S.CustomizerSection>
+          <S.SaveButton onClick={handleSave} disabled={isSaving}>
+            <S.SaveIconSlot>
+              <Save size={16} />
+            </S.SaveIconSlot>
+            {isSaving ? '저장 중...' : '설정 저장하기'}
+          </S.SaveButton>
+        </S.CustomizerContainer>
+      </S.LeftControlStack>
+
+      <AddGroupModal
+        isOpen={isGroupModalOpen}
+        onClose={() => setIsGroupModalOpen(false)}
+        availableUsers={availableUsersForGroupAdd}
+      />
+      <AddFriendModal
+        isOpen={isFriendModalOpen}
+        onClose={() => setIsFriendModalOpen(false)}
+        connectionId={connections.some((connection) => connection.id === activeSubTab) ? activeSubTab : null}
+        connectionName={connections.find((connection) => connection.id === activeSubTab)?.name ?? null}
+      />
     </S.Container>
   );
 }

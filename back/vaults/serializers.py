@@ -12,7 +12,6 @@ class VaultMemberSerializer(serializers.ModelSerializer):
         fields = ['id', 'user', 'username', 'nickname', 'role', 'joined_at']
 
 class VaultSerializer(serializers.ModelSerializer):
-    # 프론트엔드 AccountData 인터페이스 대응
     groupName = serializers.CharField(source='connection.name', read_only=True)
     title = serializers.CharField(source='vault_name', read_only=True)
     balance = serializers.SerializerMethodField()
@@ -72,6 +71,7 @@ class VaultSerializer(serializers.ModelSerializer):
         
         # 3. 자유형
         return 0.0
+
 
 class VaultCreateInputSerializer(serializers.Serializer):
     connection_id = serializers.UUIDField()

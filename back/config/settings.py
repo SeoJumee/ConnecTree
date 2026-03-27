@@ -198,8 +198,9 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
+KUBO_API_URL = env('KUBO_API_URL', default='http://ipfs:5001')
 ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
-BLOCKCHAIN_RPC_URL = env('BLOCKCHAIN_RPC_URL', default='http://127.0.0.1:8545')
+SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
@@ -223,7 +224,7 @@ SOCIALACCOUNT_PROVIDERS = {
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
-BASE_URL = env('BASE_URL', default='http://localhost:8000')
+BASE_URL = env('NEXT_PUBLIC_API_BASE_URL', default='http://localhost:8000')
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:3000')
 
 # ── 이메일 (Gmail SMTP) ───────────────────────────────────────────────────────

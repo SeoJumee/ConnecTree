@@ -7,8 +7,7 @@ import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import Link from 'next/link';
-import { CenteredPageWrapper } from '@/components/common/common.style';
-import { useLoginMutation } from '@/hooks/auth';
+import { useLoginMutation } from '@/hooks/queries/auth';
 
 const Login = () => {
   const [isPwVisible, setIsPwVisible] = useState(false);
@@ -31,7 +30,6 @@ const Login = () => {
 
   const handleLogin: SubmitEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
-
     if (!isFormValid) return;
 
     loginMutate({
@@ -40,10 +38,33 @@ const Login = () => {
     });
   };
 
+  const handleGoogleLogin = async () => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/oauth/google`);
+      const result = await response.json();
+
+      if (result.status === 'success' && result.data?.auth_url) {
+        console.log('성공', result.data.auth_url);
+        window.location.href = result.data.auth_url;
+      } else {
+        console.error('인가 URL을 받아오지 못했습니다:', result.message);
+        alert('구글 로그인 준비 중 오류가 발생했습니다.');
+      }
+    } catch (error) {
+      console.error('구글 로그인 요청 실패:', error);
+      alert('서버와 통신할 수 없습니다.');
+    }
+  };
+
   return (
-    <CenteredPageWrapper>
+    <S.PageWrapper>
       <S.Container>
-        <Image src={logo} alt="ConnecTree 로고" style={{ width: '150px', height: 'auto' }} />
+        <Image
+          src={logo}
+          alt="ConnecTree 로고"
+          style={{ width: '150px', height: 'auto' }}
+          priority
+        />
         <S.Title>로그인</S.Title>
         <S.Form onSubmit={handleLogin}>
           <S.InputGroup>
@@ -99,7 +120,7 @@ const Login = () => {
 
         <S.Divider>또는 간편 로그인</S.Divider>
 
-        <S.SocialButton type="button">
+        <S.SocialButton type="button" onClick={handleGoogleLogin} disabled={isPending}>
           <GoogleIcon />
           Google 계정으로 계속하기
         </S.SocialButton>
@@ -108,7 +129,7 @@ const Login = () => {
           아직 계정이 없으신가요? <Link href="/signup">회원가입 하기</Link>
         </S.FooterText>
       </S.Container>
-    </CenteredPageWrapper>
+    </S.PageWrapper>
   );
 };
 

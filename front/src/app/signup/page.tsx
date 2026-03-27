@@ -9,7 +9,7 @@ import GoogleIcon from '@/assets/icons/GoogleIcon';
 import { ChangeEvent, SubmitEventHandler, useState } from 'react';
 import { toast } from 'react-toastify';
 import { SignupFormData } from './types';
-import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/auth';
+import { useCheckUsernameMutation, useSignUpMutation } from '@/hooks/queries/auth';
 
 const idRegex = /^[a-z][a-z0-9]{3,11}$/;
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -143,10 +143,33 @@ const Signup = () => {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/oauth/google`);
+      const result = await response.json();
+
+      if (result.status === 'success' && result.data?.auth_url) {
+        console.log('성공', result.data.auth_url);
+        window.location.href = result.data.auth_url;
+      } else {
+        console.error('인가 URL을 받아오지 못했습니다:', result.message);
+        alert('구글 로그인 준비 중 오류가 발생했습니다.');
+      }
+    } catch (error) {
+      console.error('구글 로그인 요청 실패:', error);
+      alert('서버와 통신할 수 없습니다.');
+    }
+  };
+
   return (
     <S.PageWrapper>
       <S.Container>
-        <Image src={logo} alt="ConnecTree 로고" style={{ width: '150px', height: 'auto' }} />
+        <Image
+          src={logo}
+          alt="ConnecTree 로고"
+          style={{ width: '150px', height: 'auto' }}
+          priority
+        />
         <S.Title>회원가입</S.Title>
         <S.Form onSubmit={handleSignup}>
           <S.InputGroup>
@@ -277,7 +300,7 @@ const Signup = () => {
 
         <S.Divider>또는 간편 로그인</S.Divider>
 
-        <S.SocialButton type="button">
+        <S.SocialButton type="button" onClick={handleGoogleLogin} disabled={isSigningUp}>
           <GoogleIcon />
           Google 계정으로 계속하기
         </S.SocialButton>
