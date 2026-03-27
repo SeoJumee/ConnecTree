@@ -304,7 +304,6 @@ export default function StoryPage() {
 
                     <S.DateRow>
                       <span>{formatDate(story.created_at)}</span>
-                      <Star size={16} fill={story.is_favorited ? 'currentColor' : 'none'} />
                     </S.DateRow>
                   </S.StoryMetaRow>
 

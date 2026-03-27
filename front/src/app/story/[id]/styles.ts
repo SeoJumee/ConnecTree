@@ -95,6 +95,35 @@ export const Actions = styled.div`
   position: relative;
 `;
 
+export const ActionMenu = styled.div`
+  position: absolute;
+  top: 2.2rem;
+  right: 0;
+  min-width: 8.5rem;
+  border: 1px solid #edf0f3;
+  border-radius: 0.95rem;
+  background: #ffffff;
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  z-index: 5;
+`;
+
+export const ActionMenuItem = styled.button<{ $danger?: boolean }>`
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.8rem 0.95rem;
+  color: ${({ $danger }) => ($danger ? '#dc2626' : '#374151')};
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ $danger }) => ($danger ? '#fef2f2' : '#f8fafc')};
+  }
+`;
+
 export const IconButton = styled.button<{ $favorite?: boolean }>`
   width: 2rem;
   height: 2rem;

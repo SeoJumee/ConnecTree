@@ -30,12 +30,14 @@ import {
   useAllConnectionMembersQuery,
   useConnectionMembersQuery,
   useConnectionsQuery,
+  useContentPermissionsQuery,
   useCreateContentMutation,
+  useStoryDetailQuery,
 } from '@/hooks/queries/story';
 import { renderMarkdown } from '@/lib/markdown';
 import { contentService } from '@/services/content.service';
 import type { ConnectionMember } from '@/types/connection';
-import type { ContentRole, ContentType, ContentVisibility } from '@/types/content';
+import type { ContentDetail, ContentPermission, ContentRole, ContentType, ContentVisibility } from '@/types/content';
 import { writeOptionMap, type WriteMode } from '../writeOptions';
 import * as S from './write.style';
 
@@ -181,6 +183,17 @@ const toContentType = (mode: WriteMode): ContentType => {
   }
 };
 
+const toWriteMode = (type: ContentType): WriteMode => {
+  switch (type) {
+    case 'MESSAGE':
+      return 'message';
+    case 'CAPSULE':
+      return 'capsule';
+    default:
+      return 'diary';
+  }
+};
+
 const toVisibility = (mode: WriteMode, visibilityMode: VisibilityMode): ContentVisibility => {
   if (mode === 'message' || mode === 'capsule') {
     return 'SPECIFIC';
@@ -194,6 +207,18 @@ const toVisibility = (mode: WriteMode, visibilityMode: VisibilityMode): ContentV
     default:
       return 'PUBLIC';
   }
+};
+
+const toVisibilityMode = (story: ContentDetail): VisibilityMode => {
+  if (story.visibility === 'PRIVATE') {
+    return 'private';
+  }
+
+  if (story.visibility === 'PUBLIC') {
+    return 'all';
+  }
+
+  return 'partial';
 };
 
 const mapMembers = (members: ConnectionMember[], groupName: string): SelectableMember[] =>
@@ -230,6 +255,26 @@ const mergeMembers = (
   return Array.from(memberMap.values());
 };
 
+const syncPermissions = async (
+  contentId: string,
+  nextPermissions: Array<{ user_id: string; role: ContentRole }>,
+  currentPermissions: ContentPermission[],
+) => {
+  const nextUserIds = new Set(nextPermissions.map((permission) => permission.user_id));
+  const removablePermissions = currentPermissions.filter(
+    (permission) => permission.user_id && !nextUserIds.has(permission.user_id),
+  );
+
+  await Promise.all([
+    ...removablePermissions.map((permission) =>
+      contentService.removePermission(contentId, permission.user_id),
+    ),
+    ...(nextPermissions.length > 0
+      ? [contentService.upsertPermissions(contentId, nextPermissions)]
+      : []),
+  ]);
+};
+
 const StoryWriteContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -239,10 +284,21 @@ const StoryWriteContent = () => {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const pendingImagesRef = useRef<PendingImage[]>([]);
   const selectedImagePreviewUrlRef = useRef<string | null>(null);
+  const initializedEditRef = useRef(false);
 
   const rawMode = searchParams.get('mode');
-  const selectedMode: WriteMode =
-    rawMode === 'message' || rawMode === 'capsule' ? rawMode : 'diary';
+  const editContentId = searchParams.get('contentId');
+  const { data: editingStory, isLoading: isEditStoryLoading } = useStoryDetailQuery(
+    editContentId ?? '',
+  );
+  const { data: editingPermissions = [], isLoading: isEditPermissionsLoading } =
+    useContentPermissionsQuery(editContentId ?? '');
+  const selectedMode: WriteMode = editingStory
+    ? toWriteMode(editingStory.type)
+    : rawMode === 'message' || rawMode === 'capsule'
+      ? rawMode
+      : 'diary';
+  const isEditMode = Boolean(editContentId);
   const selectedWriteOption = writeOptionMap[selectedMode];
   const isCapsuleMode = selectedMode === 'capsule';
   const isMessageMode = selectedMode === 'message';
@@ -329,6 +385,43 @@ const StoryWriteContent = () => {
   const previewHtml = useMemo(() => renderMarkdown(content), [content]);
 
   useEffect(() => {
+    if (!isEditMode) {
+      initializedEditRef.current = false;
+      return;
+    }
+
+    if (!editingStory || initializedEditRef.current) {
+      return;
+    }
+
+    const requiresPermissions =
+      editingStory.type === 'MESSAGE' ||
+      editingStory.type === 'CAPSULE' ||
+      toVisibilityMode(editingStory) === 'partial';
+    if (requiresPermissions && isEditPermissionsLoading) {
+      return;
+    }
+
+    initializedEditRef.current = true;
+    setTitle(editingStory.title);
+    setContent(editingStory.body_md ?? '');
+    setVisibilityMode(toVisibilityMode(editingStory));
+    setReleaseDate(editingStory.open_at ? editingStory.open_at.slice(0, 10) : '2026-01-01');
+    setSelectedMemberIds(
+      editingPermissions
+        .map((permission) => permission.user_id)
+        .filter((userId) => userId && userId !== myProfile?.id),
+    );
+  }, [
+    editContentId,
+    editingPermissions,
+    editingStory,
+    isEditMode,
+    isEditPermissionsLoading,
+    myProfile?.id,
+  ]);
+
+  useEffect(() => {
     const textarea = textareaRef.current;
 
     if (!textarea || activeTab !== 'edit') {
@@ -343,6 +436,14 @@ const StoryWriteContent = () => {
   useEffect(() => {
     pendingImagesRef.current = pendingImages;
   }, [pendingImages]);
+
+  useEffect(() => {
+    if (!myProfile?.id) {
+      return;
+    }
+
+    setSelectedMemberIds((prev) => prev.filter((userId) => userId !== myProfile.id));
+  }, [myProfile?.id]);
 
   useEffect(() => {
     selectedImagePreviewUrlRef.current = selectedImagePreviewUrl;
@@ -388,7 +489,6 @@ const StoryWriteContent = () => {
   };
 
   const resetImageDialog = () => {
-
     if (selectedImagePreviewUrl) {
       URL.revokeObjectURL(selectedImagePreviewUrl);
     }
@@ -522,8 +622,13 @@ const StoryWriteContent = () => {
             ).values(),
           )
         : [];
-    const referencedPendingImages = pendingImages.filter((image) => content.includes(image.previewUrl));
-    const totalUploadSize = referencedPendingImages.reduce((sum, image) => sum + image.file.size, 0);
+    const referencedPendingImages = pendingImages.filter((image) =>
+      content.includes(image.previewUrl),
+    );
+    const totalUploadSize = referencedPendingImages.reduce(
+      (sum, image) => sum + image.file.size,
+      0,
+    );
 
     if (totalUploadSize > MAX_TOTAL_UPLOAD_SIZE) {
       toast.error('첨부 이미지 총합은 25MB 이하로 맞춰 주세요.');
@@ -535,25 +640,27 @@ const StoryWriteContent = () => {
     let failedStage: 'create' | 'upload' | 'finalize' = 'create';
 
     try {
-      const created = await createContentMutation.mutateAsync({
-        type: toContentType(selectedMode),
-        title: trimmedTitle,
-        body_md: '',
-        visibility: toVisibility(selectedMode, visibilityMode),
-        connection_id:
-          !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
-            ? effectiveConnectionId
-            : null,
-        open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
-      });
+      const contentId = isEditMode && editContentId
+        ? editContentId
+        : String(
+            (
+              await createContentMutation.mutateAsync({
+                type: toContentType(selectedMode),
+                title: trimmedTitle,
+                body_md: '',
+                visibility: toVisibility(selectedMode, visibilityMode),
+                connection_id:
+                  !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
+                    ? effectiveConnectionId
+                    : null,
+                open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+              })
+            ).id,
+          );
 
-      createdId = String(created.id);
-      const contentId = createdId;
-
-      const permissionTask =
-        permissions.length > 0
-          ? retrySubmitStep(() => contentService.upsertPermissions(contentId, permissions), 2, 900)
-          : Promise.resolve([]);
+      if (!isEditMode) {
+        createdId = contentId;
+      }
 
       let finalBody = content;
 
@@ -575,16 +682,28 @@ const StoryWriteContent = () => {
 
       failedStage = 'finalize';
       await Promise.all([
-        permissionTask,
-        retrySubmitStep(() => contentService.update(contentId, { body_md: finalBody }), 2, 900),
+        retrySubmitStep(
+          () =>
+            contentService.update(contentId, {
+              title: trimmedTitle,
+              body_md: finalBody,
+              visibility: toVisibility(selectedMode, visibilityMode),
+              open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+            }),
+          2,
+          900,
+        ),
+        retrySubmitStep(() => syncPermissions(contentId, permissions, editingPermissions), 2, 900),
       ]);
 
-      toast.success('이야기가 등록되었습니다.');
-      router.push(`/story/${createdId}`);
+      toast.success(isEditMode ? '게시글을 수정했습니다.' : '이야기가 등록되었습니다.');
+      router.replace('/story');
+      router.refresh();
     } catch (error) {
       if (createdId && failedStage !== 'create') {
-        toast.warn('글은 생성됐지만 일부 후속 저장이 완료되지 않았습니다. 생성된 글로 이동합니다.');
-        router.push(`/story/${createdId}`);
+        toast.warn('글은 생성됐지만 일부 후속 저장이 완료되지 않았습니다. 목록으로 이동합니다.');
+        router.replace('/story');
+        router.refresh();
         return;
       }
 
@@ -948,9 +1067,9 @@ const StoryWriteContent = () => {
             <S.SubmitButton
               type="button"
               onClick={handleSubmit}
-              disabled={createContentMutation.isPending || isSubmitting}
+              disabled={createContentMutation.isPending || isSubmitting || isEditStoryLoading}
             >
-              {isSubmitting ? 'Saving...' : 'Save'}
+              {isSubmitting ? '저장 중...' : isEditMode ? '수정하기' : '등록하기'}
             </S.SubmitButton>
           </S.Footer>
         </S.Shell>
