@@ -211,12 +211,13 @@ export const StoryCard = styled.article`
   display: grid;
   grid-template-columns: minmax(0, 1fr) 136px;
   gap: 1.2rem;
-  padding: 1.55rem 1.6rem 1.55rem 1.85rem;
+  padding: 1.5rem;
   border-radius: 2rem;
   border: 1px solid rgba(229, 231, 235, 0.9);
   background: rgba(255, 255, 255, 0.82);
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.05);
   backdrop-filter: blur(10px);
+  cursor: pointer;
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
@@ -420,6 +421,161 @@ export const ModalBody = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+`;
+
+export const FilterModalOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1250;
+  padding: 1rem;
+`;
+
+export const FilterModalCard = styled.div`
+  width: min(100%, 438px);
+  border-radius: 1.3rem;
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.16);
+  padding: 1.1rem 1.25rem 1.2rem;
+`;
+
+export const FilterModalHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+`;
+
+export const FilterModalTitle = styled.h2`
+  color: #21262d;
+  font-size: 1.35rem;
+  font-weight: 800;
+`;
+
+export const FilterSection = styled.section`
+  margin-top: 1.15rem;
+`;
+
+export const FilterLabel = styled.h3`
+  color: #2f343b;
+  font-size: 1rem;
+  font-weight: 800;
+  margin-bottom: 0.75rem;
+`;
+
+export const FilterChipRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+`;
+
+export const FilterOptionGrid = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+`;
+
+export const FilterOrganizationRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+`;
+
+export const FilterChip = styled.button<{ $active?: boolean }>`
+  min-height: 2.35rem;
+  border-radius: 1rem;
+  border: 1px solid ${({ $active }) => ($active ? '#b7efbf' : '#cfd4db')};
+  background: ${({ $active }) => ($active ? '#eefdef' : '#ffffff')};
+  color: ${({ $active }) => ($active ? '#17962d' : '#8b9198')};
+  padding: 0.58rem 1.3rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+`;
+
+export const FilterSelectWrap = styled.label`
+  position: relative;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.7rem;
+  background: #eef0f3;
+  color: #5e636b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  svg {
+    pointer-events: none;
+  }
+`;
+
+export const FilterSelect = styled.select`
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+`;
+
+export const FilterDateRow = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+`;
+
+export const FilterDateField = styled.label`
+  height: 3rem;
+  border-radius: 1rem;
+  border: 1px solid #cfd4db;
+  background: #ffffff;
+  padding: 0 0.9rem;
+  color: #9aa0a8;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+`;
+
+export const FilterDateInput = styled.input`
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #8b9198;
+  font-size: 0.92rem;
+  font-weight: 600;
+
+  &::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    width: 0;
+    margin: 0;
+  }
+`;
+
+export const FilterDateDivider = styled.div`
+  color: #848b94;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+`;
+
+export const FilterConfirmButton = styled.button`
+  width: 100%;
+  height: 3rem;
+  border: 0;
+  border-radius: 0.95rem;
+  margin-top: 1.2rem;
+  background: linear-gradient(180deg, #1b9329 0%, #198520 100%);
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  cursor: pointer;
 `;
 
 export const WriteOption = styled.button`

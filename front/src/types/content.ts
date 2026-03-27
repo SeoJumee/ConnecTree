@@ -17,8 +17,8 @@ export interface ContentMedia {
 
 export interface ContentPermission {
   user_id: string;
-  nickname: string;
-  role: ContentRole;
+  nickname?: string;
+  role?: ContentRole;
 }
 
 export interface ContentListItem {
@@ -35,7 +35,7 @@ export interface ContentListItem {
 
 export interface ContentDetail extends ContentListItem {
   body_md: string | null;
-  cid: string;
+  cid: string | null;
   merkle_root: string | null;
   onchain_sync_status: SyncStatus;
   open_at: string | null;

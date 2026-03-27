@@ -69,14 +69,20 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
   const [groupName, setGroupName] = useState('');
   const [searchMode, setSearchMode] = useState<SearchMode>('uuid');
   const [searchValue, setSearchValue] = useState('');
-  const [hasNameSearchResult, setHasNameSearchResult] = useState(false);
-  const [nameSearchResults, setNameSearchResults] = useState<ConnectionSearchUser[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<ConnectionSearchUser[]>([]);
 
-  const searchResults = useMemo(
-    () => (searchMode === 'uuid' ? searchUsersMutation.data ?? [] : nameSearchResults),
-    [nameSearchResults, searchMode, searchUsersMutation.data],
-  );
+  const searchResults = useMemo(() => {
+    if (searchMode === 'uuid') {
+      return searchUsersMutation.data ?? [];
+    }
+
+    const query = searchValue.trim().toLowerCase();
+    if (!query) {
+      return availableUsers;
+    }
+
+    return availableUsers.filter((user) => user.nickname.toLowerCase().includes(query));
+  }, [availableUsers, searchMode, searchUsersMutation.data, searchValue]);
 
   if (!isOpen) return null;
 
@@ -84,8 +90,6 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
     setGroupName('');
     setSearchMode('uuid');
     setSearchValue('');
-    setHasNameSearchResult(false);
-    setNameSearchResults([]);
     setSelectedUsers([]);
     searchUsersMutation.reset();
     onClose();
@@ -100,15 +104,6 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
 
     try {
       if (searchMode === 'name') {
-        const normalizedQuery = query.toLowerCase();
-        const result = availableUsers.filter((user) => user.nickname.toLowerCase().includes(normalizedQuery));
-
-        setHasNameSearchResult(true);
-        setNameSearchResults(result);
-
-        if (!result.length) {
-          toast.error(TEXT.noUserName);
-        }
         return;
       }
 
@@ -139,8 +134,6 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
   const handleSearchModeChange = (nextMode: SearchMode) => {
     setSearchMode(nextMode);
     setSearchValue('');
-    setHasNameSearchResult(false);
-    setNameSearchResults([]);
     searchUsersMutation.reset();
   };
 
@@ -173,7 +166,7 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
     ? TEXT.noResults
     : searchMode === 'uuid'
       ? TEXT.emptyUuidGuide
-      : hasNameSearchResult
+      : searchValue.trim()
         ? TEXT.noResults
         : TEXT.emptyNameGuide;
 
@@ -223,9 +216,11 @@ export default function AddGroupModal({ isOpen, onClose, availableUsers }: AddGr
                 }
               }}
             />
-            <InlineButton type="button" onClick={() => void handleSearch()}>
-              {TEXT.search}
-            </InlineButton>
+            {searchMode === 'uuid' ? (
+              <InlineButton type="button" onClick={() => void handleSearch()}>
+                {TEXT.search}
+              </InlineButton>
+            ) : null}
           </SearchInputRow>
           {selectedUsers.length ? (
             <TagList>

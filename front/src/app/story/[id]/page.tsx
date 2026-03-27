@@ -1,10 +1,18 @@
 'use client';
 
 import { ArrowLeft, Mic, MoreVertical, Star, User } from 'lucide-react';
-import { useState } from 'react';
-import { useParams } from 'next/navigation';
-import { useStoryDetailQuery, useToggleFavoriteMutation } from '@/hooks/queries/story';
-import type { ContentType, ContentVisibility } from '@/types/content';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { toast } from 'react-toastify';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
+import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
+import {
+  useDeleteContentMutation,
+  useStoryDetailQuery,
+  useToggleFavoriteMutation,
+} from '@/hooks/queries/story';
+import { renderMarkdown } from '@/lib/markdown';
+import type { ContentType } from '@/types/content';
 import * as S from './styles';
 
 const formatDate = (value: string) =>
@@ -21,36 +29,69 @@ const typeLabelMap: Record<ContentType, string> = {
   NFT: 'NFT',
 };
 
-const visibilityLabelMap: Record<ContentVisibility, string> = {
-  PUBLIC: '전체공개',
-  PRIVATE: '비공개',
-  RELATIONSHIP: '모임공개',
-  SPECIFIC: '일부공개',
-};
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-const renderMarkdown = (value: string) => {
-  const escaped = escapeHtml(value);
-  return escaped
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => `<p>${line}</p>`)
-    .join('');
-};
-
 const StoryDetailPage = () => {
+  const router = useRouter();
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
   const params = useParams<{ id: string }>();
   const storyId = params?.id ?? '';
   const { data: story, isLoading, isError } = useStoryDetailQuery(storyId);
+  const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
   const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const deleteContentMutation = useDeleteContentMutation();
+
+  const syncLoginState = useEffectEvent(() => {
+    const token = localStorage.getItem('accessToken');
+    const hasToken = !!token && token !== 'undefined' && token !== 'null';
+    setIsLoggedIn(hasToken);
+  });
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsMounted(true);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isMounted) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      syncLoginState();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [isMounted]);
+
+  useEffect(() => {
+    if (!isMounted) {
+      return;
+    }
+
+    window.addEventListener(AUTH_SESSION_EVENT, syncLoginState);
+    return () => window.removeEventListener(AUTH_SESSION_EVENT, syncLoginState);
+  }, [isMounted]);
+
+  useEffect(() => {
+    if (!isActionMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (actionMenuRef.current && !actionMenuRef.current.contains(event.target as Node)) {
+        setIsActionMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => window.removeEventListener('mousedown', handlePointerDown);
+  }, [isActionMenuOpen]);
 
   if (isLoading) {
     return (
@@ -76,6 +117,9 @@ const StoryDetailPage = () => {
     );
   }
 
+  const unreferencedMedia = story.media.filter((item) => !story.body_md?.includes(item.file_url));
+  const isAuthor = profile?.id === story.author.id;
+
   const handlePlayVoice = async () => {
     if (!story.voice_url || typeof window === 'undefined') {
       return;
@@ -88,6 +132,30 @@ const StoryDetailPage = () => {
       audio.onended = () => setIsPlaying(false);
     } catch {
       setIsPlaying(false);
+    }
+  };
+
+  const handleEdit = () => {
+    const mode =
+      story.type === 'MESSAGE' ? 'message' : story.type === 'CAPSULE' ? 'capsule' : 'diary';
+    setIsActionMenuOpen(false);
+    router.push(`/story/write?mode=${mode}&contentId=${story.id}`);
+  };
+
+  const handleDelete = async () => {
+    setIsActionMenuOpen(false);
+
+    if (!window.confirm('이 글을 삭제하시겠습니까?')) {
+      return;
+    }
+
+    try {
+      await deleteContentMutation.mutateAsync(story.id);
+      toast.success('게시글을 삭제했습니다.');
+      router.replace('/story');
+      router.refresh();
+    } catch {
+      toast.error('게시글 삭제에 실패했습니다.');
     }
   };
 
@@ -122,12 +190,31 @@ const StoryDetailPage = () => {
               >
                 <Star size={16} fill={story.is_favorited ? 'currentColor' : 'none'} />
               </S.IconButton>
-              <S.IconButton type="button" aria-label="더보기">
-                <MoreVertical size={16} />
-              </S.IconButton>
-              <S.VisibilityPill type="button">
-                {visibilityLabelMap[story.visibility]}
-              </S.VisibilityPill>
+              {isAuthor ? (
+                <div ref={actionMenuRef}>
+                  <S.IconButton
+                    type="button"
+                    aria-label="더보기"
+                    onClick={() => setIsActionMenuOpen((prev) => !prev)}
+                  >
+                    <MoreVertical size={16} />
+                  </S.IconButton>
+                  {isActionMenuOpen ? (
+                    <S.ActionMenu>
+                      <S.ActionMenuItem type="button" onClick={handleEdit}>
+                        수정
+                      </S.ActionMenuItem>
+                      <S.ActionMenuItem type="button" $danger onClick={handleDelete}>
+                        삭제
+                      </S.ActionMenuItem>
+                    </S.ActionMenu>
+                  ) : null}
+                </div>
+              ) : (
+                <S.IconButton type="button" aria-label="더보기" disabled>
+                  <MoreVertical size={16} />
+                </S.IconButton>
+              )}
             </S.Actions>
           </S.Header>
 
@@ -137,9 +224,9 @@ const StoryDetailPage = () => {
               __html: story.body_md ? renderMarkdown(story.body_md) : '<p>아직 공개되지 않은 이야기입니다.</p>',
             }}
           />
-          {story.media[0]?.file_url ? (
+          {unreferencedMedia[0]?.file_url ? (
             <S.Photo aria-label="기록 대표 이미지">
-              <S.PhotoImage src={story.media[0].file_url} alt={story.title} />
+              <S.PhotoImage src={unreferencedMedia[0].file_url} alt={story.title} />
             </S.Photo>
           ) : null}
 
