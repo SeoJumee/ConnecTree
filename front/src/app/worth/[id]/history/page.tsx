@@ -1,48 +1,49 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import * as S from './page.style';
-import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Clock } from 'lucide-react';
-import { Container, BackButton, SectionTitle, Badge } from '../page.style';
+import React, { useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Clock } from 'lucide-react';
+
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useVaultDetailQuery, useVaultTransactionsQuery } from '@/hooks/queries/vault';
+import { mapTransactionToWorthItem } from '@/types/vault';
+
+import { BackButton, Badge, Container, SectionTitle } from '../page.style';
+import * as S from './page.style';
+
+const tabs = ['전체 내역', '입금 내역', '출금 내역', '승인 대기'];
 
 const TransactionHistoryPage = () => {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
+  const vaultId = typeof params?.id === 'string' ? params.id : null;
+
+  const { data: vault } = useVaultDetailQuery(vaultId);
+  const { data: transactions = [], isLoading } = useVaultTransactionsQuery(vaultId);
   const [activeTab, setActiveTab] = useState('전체 내역');
 
-  const tabs = ['전체 내역', '입금 내역', '출금 내역', '동의 대기 중'];
+  const historyItems = useMemo(() => {
+    if (!vault) {
+      return [];
+    }
 
-  // 더미 데이터 예시
-  const historyData = [
-    {
-      id: 1,
-      type: 'withdraw',
-      title: '숙소 예약금',
-      user: '서주미',
-      time: '방금 전',
-      amount: '-50,000원',
-      status: 'pending',
-    },
-    {
-      id: 2,
-      type: 'deposit',
-      title: '3월 회비',
-      user: '서주미',
-      time: '방금 전',
-      amount: '+50,000원',
-      status: 'complete',
-    },
-    {
-      id: 3,
-      type: 'withdraw',
-      title: '숙소 예약금',
-      user: '서주미',
-      time: '방금 전',
-      amount: '-50,000원',
-      status: 'complete',
-    },
-  ];
+    return transactions.map((transaction) =>
+      mapTransactionToWorthItem(transaction, Number(vault.threshold || 1)),
+    );
+  }, [transactions, vault]);
+
+  const filteredHistory = useMemo(() => {
+    switch (activeTab) {
+      case '입금 내역':
+        return historyItems.filter((item) => item.type === 'deposit');
+      case '출금 내역':
+        return historyItems.filter((item) => item.type === 'withdraw');
+      case '승인 대기':
+        return historyItems.filter((item) => item.status === 'pending');
+      default:
+        return historyItems;
+    }
+  }, [activeTab, historyItems]);
 
   return (
     <CenteredPageWrapper>
@@ -63,35 +64,39 @@ const TransactionHistoryPage = () => {
           ))}
         </S.FilterContainer>
 
-        <S.HistoryList>
-          {historyData.map((item) => (
-            <S.HistoryCard key={item.id}>
-              <S.HistoryLeft>
-                <S.IconWrapper $type={item.type as 'deposit' | 'withdraw'}>
-                  {item.type === 'deposit' ? (
-                    <ArrowDownLeft size={24} />
-                  ) : (
-                    <ArrowUpRight size={24} />
-                  )}
-                </S.IconWrapper>
-                <S.HistoryInfo>
-                  <S.HistoryTitle>
-                    {item.title}
-                    {item.status === 'pending' && <Badge $isPrimary>동의 대기 중 (1/2)</Badge>}
-                  </S.HistoryTitle>
-                  <S.HistorySub>
-                    {item.user} · {item.time}
-                  </S.HistorySub>
-                </S.HistoryInfo>
-              </S.HistoryLeft>
+        {isLoading ? (
+          <S.HistorySub>거래 내역을 불러오는 중입니다.</S.HistorySub>
+        ) : filteredHistory.length ? (
+          <S.HistoryList>
+            {filteredHistory.map((item) => (
+              <S.HistoryCard key={item.id}>
+                <S.HistoryLeft>
+                  <S.IconWrapper $type={item.type}>
+                    {item.type === 'deposit' ? <ArrowDownLeft size={24} /> : <ArrowUpRight size={24} />}
+                  </S.IconWrapper>
+                  <S.HistoryInfo>
+                    <S.HistoryTitle>
+                      {item.title}
+                      {item.status === 'pending' && item.neededSign ? (
+                        <Badge $isPrimary>승인 대기 {item.neededSign}</Badge>
+                      ) : null}
+                    </S.HistoryTitle>
+                    <S.HistorySub>
+                      {item.user} · {item.time}
+                    </S.HistorySub>
+                  </S.HistoryInfo>
+                </S.HistoryLeft>
 
-              <S.HistoryRight>
-                <S.Amount $type={item.type as 'deposit' | 'withdraw'}>{item.amount}</S.Amount>
-                {item.status === 'pending' && <S.ActionBadge>동의하기</S.ActionBadge>}
-              </S.HistoryRight>
-            </S.HistoryCard>
-          ))}
-        </S.HistoryList>
+                <S.HistoryRight>
+                  <S.Amount $type={item.type}>{item.amount}</S.Amount>
+                  {item.status === 'pending' ? <S.ActionBadge>동의하기</S.ActionBadge> : null}
+                </S.HistoryRight>
+              </S.HistoryCard>
+            ))}
+          </S.HistoryList>
+        ) : (
+          <S.HistorySub>표시할 거래 내역이 없습니다.</S.HistorySub>
+        )}
       </Container>
     </CenteredPageWrapper>
   );

@@ -43,7 +43,7 @@ class TokenView(APIView):
         password = request.data.get('password')
         user = authenticate(request, username=username, password=password)
         if not user:
-            return _error("로그인 정보가 올바르지 않습니다.", "INVALID_CREDENTIALS", 401)
+            return _error("로그인 정보가 올바르지 않습니다.", "INVALID_CREDENTIALS", status.HTTP_401_UNAUTHORIZED)
         refresh = RefreshToken.for_user(user)
         return _success({
             "access_token": str(refresh.access_token),
@@ -59,7 +59,7 @@ class TokenView(APIView):
             refresh = RefreshToken(token_str)
             return _success({"access_token": str(refresh.access_token)}, "토큰 갱신 완료")
         except TokenError:
-            return _error("유효하지 않은 토큰입니다.", "INVALID_TOKEN", 401)
+            return _error("유효하지 않은 토큰입니다.", "INVALID_TOKEN", status.HTTP_401_UNAUTHORIZED)
 
     def delete(self, request):
         token_str = request.data.get('refresh_token') or request.COOKIES.get('connectree-refresh-token')
@@ -139,10 +139,10 @@ class OAuthLoginView(APIView):
     def get(self, _request, provider):
         config = OAUTH_CONFIG.get(provider)
         if not config:
-            return _error("지원하지 않는 provider입니다.", "INVALID_PROVIDER", 400)
+            return _error("지원하지 않는 provider입니다.", "INVALID_PROVIDER", status.HTTP_400_BAD_REQUEST)
 
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
-        redirect_uri = f"{base_url}/auth/oauth/{provider}/callback"
+        redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback/"
 
         import secrets
         state = secrets.token_urlsafe(16)
@@ -168,14 +168,14 @@ class OAuthCallbackView(APIView):
     def get(self, request, provider):
         config = OAUTH_CONFIG.get(provider)
         if not config:
-            return _error("지원하지 않는 provider입니다.", "INVALID_PROVIDER", 400)
+            return _error("지원하지 않는 provider입니다.", "INVALID_PROVIDER", status.HTTP_400_BAD_REQUEST)
 
         code = request.query_params.get('code')
         if not code:
-            return _error("인가 코드가 없습니다.", "MISSING_CODE", 400)
+            return _error("인가 코드가 없습니다.", "MISSING_CODE", status.HTTP_400_BAD_REQUEST)
 
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
-        redirect_uri = f"{base_url}/auth/oauth/{provider}/callback"
+        redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback/"
 
         token_resp = http_requests.post(config['token_url'], data={
             'code': code,
@@ -186,7 +186,7 @@ class OAuthCallbackView(APIView):
         })
         access_token = token_resp.json().get('access_token')
         if not access_token:
-            return _error("소셜 로그인에 실패했습니다.", "OAUTH_FAILED", 400)
+            return _error("소셜 로그인에 실패했습니다.", "OAUTH_FAILED", status.HTTP_400_BAD_REQUEST)
 
         userinfo = http_requests.get(
             config['userinfo_url'],
@@ -194,7 +194,7 @@ class OAuthCallbackView(APIView):
         ).json()
         email, nickname = config['parse'](userinfo)
         if not email:
-            return _error("이메일 정보를 가져올 수 없습니다.", "NO_EMAIL", 400)
+            return _error("이메일 정보를 가져올 수 없습니다.", "NO_EMAIL", status.HTTP_400_BAD_REQUEST)
 
         user, created = User.objects.get_or_create(
             email=email.lower(),
@@ -232,7 +232,7 @@ class UserMeView(APIView):
         if not password:
             return _error("비밀번호를 입력해주세요.", "MISSING_PASSWORD")
         if not request.user.check_password(password):
-            return _error("비밀번호가 올바르지 않습니다.", "INVALID_PASSWORD", 401)
+            return _error("비밀번호가 올바르지 않습니다.", "INVALID_PASSWORD", status.HTTP_401_UNAUTHORIZED)
         services.delete_user(user=request.user)
         return _success({"deleted": True}, "회원 탈퇴 완료")
 

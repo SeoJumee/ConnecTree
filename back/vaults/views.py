@@ -4,6 +4,7 @@ from rest_framework import status, permissions
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from connections.models import Connection
+from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
 
@@ -50,6 +51,7 @@ class VaultListView(APIView):
             )
         except Exception as e:
             return _error(str(e))
+
 
 class VaultDetailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -123,14 +125,25 @@ class TransactionApproveView(APIView):
         except Exception as e:
             return _error(str(e))
 
-class VaultTransactionListView(APIView):
+class TransactionViewSet(viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = serializers.AssetTransactionSerializer
 
-    def get(self, request, vault_id):
-        """금고별 트랜잭션 목록 조회"""
+    def list(self, request, vault_id=None):
+        """금고별 트랜잭션 목록 조회 (GET /vaults/{vault_id}/transactions/)"""
         try:
             transactions = selectors.get_transaction_list(vault_id=vault_id, user=request.user)
-            serializer = serializers.AssetTransactionSerializer(transactions, many=True)
+            serializer = self.get_serializer(transactions, many=True)
             return _success(data=serializer.data, message="트랜잭션 목록 조회 성공")
         except Exception as e:
-            return _error(str(e))
+            return _error(message=str(e))
+
+    def retrieve(self, request, pk=None, vault_id=None):
+        """특정 트랜잭션 상세 조회 (GET /vaults/{vault_id}/transactions/{pk}/)"""
+        try:
+            # pk가 tx_id 역할을 합니다.
+            transaction = selectors.get_transaction_detail(tx_id=pk, user=request.user)
+            serializer = self.get_serializer(transaction)
+            return _success(data=serializer.data, message="트랜잭션 상세 조회 성공")
+        except Exception as e:
+            return _error(message=str(e))

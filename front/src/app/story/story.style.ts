@@ -1,5 +1,27 @@
 import Link from 'next/link';
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
+
+const fadeInOverlay = keyframes`
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+`;
+
+const popInCard = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+`;
 
 export const Inner = styled.div`
   width: 100%;
@@ -382,6 +404,7 @@ export const ModalOverlay = styled.div`
   justify-content: center;
   z-index: 1200;
   padding: 1rem;
+  animation: ${fadeInOverlay} 0.22s ease-out;
 `;
 
 export const ModalCard = styled.div`
@@ -390,6 +413,7 @@ export const ModalCard = styled.div`
   background: #ffffff;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
   overflow: hidden;
+  animation: ${popInCard} 0.24s ease-out;
 `;
 
 export const ModalHeader = styled.div`
