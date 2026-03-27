@@ -6,7 +6,7 @@ import uuid as uuid_lib
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from ai.services.nft_summary_service import fill_value_token_ai_summary
 
 
@@ -17,7 +17,6 @@ from .models import (
     ContentMediaMapping,
     ContentPermission,
     ContentReadLog,
-    ContentRole,
     ContentStatus,
     ContentType,
     Media,
@@ -49,23 +48,35 @@ def create_content(*, author, data: dict) -> Content:
         )
 
     # DB 저장
-    is_capsule = data["type"] == ContentType.CAPSULE
-    status = ContentStatus.LOCKED if is_capsule else ContentStatus.ACTIVE
+    content_type = data["type"]
+    is_capsule = content_type == ContentType.CAPSULE
+    content_status = ContentStatus.LOCKED if is_capsule else ContentStatus.ACTIVE
+
+    # MESSAGE는 항상 SPECIFIC (수신자 지정 편지)
+    visibility = "SPECIFIC" if content_type == ContentType.MESSAGE else data.get("visibility", "PUBLIC")
 
     content = Content.objects.create(
         author=author,
-        type=data["type"],
+        type=content_type,
         title=data["title"],
         body_md=data.get("body_md", ""),
         cid="",
         open_at=data.get("open_at"),
-        status=status,
-        visibility=data.get("visibility", "PUBLIC"),
+        status=content_status,
+        visibility=visibility,
         connection_id=data.get("connection_id"),
         onchain_sync_status=SyncStatus.PENDING,
     )
 
-    # SPECIFIC 공개범위인 경우 허용 유저 등록
+    # 작성자를 OWNER로 등록
+    _upsert_user_permission(content=content, user_id=author.id, role="OWNER")
+
+    # MESSAGE 수신자 등록
+    for receiver_id in data.get("receiver_ids", []):
+        if str(receiver_id) != str(author.id):
+            _upsert_user_permission(content=content, user_id=receiver_id, role="RECEIVER")
+
+    # 추가 권한 유저 등록
     for perm in data.get("permissions", []):
         if str(perm["user_id"]) != str(author.id):
             _upsert_user_permission(content=content, user_id=perm["user_id"], role=perm["role"])
@@ -104,12 +115,6 @@ def update_content(*, content: Content, data: dict) -> Content:
     return content
 
 
-def delete_content(*, content: Content) -> None:
-    """소프트 삭제: status=DELETED."""
-    content.status = ContentStatus.DELETED
-    content.save(update_fields=["status"])
-
-
 def attach_media(*, content: Content, files: list, sort_orders: list) -> list:
     """파일 저장 후 Media + ContentMediaMapping 생성. SHA-256 해시 계산."""
     result = []
@@ -143,24 +148,21 @@ def remove_media(*, content: Content, media_id) -> None:
 
 
 def upsert_permissions(*, content: Content, permissions: list) -> list:
-    """권한 추가/덮어쓰기. 변경 후 merkle_root 재계산."""
+    """권한 추가/삭제. action='add'이면 upsert, 'remove'이면 삭제. 변경 후 merkle_root 재계산."""
     result = []
     for perm in permissions:
-        _upsert_user_permission(content=content, user_id=perm["user_id"], role=perm["role"])
-        result.append({"user_id": perm["user_id"], "role": perm["role"]})
+        action = perm.get("action", "add")
+        user_id = perm["user_id"]
+
+        if action == "remove":
+            ContentPermission.objects.filter(content=content, user_id=user_id).delete()
+            result.append({"user_id": user_id, "action": "remove"})
+        else:
+            _upsert_user_permission(content=content, user_id=user_id, role=perm["role"])
+            result.append({"user_id": user_id, "role": perm["role"], "action": "add"})
+
     recalculate_merkle_root(content=content)
     return result
-
-
-def remove_permission(*, content: Content, user_id) -> None:
-    """특정 사용자 권한 삭제. OWNER는 삭제 불가."""
-    perm = ContentPermission.objects.filter(content=content, user_id=user_id).first()
-    if not perm:
-        raise NotFound("해당 사용자의 권한을 찾을 수 없습니다.")
-    if perm.role == ContentRole.OWNER:
-        raise PermissionDenied("OWNER 권한은 삭제할 수 없습니다.")
-    perm.delete()
-    recalculate_merkle_root(content=content)
 
 
 def upsert_read_log(*, user, content: Content) -> ContentReadLog:

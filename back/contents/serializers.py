@@ -132,7 +132,8 @@ class UpcomingCapsuleSerializer(serializers.ModelSerializer):
 
 class PermissionInputSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
-    role = serializers.ChoiceField(choices=ContentRole.choices)
+    role = serializers.ChoiceField(choices=ContentRole.choices, required=False, default=ContentRole.VIEWER)
+    action = serializers.ChoiceField(choices=["add", "remove"], default="add")
 
 
 class ContentCreateSerializer(serializers.Serializer):
@@ -142,6 +143,7 @@ class ContentCreateSerializer(serializers.Serializer):
     visibility = serializers.ChoiceField(choices=ContentVisibility.choices, default=ContentVisibility.PUBLIC)
     connection_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     open_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    receiver_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
     permissions = PermissionInputSerializer(many=True, required=False, default=list)
     wallet_address = serializers.CharField(required=False, allow_null=True, default=None)
     wallet_signature = serializers.CharField(required=False, allow_null=True, default=None)
@@ -154,6 +156,8 @@ class ContentCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
+        if attrs.get("type") == ContentType.MESSAGE and not attrs.get("receiver_ids"):
+            raise serializers.ValidationError({"receiver_ids": "MESSAGE 타입은 수신자(receiver_ids)가 필수입니다."})
         if attrs.get("type") == ContentType.CAPSULE and not attrs.get("open_at"):
             raise serializers.ValidationError({"open_at": "CAPSULE 타입은 open_at이 필수입니다."})
         if attrs.get("visibility") == ContentVisibility.RELATIONSHIP and not attrs.get("connection_id"):
