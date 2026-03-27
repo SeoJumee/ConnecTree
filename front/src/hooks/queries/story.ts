@@ -19,6 +19,30 @@ export const useStoryDetailQuery = (id: string) =>
     enabled: Boolean(id),
   });
 
+export const useStoryPreviewDetailsQuery = (ids: string[]) => {
+  const detailQueries = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['content', id],
+      queryFn: () => contentService.getById(id),
+      enabled: Boolean(id),
+      staleTime: 60_000,
+    })),
+  });
+
+  const itemsById = ids.reduce<Record<string, (typeof detailQueries)[number]['data']>>(
+    (acc, id, index) => {
+      acc[id] = detailQueries[index]?.data;
+      return acc;
+    },
+    {},
+  );
+
+  return {
+    itemsById,
+    isLoading: detailQueries.some((query) => query.isLoading),
+  };
+};
+
 export const useCreateContentMutation = () => {
   const queryClient = useQueryClient();
 

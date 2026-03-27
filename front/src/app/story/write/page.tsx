@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Suspense, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { isAxiosError } from 'axios';
@@ -75,25 +75,25 @@ const toolbarActions = [
   { label: 'H2', syntax: '## ', icon: Heading2 },
   { label: 'H3', syntax: '### ', icon: Heading3 },
   { label: 'H4', syntax: '#### ', icon: Heading4 },
-  { label: 'Bold', syntax: '**굵은 텍스트**', icon: Bold },
-  { label: 'Italic', syntax: '_기울인 텍스트_', icon: Italic },
+  { label: 'Bold', syntax: '**강조 텍스트**', icon: Bold },
+  { label: 'Italic', syntax: '_기울임 텍스트_', icon: Italic },
   { label: 'Strike', syntax: '~~취소선 텍스트~~', icon: Strikethrough },
   { label: 'List', syntax: '- 목록 항목', icon: List },
   { label: 'Quote', syntax: '> 인용문', icon: Quote },
   { label: 'Link', syntax: '[링크 텍스트](https://example.com)', icon: Link2 },
   {
     label: 'Image',
-    syntax: '![이미지 설명|320x180](https://example.com/image.jpg)',
+    syntax: '![?대?吏 ?ㅻ챸|320x180](https://example.com/image.jpg)',
     icon: ImageIcon,
   },
   { label: 'Divider', syntax: '---', icon: Minus },
-  { label: 'Code', syntax: '`코드`', icon: Code2 },
+  { label: 'Code', syntax: '`肄붾뱶`', icon: Code2 },
 ] as const;
 
 const toolbarGroupBreaks = new Set([4, 7, 9, 11]);
 
 const buildImageMeta = (alt: string, width: string, height: string) => {
-  const metaParts = [alt.trim() || '이미지'];
+  const metaParts = [alt.trim() || '?대?吏'];
 
   if (width.trim() && height.trim()) {
     metaParts.push(`${width.trim()}x${height.trim()}`);
@@ -154,22 +154,22 @@ const getSubmitErrorMessage = (error: unknown, stage: 'create' | 'upload' | 'fin
 
     if (status === 504) {
       if (stage === 'create') {
-        return '등록 요청이 오래 걸리고 있습니다. 서버 처리 시간을 확인해 주세요.';
+        return '?깅줉 ?붿껌???ㅻ옒 嫄몃━怨??덉뒿?덈떎. ?쒕쾭 泥섎━ ?쒓컙???뺤씤??二쇱꽭??';
       }
 
       if (stage === 'upload') {
-        return '이미지 업로드 단계에서 시간이 초과됐습니다. 이미지 용량을 줄여서 다시 시도해 주세요.';
+        return '?대?吏 ?낅줈???④퀎?먯꽌 ?쒓컙??珥덇낵?먯뒿?덈떎. ?대?吏 ?⑸웾??以꾩뿬???ㅼ떆 ?쒕룄??二쇱꽭??';
       }
 
-      return '글은 생성됐지만 후속 저장 중 시간이 초과됐습니다.';
+      return '湲? ?앹꽦?먯?留??꾩냽 ???以??쒓컙??珥덇낵?먯뒿?덈떎.';
     }
 
     if (status) {
-      return `등록 중 오류가 발생했습니다. (${status})`;
+      return `?깅줉 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎. (${status})`;
     }
   }
 
-  return '이야기 등록에 실패했습니다.';
+  return '?댁빞湲??깅줉???ㅽ뙣?덉뒿?덈떎.';
 };
 
 const toContentType = (mode: WriteMode): ContentType => {
@@ -332,7 +332,7 @@ const StoryWriteContent = () => {
   const currentConnectionMembersQuery = useConnectionMembersQuery(effectiveConnectionId);
 
   const currentConnectionName =
-    connections.find((connection) => connection.id === effectiveConnectionId)?.name ?? '모임';
+    connections.find((connection) => connection.id === effectiveConnectionId)?.name ?? '紐⑥엫';
 
   const allSelectableMembers = useMemo(
     () =>
@@ -512,7 +512,7 @@ const StoryWriteContent = () => {
     }
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
-      toast.error('이미지 파일만 선택할 수 있습니다.');
+      toast.error('?대?吏 ?뚯씪留??좏깮?????덉뒿?덈떎.');
       return;
     }
 
@@ -537,7 +537,7 @@ const StoryWriteContent = () => {
 
   const confirmImageInsert = () => {
     if (!selectedImageFile || !selectedImagePreviewUrl) {
-      toast.error('업로드할 이미지를 선택해 주세요.');
+      toast.error('?낅줈?쒗븷 ?대?吏瑜??좏깮??二쇱꽭??');
       return;
     }
 
@@ -588,7 +588,7 @@ const StoryWriteContent = () => {
     const trimmedTitle = title.trim();
 
     if (!trimmedTitle) {
-      toast.error('제목을 입력해 주세요.');
+      toast.error('?쒕ぉ???낅젰??二쇱꽭??');
       return;
     }
 
@@ -596,7 +596,7 @@ const StoryWriteContent = () => {
       (isMessageMode || isCapsuleMode || visibilityMode === 'partial') &&
       selectedMemberIds.length === 0
     ) {
-      toast.error('대상을 한 명 이상 선택해 주세요.');
+      toast.error('??곸쓣 ??紐??댁긽 ?좏깮??二쇱꽭??');
       return;
     }
 
@@ -631,7 +631,7 @@ const StoryWriteContent = () => {
     );
 
     if (totalUploadSize > MAX_TOTAL_UPLOAD_SIZE) {
-      toast.error('첨부 이미지 총합은 25MB 이하로 맞춰 주세요.');
+      toast.error('泥⑤? ?대?吏 珥앺빀? 25MB ?댄븯濡?留욎떠 二쇱꽭??');
       return;
     }
 
@@ -697,11 +697,11 @@ const StoryWriteContent = () => {
       ]);
 
       toast.success(isEditMode ? '게시글을 수정했습니다.' : '이야기가 등록되었습니다.');
-      router.replace('/story');
+      router.replace(isEditMode ? `/story/${contentId}` : '/story');
       router.refresh();
     } catch (error) {
       if (createdId && failedStage !== 'create') {
-        toast.warn('글은 생성됐지만 일부 후속 저장이 완료되지 않았습니다. 목록으로 이동합니다.');
+        toast.warn('湲? ?앹꽦?먯?留??쇰? ?꾩냽 ??μ씠 ?꾨즺?섏? ?딆븯?듬땲?? 紐⑸줉?쇰줈 ?대룞?⑸땲??');
         router.replace('/story');
         router.refresh();
         return;
@@ -731,7 +731,7 @@ const StoryWriteContent = () => {
                 <button
                   type="button"
                   onClick={() => toggleMember(member.userId)}
-                  aria-label={`${member.nickname} 선택 해제`}
+                  aria-label={`${member.nickname} ?좏깮 ?댁젣`}
                 >
                   <X size={16} strokeWidth={2.5} />
                 </button>
@@ -777,7 +777,7 @@ const StoryWriteContent = () => {
               );
             })
           ) : (
-            <S.MemberEmptyState>검색 결과가 없습니다.</S.MemberEmptyState>
+            <S.MemberEmptyState>寃??寃곌낵媛 ?놁뒿?덈떎.</S.MemberEmptyState>
           )}
         </S.MemberListPanel>
       ) : null}
@@ -796,34 +796,34 @@ const StoryWriteContent = () => {
           {isCapsuleMode ? (
             <S.CapsuleMetaSection>
               <S.CapsuleMetaRow>
-                <S.CapsuleMetaLabel>공개 날짜</S.CapsuleMetaLabel>
+                <S.CapsuleMetaLabel>怨듦컻 ?좎쭨</S.CapsuleMetaLabel>
                 <S.DateField>
                   <CalendarDays size={18} strokeWidth={2} />
                   <S.DateInput
                     type="date"
                     value={releaseDate}
                     onChange={(event) => setReleaseDate(event.target.value)}
-                    aria-label="공개 날짜"
+                    aria-label="怨듦컻 ?좎쭨"
                   />
                 </S.DateField>
               </S.CapsuleMetaRow>
 
               <S.CapsuleMetaRow>
-                <S.CapsuleMetaLabel>받는 사람</S.CapsuleMetaLabel>
+                <S.CapsuleMetaLabel>諛쏅뒗 ?щ엺</S.CapsuleMetaLabel>
                 <S.CapsuleRecipientField>{renderRecipientSelector()}</S.CapsuleRecipientField>
               </S.CapsuleMetaRow>
             </S.CapsuleMetaSection>
           ) : isMessageMode ? (
             <S.CapsuleMetaSection>
               <S.CapsuleMetaRow>
-                <S.CapsuleMetaLabel>받는 사람</S.CapsuleMetaLabel>
+                <S.CapsuleMetaLabel>諛쏅뒗 ?щ엺</S.CapsuleMetaLabel>
                 <S.CapsuleRecipientField>{renderRecipientSelector()}</S.CapsuleRecipientField>
               </S.CapsuleMetaRow>
             </S.CapsuleMetaSection>
           ) : (
             <S.VisibilitySection>
               <S.VisibilityRow>
-                <S.VisibilityLabel>공개 범위</S.VisibilityLabel>
+                <S.VisibilityLabel>怨듦컻 踰붿쐞</S.VisibilityLabel>
                 <S.VisibilityChipGroup>
                   {visibilityOptions.map((option) => (
                     <S.VisibilityChip
@@ -841,7 +841,7 @@ const StoryWriteContent = () => {
               {visibilityMode === 'partial' ? (
                 <S.PartialSharePanel>
                   <S.PartialSection>
-                    <S.PartialSectionTitle>그룹으로 선택</S.PartialSectionTitle>
+                    <S.PartialSectionTitle>洹몃９?쇰줈 ?좏깮</S.PartialSectionTitle>
                     <S.GroupChipGroup>
                       {connections.map((connection) => (
                         <S.GroupChip
@@ -873,14 +873,14 @@ const StoryWriteContent = () => {
                   $active={activeTab === 'edit'}
                   onClick={() => setActiveTab('edit')}
                 >
-                  편집
+                  ?몄쭛
                 </S.TabButton>
                 <S.TabButton
                   type="button"
                   $active={activeTab === 'preview'}
                   onClick={() => setActiveTab('preview')}
                 >
-                  미리보기
+                  誘몃━蹂닿린
                 </S.TabButton>
               </S.TabRow>
               <S.ToolbarBox>
@@ -905,12 +905,12 @@ const StoryWriteContent = () => {
             {activeTab === 'edit' ? (
               <S.BodyArea>
                 <S.TitleRow>
-                  <S.TitleLabel>제목</S.TitleLabel>
+                  <S.TitleLabel>?쒕ぉ</S.TitleLabel>
                   <S.TitleInput
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
-                    placeholder="제목을 입력해 주세요"
-                    aria-label="제목"
+                    placeholder="제목을 입력해 주세요."
+                    aria-label="?쒕ぉ"
                   />
                 </S.TitleRow>
 
@@ -931,8 +931,8 @@ const StoryWriteContent = () => {
                         ref={textareaRef}
                         value={content}
                         onChange={(event) => setContent(event.target.value)}
-                        placeholder="본문을 Markdown으로 작성해 주세요."
-                        aria-label="본문"
+                        placeholder="蹂몃Ц??Markdown?쇰줈 ?묒꽦??二쇱꽭??"
+                        aria-label="蹂몃Ц"
                         spellCheck={false}
                       />
                     </S.EditorScrollArea>
@@ -943,7 +943,7 @@ const StoryWriteContent = () => {
               <S.PreviewBodyArea>
                 <S.PreviewOnlyPanel
                   dangerouslySetInnerHTML={{
-                    __html: previewHtml || '<p>미리보기 내용이 여기에 표시됩니다.</p>',
+                    __html: previewHtml || '<p>誘몃━蹂닿린 ?댁슜???ш린???쒖떆?⑸땲??</p>',
                   }}
                 />
               </S.PreviewBodyArea>
@@ -983,7 +983,7 @@ const StoryWriteContent = () => {
                 }}
               >
                 <S.ImageDialogHeader>
-                  <S.ImageDialogTitle>이미지 추가</S.ImageDialogTitle>
+                  <S.ImageDialogTitle>?대?吏 異붽?</S.ImageDialogTitle>
                   <S.ImageDialogClose type="button" onClick={closeImageDialog}>
                     <X size={18} strokeWidth={2.2} />
                   </S.ImageDialogClose>
@@ -996,28 +996,28 @@ const StoryWriteContent = () => {
                   {selectedImagePreviewUrl ? (
                     <S.ImageDropPreview
                       src={selectedImagePreviewUrl}
-                      alt={imageAlt || '미리보기'}
+                      alt={imageAlt || '誘몃━蹂닿린'}
                     />
                   ) : (
                     <>
                       <ImageIcon size={28} strokeWidth={1.8} />
-                      <strong>이미지를 올려놓거나 선택하세요.</strong>
-                      <span>클릭해서 파일을 고르거나 드래그 앤 드롭할 수 있습니다.</span>
+                      <strong>?대?吏瑜??щ젮?볤굅???좏깮?섏꽭??</strong>
+                      <span>?대┃?댁꽌 ?뚯씪??怨좊Ⅴ嫄곕굹 ?쒕옒洹????쒕∼?????덉뒿?덈떎.</span>
                     </>
                   )}
                 </S.ImageDropZone>
 
                 <S.ImageFieldGrid>
                   <S.ImageField>
-                    <S.ImageFieldLabel>설명</S.ImageFieldLabel>
+                    <S.ImageFieldLabel>?ㅻ챸</S.ImageFieldLabel>
                     <S.ImageFieldInput
                       value={imageAlt}
                       onChange={(event) => setImageAlt(event.target.value)}
-                      placeholder="이미지 설명"
+                      placeholder="?대?吏 ?ㅻ챸"
                     />
                   </S.ImageField>
                   <S.ImageField>
-                    <S.ImageFieldLabel>너비</S.ImageFieldLabel>
+                    <S.ImageFieldLabel>?덈퉬</S.ImageFieldLabel>
                     <S.ImageFieldInput
                       inputMode="numeric"
                       value={imageWidth}
@@ -1026,7 +1026,7 @@ const StoryWriteContent = () => {
                     />
                   </S.ImageField>
                   <S.ImageField>
-                    <S.ImageFieldLabel>높이</S.ImageFieldLabel>
+                    <S.ImageFieldLabel>?믪씠</S.ImageFieldLabel>
                     <S.ImageFieldInput
                       inputMode="numeric"
                       value={imageHeight}
@@ -1037,17 +1037,17 @@ const StoryWriteContent = () => {
                 </S.ImageFieldGrid>
 
                 <S.ImageDialogHint>
-                  본문에는 `![설명|320x180](이미지URL)` 형식으로 들어가고 저장 시 업로드 URL로
-                  교체됩니다.
+                  蹂몃Ц?먮뒗 `![?ㅻ챸|320x180](?대?吏URL)` ?뺤떇?쇰줈 ?ㅼ뼱媛怨???????낅줈??URL濡?
+                  援먯껜?⑸땲??
                 </S.ImageDialogHint>
-                <S.ImageDialogHint>지원 포맷: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
+                <S.ImageDialogHint>吏???щ㎎: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
 
                 <S.ImageDialogActions>
                   <S.ImageDialogSecondary type="button" onClick={closeImageDialog}>
-                    취소
+                    痍⑥냼
                   </S.ImageDialogSecondary>
                   <S.ImageDialogPrimary type="button" onClick={confirmImageInsert}>
-                    본문에 추가
+                    蹂몃Ц??異붽?
                   </S.ImageDialogPrimary>
                 </S.ImageDialogActions>
               </S.ImageDialog>
@@ -1056,12 +1056,15 @@ const StoryWriteContent = () => {
 
           {activeTab === 'edit' ? (
             <S.Hint>
-              <span>*</span> 엔터키 / 스페이스바를 두 번 작성해야 줄바꿈이 됩니다.
+              <span>*</span> ?뷀꽣??/ ?ㅽ럹?댁뒪諛붾? ??踰??묒꽦?댁빞 以꾨컮轅덉씠 ?⑸땲??
             </S.Hint>
           ) : null}
 
           <S.Footer>
-            <S.CancelButton type="button" onClick={() => router.push('/story')}>
+            <S.CancelButton
+              type="button"
+              onClick={() => router.push(isEditMode && editContentId ? `/story/${editContentId}` : '/story')}
+            >
               취소하기
             </S.CancelButton>
             <S.SubmitButton
@@ -1069,7 +1072,7 @@ const StoryWriteContent = () => {
               onClick={handleSubmit}
               disabled={createContentMutation.isPending || isSubmitting || isEditStoryLoading}
             >
-              {isSubmitting ? '저장 중...' : isEditMode ? '수정하기' : '등록하기'}
+              {isSubmitting ? '???以?..' : isEditMode ? '?섏젙?섍린' : '?깅줉?섍린'}
             </S.SubmitButton>
           </S.Footer>
         </S.Shell>
