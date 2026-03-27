@@ -12,7 +12,6 @@ class VaultMemberSerializer(serializers.ModelSerializer):
         fields = ['id', 'user', 'username', 'nickname', 'role', 'joined_at']
 
 class VaultSerializer(serializers.ModelSerializer):
-    # 프론트엔드 AccountData 인터페이스 대응
     groupName = serializers.CharField(source='connection.name', read_only=True)
     title = serializers.CharField(source='vault_name', read_only=True)
     balance = serializers.SerializerMethodField()
@@ -50,7 +49,7 @@ class VaultSerializer(serializers.ModelSerializer):
             return "기간형"
         return "자유형"
 
-    def get_progress_rate(self, obj):
+    def get_progressRate(self, obj):
         # 1. 목표 금액형 진행률 계산
         if obj.target_amount and obj.target_amount > 0:
             balance = obj.asset.balance if obj.asset else 0
@@ -72,6 +71,7 @@ class VaultSerializer(serializers.ModelSerializer):
         
         # 3. 자유형
         return 0.0
+
 
 class VaultCreateInputSerializer(serializers.Serializer):
     connection_id = serializers.UUIDField()

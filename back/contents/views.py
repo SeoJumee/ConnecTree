@@ -78,6 +78,9 @@ class ContentViewSet(viewsets.ViewSet):
         services.delete_content(content=content)
         return _success({"deleted": True}, "삭제 완료")
 
+    ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+    ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+
     @action(detail=True, methods=["post"], url_path="media")
     def media_upload(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
@@ -86,6 +89,15 @@ class ContentViewSet(viewsets.ViewSet):
         files = request.FILES.getlist("files")
         if not files:
             return _error("업로드할 파일이 없습니다.", "NO_FILE")
+
+        import os
+        for f in files:
+            ext = os.path.splitext(f.name)[1].lower()
+            if f.content_type not in self.ALLOWED_MIME_TYPES or ext not in self.ALLOWED_EXTENSIONS:
+                return _error(
+                    f"'{f.name}'은(는) 허용되지 않는 파일 형식입니다. JPEG, PNG, GIF, WEBP만 업로드할 수 있습니다.",
+                    "INVALID_FILE_TYPE",
+                )
 
         raw_orders = request.data.getlist("sort_order")
         sort_orders = [int(o) for o in raw_orders] if raw_orders else []
