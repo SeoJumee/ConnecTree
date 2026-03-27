@@ -229,9 +229,10 @@ export const CardList = styled.div`
   gap: 1.2rem;
 `;
 
-export const StoryCard = styled.article`
+export const StoryCard = styled.article<{ $hasThumbnail?: boolean }>`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 136px;
+  grid-template-columns: ${({ $hasThumbnail }) =>
+    $hasThumbnail ? 'minmax(0, 1fr) 136px' : 'minmax(0, 1fr)'};
   gap: 1.2rem;
   padding: 1.5rem;
   border-radius: 2rem;
@@ -308,7 +309,6 @@ export const StoryTitle = styled.h2`
   font-size: 1.25rem;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
 `;
 
