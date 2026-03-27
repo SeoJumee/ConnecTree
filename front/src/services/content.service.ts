@@ -65,7 +65,7 @@ const normalizeContentDetail = (content: ContentDetailResponse): ContentDetail =
     nickname: permission.nickname,
     role: permission.role,
   })),
-  voice_url: toAbsoluteUrl(content.voice_url),
+  voice_url: toAbsoluteUrl(content.voice_url ?? null),
   has_tts: content.has_tts ?? false,
 });
 
