@@ -128,9 +128,7 @@ const VoiceLearnPage = () => {
       updateSentenceStatus(target.sectionIdx, target.sentenceIdx, 'recorded');
       setIsPlaybackPaused(false);
       setCurrentlyPlaying((prev) =>
-        prev &&
-        prev.sectionIdx === target.sectionIdx &&
-        prev.sentenceIdx === target.sentenceIdx
+        prev && prev.sectionIdx === target.sectionIdx && prev.sentenceIdx === target.sentenceIdx
           ? null
           : prev,
       );
@@ -164,7 +162,7 @@ const VoiceLearnPage = () => {
       updateSentenceStatus(currentlyPlaying.sectionIdx, currentlyPlaying.sentenceIdx, 'playing');
     } catch {
       resetPlayingState(currentlyPlaying);
-      toast.error('?뱀쓬???뚯꽦???ъ깮?????놁뒿?덈떎.');
+      toast.error('녹음된 음성을 재생할 수 없습니다.');
     }
   }, [currentlyPlaying, resetPlayingState, updateSentenceStatus]);
 
@@ -311,7 +309,10 @@ const VoiceLearnPage = () => {
       revokeAudioUrl(sentence.audioUrl);
     }
 
-    if (currentlyPlaying?.sectionIdx === sectionIdx && currentlyPlaying?.sentenceIdx === sentenceIdx) {
+    if (
+      currentlyPlaying?.sectionIdx === sectionIdx &&
+      currentlyPlaying?.sentenceIdx === sentenceIdx
+    ) {
       stopPlayback();
     }
 
@@ -352,7 +353,9 @@ const VoiceLearnPage = () => {
         </S.BackButton>
 
         <S.PageTitle>내 목소리 학습하기</S.PageTitle>
-        <S.PageDescription>문장을 하나씩 읽고 녹음해 학습용 음성 샘플을 준비합니다.</S.PageDescription>
+        <S.PageDescription>
+          문장을 하나씩 읽고 녹음해 학습용 음성 샘플을 준비합니다.
+        </S.PageDescription>
 
         <S.ProgressWrapper>
           <S.ProgressBarTrack>
@@ -391,7 +394,9 @@ const VoiceLearnPage = () => {
                       )}
                       <S.SentenceText>{sentence.text}</S.SentenceText>
                       {isThisRecording && (
-                        <S.SentenceMeta>녹음 중 {formatDuration(recordingElapsedSeconds)}</S.SentenceMeta>
+                        <S.SentenceMeta>
+                          녹음 중 {formatDuration(recordingElapsedSeconds)}
+                        </S.SentenceMeta>
                       )}
                     </S.SentenceLeft>
 
@@ -449,7 +454,9 @@ const VoiceLearnPage = () => {
         ))}
 
         <S.BottomBar>
-          <S.CancelButton onClick={() => setShowExitModal(true)}>저장하지 않고 나가기</S.CancelButton>
+          <S.CancelButton onClick={() => setShowExitModal(true)}>
+            저장하지 않고 나가기
+          </S.CancelButton>
           <S.CompleteButton $isActive={isComplete} onClick={handleComplete}>
             학습 완료
           </S.CompleteButton>

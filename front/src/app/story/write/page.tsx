@@ -37,7 +37,13 @@ import {
 import { renderMarkdown } from '@/lib/markdown';
 import { contentService } from '@/services/content.service';
 import type { ConnectionMember } from '@/types/connection';
-import type { ContentDetail, ContentPermission, ContentRole, ContentType, ContentVisibility } from '@/types/content';
+import type {
+  ContentDetail,
+  ContentPermission,
+  ContentRole,
+  ContentType,
+  ContentVisibility,
+} from '@/types/content';
 import { writeOptionMap, type WriteMode } from '../writeOptions';
 import * as S from './write.style';
 
@@ -165,7 +171,7 @@ const getSubmitErrorMessage = (error: unknown, stage: 'create' | 'upload' | 'fin
     }
 
     if (status) {
-      return `?깅줉 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎. (${status})`;
+      return `등록 중 오류가 발생했습니다. (${status})`;
     }
   }
 
@@ -512,7 +518,7 @@ const StoryWriteContent = () => {
     }
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
-      toast.error('?대?吏 ?뚯씪留??좏깮?????덉뒿?덈떎.');
+      toast.error('이미지 파일만 선택할 수 있습니다.');
       return;
     }
 
@@ -537,7 +543,7 @@ const StoryWriteContent = () => {
 
   const confirmImageInsert = () => {
     if (!selectedImageFile || !selectedImagePreviewUrl) {
-      toast.error('?낅줈?쒗븷 ?대?吏瑜??좏깮??二쇱꽭??');
+      toast.error('업로드할 이미지를 선택해 주세요');
       return;
     }
 
@@ -640,23 +646,24 @@ const StoryWriteContent = () => {
     let failedStage: 'create' | 'upload' | 'finalize' = 'create';
 
     try {
-      const contentId = isEditMode && editContentId
-        ? editContentId
-        : String(
-            (
-              await createContentMutation.mutateAsync({
-                type: toContentType(selectedMode),
-                title: trimmedTitle,
-                body_md: '',
-                visibility: toVisibility(selectedMode, visibilityMode),
-                connection_id:
-                  !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
-                    ? effectiveConnectionId
-                    : null,
-                open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
-              })
-            ).id,
-          );
+      const contentId =
+        isEditMode && editContentId
+          ? editContentId
+          : String(
+              (
+                await createContentMutation.mutateAsync({
+                  type: toContentType(selectedMode),
+                  title: trimmedTitle,
+                  body_md: '',
+                  visibility: toVisibility(selectedMode, visibilityMode),
+                  connection_id:
+                    !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
+                      ? effectiveConnectionId
+                      : null,
+                  open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+                })
+              ).id,
+            );
 
       if (!isEditMode) {
         createdId = contentId;
@@ -701,7 +708,9 @@ const StoryWriteContent = () => {
       router.refresh();
     } catch (error) {
       if (createdId && failedStage !== 'create') {
-        toast.warn('湲? ?앹꽦?먯?留??쇰? ?꾩냽 ??μ씠 ?꾨즺?섏? ?딆븯?듬땲?? 紐⑸줉?쇰줈 ?대룞?⑸땲??');
+        toast.warn(
+          '글은 생성되었지만 일부 이미지 전송이 완료되지 않았습니다. 목록으로 이동합니다.',
+        );
         router.replace('/story');
         router.refresh();
         return;
@@ -943,7 +952,7 @@ const StoryWriteContent = () => {
               <S.PreviewBodyArea>
                 <S.PreviewOnlyPanel
                   dangerouslySetInnerHTML={{
-                    __html: previewHtml || '<p>미리보기 ?댁슜???ш린???쒖떆?⑸땲??</p>',
+                    __html: previewHtml || '<p>미리보기 내용이 여기에 표시됩니다.</p>',
                   }}
                 />
               </S.PreviewBodyArea>
@@ -1037,8 +1046,8 @@ const StoryWriteContent = () => {
                 </S.ImageFieldGrid>
 
                 <S.ImageDialogHint>
-                  본문?먮뒗 `![?ㅻ챸|320x180](?대?吏URL)` ?뺤떇?쇰줈 ?ㅼ뼱媛怨???????낅줈??URL濡?
-                  援먯껜?⑸땲??
+                  본문에는 `![설명|320x180](이미지URL)` 형식으로 들어가고 저장 시 업로드 URL로
+                  교체됩니다.
                 </S.ImageDialogHint>
                 <S.ImageDialogHint>지원 형식: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
 
@@ -1047,7 +1056,7 @@ const StoryWriteContent = () => {
                     취소
                   </S.ImageDialogSecondary>
                   <S.ImageDialogPrimary type="button" onClick={confirmImageInsert}>
-                    본문??異붽?
+                    본문에 추가
                   </S.ImageDialogPrimary>
                 </S.ImageDialogActions>
               </S.ImageDialog>
@@ -1063,7 +1072,9 @@ const StoryWriteContent = () => {
           <S.Footer>
             <S.CancelButton
               type="button"
-              onClick={() => router.push(isEditMode && editContentId ? `/story/${editContentId}` : '/story')}
+              onClick={() =>
+                router.push(isEditMode && editContentId ? `/story/${editContentId}` : '/story')
+              }
             >
               취소하기
             </S.CancelButton>
