@@ -6,7 +6,7 @@ import { formatCurrency, getDDay, STATUS_MAP, TYPE_NAME_MAP } from '@/utils/wall
 
 interface WorthCardProps {
   account: {
-    id: number;
+    id: string | number;
     type: 'AMOUNT' | 'DATE' | 'FREE';
     groupName: string;
     title: string;

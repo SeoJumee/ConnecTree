@@ -212,6 +212,19 @@ export const SearchBox = styled.div`
   padding: 8px 12px;
   gap: 8px;
   color: #9ca3af;
+
+  input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    background: transparent;
+    color: #111827;
+
+    &::placeholder {
+      color: #9ca3af;
+    }
+  }
 `;
 
 export const SelectedMemberChip = styled.span`
@@ -224,12 +237,38 @@ export const SelectedMemberChip = styled.span`
   display: flex;
   align-items: center;
   gap: 4px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+  }
+`;
+
+export const SelectedMemberList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 `;
 
 export const MemberList = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
+`;
+
+export const EmptyState = styled.div`
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #94a3b8;
+  border: 1px dashed #dbe4ee;
+  border-radius: 12px;
 `;
 
 export const MemberItem = styled.div<{ $selected: boolean }>`
@@ -297,4 +336,9 @@ export const SubmitButton = styled.button`
   color: white;
   font-weight: 700;
   cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #a8c6a0;
+  }
 `;

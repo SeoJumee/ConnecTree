@@ -1,0 +1,28 @@
+import axios, { type AxiosError } from 'axios';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
+
+import { vaultService } from '@/services/vault.service';
+import type { ApiResponse } from '@/types/common';
+import type { VaultCreatePayload } from '@/types/vault';
+
+export const VAULTS_QUERY_KEY = ['vaults'];
+
+export const useCreateVaultMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: VaultCreatePayload) => vaultService.create(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });
+      toast.success('금고가 성공적으로 생성되었습니다.');
+    },
+    onError: (error: AxiosError<ApiResponse<null>> | Error) => {
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message || '금고 생성에 실패했습니다.'
+        : error.message;
+
+      toast.error(errorMessage);
+    },
+  });
+};
