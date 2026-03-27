@@ -35,7 +35,6 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env.bool('DEBUG', default=False)
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
@@ -48,6 +47,8 @@ INSTALLED_APPS = [
     'vaults',
     'voices',
     'wallets',
+    'ai',
+    'relayer',
 
     'drf_spectacular',
     'rest_framework',
@@ -66,8 +67,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'ai',
-    'relayer',
 ]
 
 SITE_ID = 1
@@ -216,8 +215,16 @@ SOCIALACCOUNT_PROVIDERS = {
             'client_id': env('GOOGLE_CLIENT_ID', default=''),
             'secret': env('GOOGLE_CLIENT_SECRET', default=''),
         },
-        'SCOPE': ['profile', 'email'],
-        'AUTH_PARAMS': {'access_type': 'online'},
+        'SCOPE': [
+            'profile',
+            'email',
+            'openid',
+            'https://www.googleapis.com/auth/calendar.readonly',
+        ],
+        'AUTH_PARAMS': {
+            'access_type': 'offline',
+            'prompt': 'consent',
+        },
     },
 }
 
@@ -285,3 +292,12 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': 60.0,
     },
 }
+
+# ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
+AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='').rstrip('/')
+AI_INFERENCE_TIMEOUT = env.int('AI_INFERENCE_TIMEOUT', default=60)
+
+AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')
+AI_OPENING_ADAPTER_PATH = env('AI_OPENING_ADAPTER_PATH', default='')
+AI_OPENING_USE_BF16 = env.bool('AI_OPENING_USE_BF16', default=False)
+AI_OPENING_TIMEOUT = env.int('AI_OPENING_TIMEOUT', default=120)

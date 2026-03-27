@@ -9,7 +9,9 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 import requests as http_requests
 from rest_framework import status
-
+from datetime import timedelta
+from django.utils import timezone
+from .models import SocialToken
 from . import selectors, services
 from .serializers import (
     UserProfileSerializer,
@@ -130,10 +132,10 @@ class OAuthLoginView(APIView):
     permission_classes = [AllowAny]
 
     AUTHORIZE_URLS = {
-        'google': 'https://accounts.google.com/o/oauth2/auth',
+        'google': 'https://accounts.google.com/o/oauth2/v2/auth',
     }
     SCOPES = {
-        'google': 'email profile',
+        'google': 'openid email profile https://www.googleapis.com/auth/calendar.readonly',
     }
 
     def get(self, _request, provider):
@@ -152,6 +154,9 @@ class OAuthLoginView(APIView):
             'redirect_uri': redirect_uri,
             'response_type': 'code',
             'state': state,
+            'access_type': 'offline',
+            'prompt': 'consent',
+            'include_granted_scopes': 'true',
         }
         scope = self.SCOPES.get(provider)
         if scope:
@@ -177,21 +182,32 @@ class OAuthCallbackView(APIView):
         base_url = getattr(settings, 'BASE_URL', 'http://localhost:8000')
         redirect_uri = f"{base_url}/api/v1/auth/oauth/{provider}/callback/"
 
-        token_resp = http_requests.post(config['token_url'], data={
-            'code': code,
-            'client_id': config['client_id'](),
-            'client_secret': config['client_secret'](),
-            'redirect_uri': redirect_uri,
-            'grant_type': 'authorization_code',
-        })
-        access_token = token_resp.json().get('access_token')
-        if not access_token:
-            return _error("소셜 로그인에 실패했습니다.", "OAUTH_FAILED", status.HTTP_400_BAD_REQUEST)
+        token_resp = http_requests.post(
+            config['token_url'],
+            data={
+                'code': code,
+                'client_id': config['client_id'](),
+                'client_secret': config['client_secret'](),
+                'redirect_uri': redirect_uri,
+                'grant_type': 'authorization_code',
+            },
+            timeout=10,
+        )
 
-        userinfo = http_requests.get(
+        token_data = token_resp.json()
+        print("GOOGLE TOKEN DATA:", token_data)
+        access_token = token_data.get('access_token')
+
+        if token_resp.status_code != 200 or not access_token:
+            return _error("소셜 로그인에 실패했습니다.", "OAUTH_FAILED", 400)
+
+        userinfo_resp = http_requests.get(
             config['userinfo_url'],
             headers={'Authorization': f'Bearer {access_token}'},
-        ).json()
+            timeout=10,
+        )
+        userinfo = userinfo_resp.json()
+
         email, nickname = config['parse'](userinfo)
         if not email:
             return _error("이메일 정보를 가져올 수 없습니다.", "NO_EMAIL", status.HTTP_400_BAD_REQUEST)
@@ -202,6 +218,28 @@ class OAuthCallbackView(APIView):
                 'username': email.split('@')[0],
                 'nickname': nickname or f'user{User.objects.count()}',
             },
+        )
+
+        refresh_token = token_data.get('refresh_token', '')
+        scope = token_data.get('scope', '')
+        expires_in = token_data.get('expires_in')
+
+        expires_at = None
+        if expires_in:
+            try:
+                expires_at = timezone.now() + timedelta(seconds=int(expires_in))
+            except (TypeError, ValueError):
+                expires_at = None
+
+        SocialToken.objects.update_or_create(
+            user=user,
+            provider="google",
+            defaults={
+                'access_token': access_token,
+                'refresh_token': refresh_token,
+                'scope': scope,
+                'expires_at': expires_at,
+            }
         )
 
         refresh = RefreshToken.for_user(user)

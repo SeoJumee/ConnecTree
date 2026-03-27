@@ -26,12 +26,12 @@ const toAbsoluteUrl = (value: string | null) => {
 
 export const connectionService = {
   async list() {
-    const { data } = await api.get<ApiResponse<ConnectionListItem[]>>('/connections');
+    const { data } = await api.get<ApiResponse<ConnectionListItem[]>>('/connections/');
     return data.data ?? [];
   },
 
   async create(payload: ConnectionCreatePayload) {
-    const { data } = await api.post<ApiResponse<ConnectionListItem>>('/connections', payload);
+    const { data } = await api.post<ApiResponse<ConnectionListItem>>('/connections/', payload);
     if (!data.data) {
       throw new Error('Failed to create connection.');
     }
@@ -40,7 +40,7 @@ export const connectionService = {
 
   async getMembers(connectionId: string, page = 1, size = 50) {
     const { data } = await api.get<ApiResponse<ConnectionMembersResponse>>(
-      `/connections/${connectionId}/members`,
+      `/connections/${connectionId}/members/`,
       {
         params: { page, size },
       },
@@ -59,7 +59,7 @@ export const connectionService = {
     members: Array<{ user_id: string; role: 'MEMBER' | 'OBSERVER' }>,
   ) {
     const { data } = await api.post<ApiResponse<ConnectionMembersResponse['items']>>(
-      `/connections/${connectionId}/members`,
+      `/connections/${connectionId}/members/`,
       { members },
     );
     return (data.data ?? []).map((item) => ({
@@ -69,7 +69,7 @@ export const connectionService = {
   },
 
   async searchUserById(query: string) {
-    const { data } = await api.get<ApiResponse<ConnectionSearchUser[]>>('/users', {
+    const { data } = await api.get<ApiResponse<ConnectionSearchUser[]>>('/users/', {
       params: { q: query },
     });
     return (data.data ?? []).map((item) => ({

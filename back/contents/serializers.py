@@ -45,13 +45,14 @@ class ContentListSerializer(serializers.ModelSerializer):
     author = AuthorSerializer()
     connection_name = serializers.SerializerMethodField()
     is_favorited = serializers.SerializerMethodField()
+    thumbnail_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Content
         fields = [
             "id", "type", "title", "author",
             "visibility", "status", "connection_name",
-            "is_favorited", "created_at",
+            "is_favorited", "thumbnail_url", "created_at",
         ]
 
     def get_connection_name(self, obj):
@@ -64,6 +65,10 @@ class ContentListSerializer(serializers.ModelSerializer):
         return ContentReadLog.objects.filter(
             content=obj, user=request.user, is_favorited=True
         ).exists()
+
+    def get_thumbnail_url(self, obj):
+        first = obj.contentmediamapping_set.order_by("sort_order").first()
+        return first.media.file_url if first else None
 
 
 # ── 상세 조회 ────────────────────────────────────────────────────────────────
@@ -191,6 +196,5 @@ class ValueTokenSerializer(serializers.Serializer):
     value_token_id = serializers.UUIDField(source="id")
     nft_token_id = serializers.CharField(allow_blank=True, allow_null=True)
     contract_address = serializers.CharField(allow_blank=True, allow_null=True)
+    ai_summary = serializers.CharField(allow_blank=True, allow_null=True)
     status = serializers.CharField()
-
-

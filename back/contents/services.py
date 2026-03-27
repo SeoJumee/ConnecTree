@@ -7,6 +7,8 @@ import uuid as uuid_lib
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from ai.services.nft_summary_service import fill_value_token_ai_summary
+
 
 logger = logging.getLogger(__name__)
 
@@ -181,12 +183,18 @@ def request_nft_mint(*, content: Content, user) -> ValueToken:
     """ValueToken(Draft) 생성. 실제 체인 발행은 비동기 처리."""
     if content.tokens.filter(nft_token_id="").exists():
         raise ValidationError("이미 NFT 발행 요청 중인 콘텐츠입니다.")
-    return ValueToken.objects.create(
+
+    token = ValueToken.objects.create(
         content=content,
         user=user,
         nft_token_id="",       # 체인 발행 후 업데이트
         contract_address="",
     )
+
+    # AI 요약 생성
+    fill_value_token_ai_summary(token)
+
+    return token
 
 
 def recalculate_merkle_root(*, content: Content) -> None:

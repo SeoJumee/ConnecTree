@@ -10,7 +10,7 @@ import { ApiResponse } from '@/types/common';
 export const authService = {
   signUp: async (payload: SignUpRequest) => {
     const { data } = await api.post<ApiResponse<SignUpResponseData>>(
-      '/auth/registrations',
+      '/auth/registrations/',
       payload,
     );
     return data;
@@ -19,7 +19,7 @@ export const authService = {
 
 export const LoginService = {
   login: async (payload: LoginRequest) => {
-    const { data } = await api.post<ApiResponse<loginResponseData>>('/auth/tokens', payload);
+    const { data } = await api.post<ApiResponse<loginResponseData>>('/auth/tokens/', payload);
     return data;
   },
 };
