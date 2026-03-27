@@ -37,17 +37,19 @@ const normalizeVoiceAsset = (asset: VoiceAsset): VoiceAsset => ({
 
 export const voiceService = {
   async getMyVoiceModel() {
-    const { data } = await api.get<ApiResponse<MyVoiceModel>>('/voices/my-model');
+    const { data } = await api.get<ApiResponse<MyVoiceModel>>('/voices/my-model/');
     return data.data ?? null;
   },
 
   async listAvailableModels() {
-    const { data } = await api.get<ApiResponse<AvailableVoiceModel[]>>('/voices/available-models');
+    const { data } = await api.get<ApiResponse<AvailableVoiceModel[]>>(
+      '/voices/available-models/',
+    );
     return (data.data ?? []).map(normalizeAvailableVoiceModel);
   },
 
   async generateTts(payload: GenerateTtsPayload) {
-    const { data } = await api.post<ApiResponse<VoiceAsset>>('/voices/tts', payload);
+    const { data } = await api.post<ApiResponse<VoiceAsset>>('/voices/tts/', payload);
 
     if (!data.data) {
       throw new Error('Failed to generate TTS asset.');

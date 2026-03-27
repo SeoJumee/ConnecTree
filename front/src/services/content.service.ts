@@ -42,7 +42,7 @@ const normalizeContentDetail = (content: ContentDetail): ContentDetail => ({
 
 export const contentService = {
   async list(params?: Record<string, string | number | boolean | undefined>) {
-    const { data } = await api.get<ApiResponse<ContentListResponse>>('/contents', {
+    const { data } = await api.get<ApiResponse<ContentListResponse>>('/contents/', {
       params,
     });
 
@@ -54,7 +54,7 @@ export const contentService = {
   },
 
   async getById(id: string) {
-    const { data } = await api.get<ApiResponse<ContentDetail>>(`/contents/${id}`);
+    const { data } = await api.get<ApiResponse<ContentDetail>>(`/contents/${id}/`);
 
     if (!data.data) {
       throw new Error('Failed to fetch content detail.');
@@ -65,7 +65,7 @@ export const contentService = {
 
   async create(payload: CreateContentPayload) {
     const { data } = await api.post<ApiResponse<{ id: string } & Record<string, unknown>>>(
-      '/contents',
+      '/contents/',
       payload,
     );
 
@@ -78,7 +78,7 @@ export const contentService = {
 
   async update(id: string, payload: UpdateContentPayload) {
     const { data } = await api.patch<ApiResponse<Record<string, unknown>>>(
-      `/contents/${id}`,
+      `/contents/${id}/`,
       payload,
     );
 
@@ -90,7 +90,7 @@ export const contentService = {
   },
 
   async remove(id: string) {
-    const { data } = await api.delete<ApiResponse<{ deleted: boolean }>>(`/contents/${id}`);
+    const { data } = await api.delete<ApiResponse<{ deleted: boolean }>>(`/contents/${id}/`);
     return data.data ?? { deleted: false };
   },
 
@@ -101,7 +101,7 @@ export const contentService = {
     sortOrders?.forEach((order) => formData.append('sort_order', String(order)));
 
     const { data } = await api.post<ApiResponse<MediaUploadResult[]>>(
-      `/contents/${id}/media`,
+      `/contents/${id}/media/`,
       formData,
       {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -116,24 +116,21 @@ export const contentService = {
 
   async removeMedia(id: string, mediaId: string) {
     const { data } = await api.delete<ApiResponse<{ deleted: boolean }>>(
-      `/contents/${id}/media/${mediaId}`,
+      `/contents/${id}/media/${mediaId}/`,
     );
     return data.data ?? { deleted: false };
   },
 
   async getPermissions(id: string) {
     const { data } = await api.get<ApiResponse<ContentPermission[]>>(
-      `/contents/${id}/permissions`,
+      `/contents/${id}/permissions/`,
     );
     return data.data ?? [];
   },
 
-  async upsertPermissions(
-    id: string,
-    permissions: Array<{ user_id: string; role: string }>,
-  ) {
+  async upsertPermissions(id: string, permissions: Array<{ user_id: string; role: string }>) {
     const { data } = await api.post<ApiResponse<ContentPermission[]>>(
-      `/contents/${id}/permissions`,
+      `/contents/${id}/permissions/`,
       { permissions },
     );
     return data.data ?? [];
@@ -141,15 +138,13 @@ export const contentService = {
 
   async removePermission(id: string, userId: string) {
     const { data } = await api.delete<ApiResponse<{ deleted: boolean }>>(
-      `/contents/${id}/permissions/${userId}`,
+      `/contents/${id}/permissions/${userId}/`,
     );
     return data.data ?? { deleted: false };
   },
 
   async createReadLog(id: string) {
-    const { data } = await api.post<ApiResponse<ContentReadLog>>(
-      `/contents/${id}/read-logs`,
-    );
+    const { data } = await api.post<ApiResponse<ContentReadLog>>(`/contents/${id}/read-logs/`);
     if (!data.data) {
       throw new Error('Failed to create read log.');
     }
@@ -158,14 +153,16 @@ export const contentService = {
 
   async listUpcomingCapsules(days = 30) {
     const { data } = await api.get<ApiResponse<UpcomingCapsule[]>>(
-      '/contents/capsules/upcoming',
-      { params: { days } },
+      '/contents/capsules/upcoming/',
+      {
+        params: { days },
+      },
     );
     return data.data ?? [];
   },
 
   async requestNft(id: string) {
-    const { data } = await api.post<ApiResponse<ValueTokenResponse>>(`/contents/${id}/nft`);
+    const { data } = await api.post<ApiResponse<ValueTokenResponse>>(`/contents/${id}/nft/`);
     if (!data.data) {
       throw new Error('Failed to request NFT mint.');
     }
@@ -174,7 +171,7 @@ export const contentService = {
 
   async toggleFavorite(id: string) {
     const { data } = await api.post<ApiResponse<ToggleFavoriteResponse>>(
-      `/contents/${id}/favorite`,
+      `/contents/${id}/favorite/`,
     );
     if (!data.data) {
       throw new Error('Failed to toggle favorite.');
@@ -184,7 +181,7 @@ export const contentService = {
 
   async getMerkleProof(id: string) {
     const { data } = await api.get<ApiResponse<MerkleProofResponse>>(
-      `/contents/${id}/merkle-proof`,
+      `/contents/${id}/merkle-proof/`,
     );
     if (!data.data) {
       throw new Error('Failed to fetch merkle proof.');
