@@ -114,7 +114,10 @@ export default function App() {
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
-  const updateMyProfileMutation = useUpdateMyProfileMutation();
+  const updateMyProfileMutation = useUpdateMyProfileMutation({
+    showSuccessToast: false,
+    showErrorToast: false,
+  });
   const { data: connections = [] } = useConnectionsQuery(isMounted && isLoggedIn);
   const { itemsByConnection } = useAllConnectionMembersQuery(
     connections.map((connection) => connection.id),

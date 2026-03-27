@@ -66,14 +66,77 @@ class VaultDetailView(APIView):
             return _error(str(e))
 
     def patch(self, request, vault_id):
-        """금고 상태 변경 (동결/폐쇄 등) - 관리자 전용"""
+        """금고 이름 또는 상태 변경"""
+        new_name = request.data.get('vault_name')
         new_status = request.data.get('status')
-        if new_status not in VaultStatus.values:
-            return _error("유효하지 않은 상태입니다.")
+        new_threshold = request.data.get('threshold')
+        try:
+            # 이름 변경 로직
+            if new_name:
+                vault = services.update_vault_name_service(
+                    vault_id=vault_id, user=request.user, new_name=new_name
+                )
+                message = f"금고 이름이 '{new_name}'으로 변경되었습니다."
+            
+            # 상태 변경 로직
+            elif new_status:
+                if new_status not in VaultStatus.values:
+                    return _error("유효하지 않은 상태입니다.")
+                vault = services.update_vault_status_service(
+                    vault_id=vault_id, user=request.user, new_status=new_status
+                )
+                message = f"금고 상태가 {new_status}로 변경되었습니다."
+            elif new_threshold:
+                if new_status not in VaultStatus.values:
+                    return _error("유효하지 않은 상태입니다.")
+                vault = services.update_vault_threshold_service(
+                    vault_id=vault_id, user=request.user, threshold=new_threshold
+                )
+                message = f"최소 승인수가 {new_threshold}로 변경되었습니다."
+            else:
+                return _error("변경할 항목(name 또는 status)을 입력해주세요.")
+
+            return _success(data=serializers.VaultSerializer(vault).data, message=message)
+
+        except Exception as e:
+            return _error(str(e))
+
+    # 2. 멤버 추가 (POST)
+    def post(self, request, vault_id):
+        """새로운 멤버 추가"""
+        new_member_id = request.data.get('user_id')
+        if not new_member_id:
+            return _error("추가할 유저 ID가 필요합니다.")
 
         try:
-            vault = services.update_vault_status_service(vault_id=vault_id, user=request.user, new_status=new_status)
-            return _success(data=serializers.VaultSerializer(vault).data, message=f"금고 상태가 {new_status}로 변경되었습니다.")
+            # 여기서 new_member_id로 User 객체를 가져오는 로직이 필요할 수 있습니다.
+            # 예: new_member = get_object_or_404(User, id=new_member_id)
+            vault = services.update_vault_member_service(
+                vault_id=vault_id, user=request.user, new_member=new_member
+            )
+            return _success(
+                data=serializers.VaultSerializer(vault).data, 
+                message="멤버가 성공적으로 추가되었습니다."
+            )
+        except Exception as e:
+            return _error(str(e))
+
+    # 3. 멤버 삭제 (DELETE)
+    def delete(self, request, vault_id):
+        """기존 멤버 삭제"""
+        member_id = request.data.get('user_id')
+        if not member_id:
+            return _error("삭제할 멤버의 유저 ID가 필요합니다.")
+
+        try:
+            # member = get_object_or_404(User, id=member_id)
+            vault = services.delete_vault_member_service(
+                vault_id=vault_id, user=request.user, member=member
+            )
+            return _success(
+                data=serializers.VaultSerializer(vault).data, 
+                message="멤버가 금고에서 삭제되었습니다."
+            )
         except Exception as e:
             return _error(str(e))
 

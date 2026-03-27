@@ -69,6 +69,11 @@ const normalizeContentDetail = (content: ContentDetailResponse): ContentDetail =
   has_tts: content.has_tts ?? false,
 });
 
+const normalizeContentListItem = (item: ContentListResponse['items'][number]) => ({
+  ...item,
+  thumbnail_url: toAbsoluteUrl(item.thumbnail_url ?? null),
+});
+
 export const contentService = {
   async list(params?: Record<string, string | number | boolean | undefined>) {
     const { data } = await api.get<ApiResponse<ContentListResponse>>('/contents/', {
@@ -79,7 +84,10 @@ export const contentService = {
       throw new Error('Failed to fetch contents.');
     }
 
-    return data.data;
+    return {
+      ...data.data,
+      items: data.data.items.map(normalizeContentListItem),
+    };
   },
 
   async getById(id: string) {

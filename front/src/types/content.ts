@@ -30,6 +30,7 @@ export interface ContentListItem {
   status: ContentStatus;
   connection_name: string | null;
   is_favorited: boolean;
+  thumbnail_url?: string | null;
   created_at: string;
 }
 
