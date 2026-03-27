@@ -8,7 +8,11 @@ import { toast } from 'react-toastify';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
-import { useVaultDetailQuery, useVaultTransactionsQuery } from '@/hooks/queries/vault';
+import {
+  useUpdateVaultStatusMutation,
+  useVaultDetailQuery,
+  useVaultTransactionsQuery,
+} from '@/hooks/queries/vault';
 import { mapTransactionToWorthItem, mapVaultToWorthAccount } from '@/types/vault';
 import { canIssueNft } from '@/utils/wallet';
 
@@ -38,6 +42,7 @@ const AccountDetailPage = () => {
   const { data: connections = [] } = useConnectionsQuery();
   const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
   const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
+  const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
 
   const worthAccount = useMemo(
     () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
@@ -267,6 +272,7 @@ const AccountDetailPage = () => {
               members={members}
               walletThreshold={walletThreshold}
               isAdmin={isAdmin}
+              status={worthAccount.status}
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
               onOpenSettings={() => setIsWalletSettingsOpen(true)}
@@ -286,6 +292,7 @@ const AccountDetailPage = () => {
 
           <WorthHistoryCard
             historyData={historyItems.slice(0, 4)}
+            status={worthAccount.status}
             onOpenHistory={() => router.push(`/worth/${worthAccount.id}/history`)}
           />
         </S.ContentGrid>
@@ -346,12 +353,22 @@ const AccountDetailPage = () => {
 
         <TerminateConfirmModal
           isOpen={isTerminateConfirmOpen}
-          balanceText={worthAccount.balance.toLocaleString('ko-KR', { style: 'currency', currency: 'KRW' })}
+          balanceText={worthAccount.balance.toLocaleString('ko-KR', {
+            style: 'currency',
+            currency: 'KRW',
+          })}
           ownerName={members.find((member) => member.isMe)?.name ?? '관리자'}
           onClose={() => setIsTerminateConfirmOpen(false)}
           onConfirm={() => {
-            setIsTerminateConfirmOpen(false);
-            toast.info('중도 해지 API가 아직 없어 모달만 구현되어 있습니다.');
+            void updateVaultStatusMutation
+              .mutateAsync({ status: 'CLOSED' })
+              .then(() => {
+                setIsTerminateConfirmOpen(false);
+                setIsTerminateModalOpen(false);
+              })
+              .catch(() => {
+                // Error toast is handled in the mutation.
+              });
           }}
         />
 
@@ -378,7 +395,7 @@ const AccountDetailPage = () => {
           onClose={() => setIsLeaveModalOpen(false)}
           onConfirm={() => {
             setIsLeaveModalOpen(false);
-            toast.info('계좌 나가기 API가 아직 없어 모달만 구현되어 있습니다.');
+            toast.info('계좌 나가기 API는 아직 연결되지 않았습니다.');
           }}
         />
       </S.Container>

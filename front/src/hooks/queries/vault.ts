@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 
 import { vaultService } from '@/services/vault.service';
 import type { ApiResponse } from '@/types/common';
-import type { VaultCreatePayload } from '@/types/vault';
+import type { VaultCreatePayload, VaultStatusUpdatePayload } from '@/types/vault';
 
 export const VAULTS_QUERY_KEY = ['vaults'];
 
@@ -42,6 +42,34 @@ export const useCreateVaultMutation = () => {
     onError: (error: AxiosError<ApiResponse<null>> | Error) => {
       const errorMessage = axios.isAxiosError(error)
         ? error.response?.data?.message || '금고 생성에 실패했습니다.'
+        : error.message;
+
+      toast.error(errorMessage);
+    },
+  });
+};
+
+export const useUpdateVaultStatusMutation = (vaultId: string | null) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: VaultStatusUpdatePayload) => {
+      if (!vaultId) {
+        return Promise.reject(new Error('missing id'));
+      }
+
+      return vaultService.updateStatus(vaultId, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });
+      if (vaultId) {
+        queryClient.invalidateQueries({ queryKey: [...VAULTS_QUERY_KEY, vaultId] });
+      }
+      toast.success('금고 상태를 변경했습니다.');
+    },
+    onError: (error: AxiosError<ApiResponse<null>> | Error) => {
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message || '금고 상태 변경에 실패했습니다.'
         : error.message;
 
       toast.error(errorMessage);

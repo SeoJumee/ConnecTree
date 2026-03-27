@@ -1,6 +1,11 @@
 import api from '@/api/instance';
 import type { ApiResponse } from '@/types/common';
-import type { VaultCreatePayload, VaultResponse, VaultTransactionResponse } from '@/types/vault';
+import type {
+  VaultCreatePayload,
+  VaultResponse,
+  VaultStatusUpdatePayload,
+  VaultTransactionResponse,
+} from '@/types/vault';
 
 const validateVaultCreatePayload = (payload: VaultCreatePayload) => {
   const hasTargetDate = Boolean(payload.target_date);
@@ -55,5 +60,15 @@ export const vaultService = {
     }
 
     return data.data;
+  },
+
+  async updateStatus(vaultId: string, payload: VaultStatusUpdatePayload) {
+    const { data } = await api.patch<ApiResponse<string>>(`/vaults/${vaultId}/`, payload);
+
+    if (data.status !== 'success') {
+      throw new Error(data.message || '금고 상태 변경에 실패했습니다.');
+    }
+
+    return data.data ?? data.message;
   },
 };

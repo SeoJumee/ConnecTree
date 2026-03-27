@@ -88,9 +88,16 @@ export const Container = styled.div`
   width: 100%;
 `;
 
-export const Card = styled.div`
+export const Card = styled.div<{ $closed?: boolean }>`
   background: #ffffff;
   border: 1px solid ${({ theme }) => theme.colors.gray200};
+  ${({ $closed }) =>
+    $closed
+      ? `
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border-color: #dbe3ee;
+  `
+      : ''}
   border-radius: 16px;
   padding: 1.5rem;
   margin-bottom: 1rem;
@@ -128,6 +135,15 @@ export const Badge = styled.span<{ $isPrimary?: boolean }>`
   color: ${({ $isPrimary }) => ($isPrimary ? '#6D28D9' : '#4B5563')};
 `;
 
+export const ClosedStateBadge = styled.span`
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+`;
+
 export const ToneBadge = styled.span<{ $bg: string; $color: string }>`
   padding: 4px 12px;
   border-radius: 100px;
@@ -153,6 +169,29 @@ export const Balance = styled.div`
   font-size: 28px;
   font-weight: 700;
   color: ${({ theme }) => theme.colors.gray900};
+`;
+
+export const ClosedHeroPanel = styled.div`
+  margin-top: 0.35rem;
+  border: 1px solid #d7dee8;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eef2f7 0%, #f8fafc 100%);
+  padding: 1rem 1.1rem;
+`;
+
+export const ClosedHeroTitle = styled.h3`
+  margin: 0;
+  color: #334155;
+  font-size: 1.05rem;
+  font-weight: 800;
+`;
+
+export const ClosedHeroDescription = styled.p`
+  margin: 0.45rem 0 0;
+  color: #64748b;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.55;
 `;
 
 export const ButtonGroup = styled.div`
@@ -201,9 +240,9 @@ export const SettingsButton = styled.button`
   }
 `;
 
-export const ProgressWrapper = styled.div`
+export const ProgressWrapper = styled.div<{ $closed?: boolean }>`
   margin-top: 2rem;
-  background: #f9fafb;
+  background: ${({ $closed }) => ($closed ? '#f1f5f9' : '#f9fafb')};
   border-radius: 12px;
   padding: 1.5rem;
 `;
@@ -383,6 +422,20 @@ export const InfoList = styled.div`
   font-size: 14px;
   line-height: 1.6;
   color: #4b5563;
+`;
+
+export const ClosedSectionNotice = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  border: 1px solid #dbe3ee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.8rem 0.9rem;
 `;
 
 export const MemberDangerZone = styled.div`

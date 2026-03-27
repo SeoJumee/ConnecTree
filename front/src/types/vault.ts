@@ -12,6 +12,10 @@ export interface VaultCreatePayload {
   target_amount?: string | number | null;
 }
 
+export interface VaultStatusUpdatePayload {
+  status: VaultStatus;
+}
+
 export interface VaultResponse {
   id: string;
   groupName: string;
