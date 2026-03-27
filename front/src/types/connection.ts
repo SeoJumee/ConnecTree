@@ -10,6 +10,8 @@ export interface ConnectionMember {
   user_id: string;
   nickname: string;
   profile_image: string | null;
+  tree_type: number | null;
+  tree_color: string | null;
   role: string;
   joined_at: string;
 }

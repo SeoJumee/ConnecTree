@@ -1,6 +1,28 @@
 'use client';
 
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
+
+const fadeInOverlay = keyframes`
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+`;
+
+const popInCard = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+`;
 
 export const Overlay = styled.div`
   position: fixed;
@@ -13,6 +35,7 @@ export const Overlay = styled.div`
   justify-content: center;
   align-items: center;
   z-index: 1000;
+  animation: ${fadeInOverlay} 0.22s ease-out;
 `;
 
 export const ModalContainer = styled.div`
@@ -25,6 +48,7 @@ export const ModalContainer = styled.div`
   display: flex;
   flex-direction: column;
   gap: 24px;
+  animation: ${popInCard} 0.24s ease-out;
 `;
 
 export const ModalHeader = styled.div`
