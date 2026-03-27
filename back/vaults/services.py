@@ -67,7 +67,7 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
 
     if not network:
         logger.warning("활성화된 네트워크가 없습니다. 임시 더미 네트워크를 사용합니다.")
-        network = Network(
+        network = Network.objects.create(
             name="Dummy Local Network",
             network_name="dummy_local",
             chain_id=1337,  # 로컬 테스트넷에서 흔히 쓰는 체인 ID
