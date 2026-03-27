@@ -32,6 +32,8 @@ entry_point_contract = w3.eth.contract(address=ENTRY_POINT_ADDRESS, abi=ENTRY_PO
 factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_ABI)
 
 def create_wallet(user, user_password) -> Wallet:
+    if factory_contract is None:
+        raise ValueError("AccountFactory contract is not configured.")
     """
     유저 객체를 받아 EOA와 CA를 생성하고 DB에 저장 후 Wallet 객체를 반환합니다.
     개인 지갑은 threshold=1 (단일 서명).
