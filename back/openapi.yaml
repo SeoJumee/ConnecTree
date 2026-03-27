@@ -216,6 +216,10 @@ components:
           nullable: true
         is_favorited:
           type: boolean
+        thumbnail_url:
+          type: string
+          nullable: true
+          description: 첫 번째 미디어 파일 URL (없으면 null)
         created_at:
           type: string
           format: date-time
