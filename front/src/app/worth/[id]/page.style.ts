@@ -128,6 +128,15 @@ export const Badge = styled.span<{ $isPrimary?: boolean }>`
   color: ${({ $isPrimary }) => ($isPrimary ? '#6D28D9' : '#4B5563')};
 `;
 
+export const ToneBadge = styled.span<{ $bg: string; $color: string }>`
+  padding: 4px 12px;
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: ${({ $bg }) => $bg};
+  color: ${({ $color }) => $color};
+`;
+
 export const Title = styled.h1`
   font-size: 20px;
   font-weight: 700;
@@ -215,10 +224,10 @@ export const ProgressBarBg = styled.div`
   overflow: hidden;
 `;
 
-export const ProgressFill = styled.div<{ $rate: number }>`
+export const ProgressFill = styled.div<{ $rate: number; $gradient?: string }>`
   width: ${({ $rate }) => $rate}%;
   height: 100%;
-  background-color: #6d28d9;
+  background: ${({ $gradient }) => $gradient ?? '#6d28d9'};
   border-radius: 4px;
 `;
 
@@ -376,6 +385,39 @@ export const InfoList = styled.div`
   color: #4b5563;
 `;
 
+export const MemberDangerZone = styled.div`
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+`;
+
+export const MemberDangerButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #dc2626;
+  }
+`;
+
 export const TimelineLine = styled.div`
   position: absolute;
   top: 10px;
@@ -511,6 +553,17 @@ export const ModalOverlay = styled.div`
   justify-content: center;
   padding: 24px;
   z-index: 1200;
+  animation: fadeInOverlay 0.22s ease-out;
+
+  @keyframes fadeInOverlay {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
 `;
 
 export const ModalCard = styled.div`
@@ -519,6 +572,19 @@ export const ModalCard = styled.div`
   background: #ffffff;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
   padding: 1rem;
+  animation: popInCard 0.24s ease-out;
+
+  @keyframes popInCard {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 `;
 
 export const NftModalCard = styled(ModalCard)`
@@ -1038,4 +1104,257 @@ export const NftPreviewMeta = styled.div`
     background: rgba(255, 255, 255, 0.16);
     padding: 0.25rem 0.5rem;
   }
+`;
+
+export const TerminateModalCard = styled(ModalCard)`
+  width: min(460px, 100%);
+  padding: 1.1rem;
+`;
+
+export const TerminateConfirmCard = styled(ModalCard)`
+  width: min(500px, 100%);
+  padding: 1.2rem 1.1rem 1.1rem;
+  background: #fff7f5;
+`;
+
+export const LeaveModalCard = styled(ModalCard)`
+  width: min(460px, 100%);
+  padding: 1.1rem;
+`;
+
+export const DelegateModalCard = styled(ModalCard)`
+  width: min(470px, 100%);
+  padding: 1.1rem;
+`;
+
+export const TerminateModalTitle = styled.h2`
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #212121;
+`;
+
+export const TerminateDescription = styled.p`
+  margin: 0.8rem 0 0;
+  color: #525252;
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.5;
+`;
+
+export const TerminateVotePanel = styled.div`
+  margin-top: 1rem;
+  border: 1px solid #ececec;
+  border-radius: 16px;
+  background: #ffffff;
+  padding: 0.95rem 0.9rem;
+`;
+
+export const TerminateVoteHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #3f3f46;
+  font-size: 0.96rem;
+  font-weight: 700;
+
+  strong {
+    font-size: 1.45rem;
+    color: #303030;
+    line-height: 1;
+  }
+`;
+
+export const TerminateVoteTrack = styled.div`
+  margin-top: 0.9rem;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: #eceef1;
+  overflow: hidden;
+`;
+
+export const TerminateVoteFill = styled.div<{ $rate: number }>`
+  width: ${({ $rate }) => $rate}%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #cb2d17 0%, #9f1f0b 100%);
+  transition: width 0.32s ease, transform 0.32s ease;
+  transform-origin: left center;
+  will-change: width;
+`;
+
+export const TerminateActionRow = styled.div`
+  margin-top: 1.1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+export const TerminateGhostButton = styled.button<{ $active?: boolean }>`
+  min-height: 54px;
+  border-radius: 16px;
+  border: 1px solid ${({ $active }) => ($active ? '#bbf7d0' : '#e5e7eb')};
+  background: ${({ $active }) => ($active ? '#effcf1' : '#ffffff')};
+  color: ${({ $active }) => ($active ? '#2f9e44' : '#3f3f46')};
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+`;
+
+export const TerminatePrimaryButton = styled.button`
+  min-height: 54px;
+  border-radius: 16px;
+  border: none;
+  background: linear-gradient(180deg, #d14530 0%, #c43f2c 100%);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #d1d5db;
+    color: #9ca3af;
+  }
+`;
+
+export const TerminateConfirmIcon = styled.div`
+  width: 84px;
+  height: 84px;
+  margin: 0.9rem auto 0;
+  border-radius: 999px;
+  background: rgba(209, 69, 48, 0.1);
+  color: #c43f2c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+`;
+
+export const LeaveModalIcon = styled(TerminateConfirmIcon)`
+  width: 74px;
+  height: 74px;
+  margin-top: 0.7rem;
+`;
+
+export const TerminateConfirmHeading = styled.h3`
+  margin: 1.1rem 0 0;
+  color: #2b2b2b;
+  font-size: 1.75rem;
+  font-weight: 900;
+  text-align: center;
+`;
+
+export const TerminateConfirmText = styled.p`
+  margin: 0.8rem 0 0;
+  color: #666666;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+
+  strong {
+    color: #d14530;
+  }
+`;
+
+export const LeaveWarningBox = styled.div`
+  margin-top: 1rem;
+  border: 1px solid #f4c7c0;
+  border-radius: 16px;
+  background: #fff7f5;
+  padding: 0.95rem 1rem;
+  color: #6b4a43;
+
+  strong {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: #c43f2c;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    font-weight: 600;
+  }
+`;
+
+export const DelegateSearchBox = styled.div`
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border: 1px solid #d4d4d8;
+  border-radius: 16px;
+  padding: 0.85rem 0.95rem;
+  color: #a1a1aa;
+
+  input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #18181b;
+    font-size: 0.95rem;
+  }
+`;
+
+export const DelegateList = styled.div`
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-height: 220px;
+  overflow-y: auto;
+`;
+
+export const DelegateItem = styled.button<{ $selected: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  border: 1px solid ${({ $selected }) => ($selected ? '#f0b7ad' : '#efefef')};
+  border-radius: 16px;
+  background: ${({ $selected }) => ($selected ? '#fff5f3' : '#fafafa')};
+  padding: 0.95rem 1rem;
+  text-align: left;
+  cursor: pointer;
+`;
+
+export const DelegateCheck = styled.div<{ $selected: boolean }>`
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2px solid ${({ $selected }) => ($selected ? '#d14530' : '#d4d4d8')};
+  background: ${({ $selected }) => ($selected ? '#d14530' : '#ffffff')};
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+`;
+
+export const DelegateAvatar = styled.div`
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #71717a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+`;
+
+export const DelegateName = styled.div`
+  color: #27272a;
+  font-size: 1rem;
+  font-weight: 800;
 `;

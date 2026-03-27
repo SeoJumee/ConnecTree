@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Shield, User, Users, X } from 'lucide-react';
+import { AlertTriangle, LogOut, Plus, Shield, User, Users, X } from 'lucide-react';
 
 import * as S from '../page.style';
 import type { WalletMember } from '../types';
@@ -8,17 +8,23 @@ import type { WalletMember } from '../types';
 interface WorthMembersSectionProps {
   members: WalletMember[];
   walletThreshold: string;
+  isAdmin: boolean;
   onDeleteMember: (memberId: string) => void;
   onOpenInviteModal: () => void;
   onOpenSettings: () => void;
+  onOpenTerminateModal: () => void;
+  onOpenLeaveModal: () => void;
 }
 
 const WorthMembersSection = ({
   members,
   walletThreshold,
+  isAdmin,
   onDeleteMember,
   onOpenInviteModal,
   onOpenSettings,
+  onOpenTerminateModal,
+  onOpenLeaveModal,
 }: WorthMembersSectionProps) => {
   return (
     <>
@@ -50,6 +56,17 @@ const WorthMembersSection = ({
             ))}
           </S.MemberGrid>
         </S.MemberScrollArea>
+
+        <S.MemberDangerZone>
+          <S.MemberDangerButton type="button" onClick={onOpenTerminateModal}>
+            <AlertTriangle size={16} />
+            {isAdmin ? '금고 중도 해지 및 자산 분배' : '중도 해지 찬성하기'}
+          </S.MemberDangerButton>
+          <S.MemberDangerButton type="button" onClick={onOpenLeaveModal}>
+            <LogOut size={16} />
+            계좌에서 나가기
+          </S.MemberDangerButton>
+        </S.MemberDangerZone>
       </S.Card>
 
       <S.Card>

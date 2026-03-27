@@ -2,17 +2,24 @@
 
 import type { ChangeEvent } from 'react';
 import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
 
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
+import { useVaultDetailQuery, useVaultTransactionsQuery } from '@/hooks/queries/vault';
+import { mapTransactionToWorthItem, mapVaultToWorthAccount } from '@/types/vault';
+import { canIssueNft } from '@/utils/wallet';
 
-import { fallbackMembers, historyData, INITIAL_NFT_DESCRIPTION } from './constants';
+import { fallbackMembers, INITIAL_NFT_DESCRIPTION } from './constants';
 import {
+  DelegateAdminModal,
+  LeaveVaultModal,
   MemberInviteModal,
   NftIssueModal,
+  TerminateConfirmModal,
+  TerminateVaultModal,
   WalletSettingsModal,
 } from './components/WorthDetailModals';
 import WorthDetailHeader from './components/WorthDetailHeader';
@@ -23,31 +30,80 @@ import * as S from './page.style';
 import type { NftModalStep, WalletMember } from './types';
 
 const AccountDetailPage = () => {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
+  const vaultId = typeof params?.id === 'string' ? params.id : null;
+
   const { data: myProfile } = useMyProfileQuery();
   const { data: connections = [] } = useConnectionsQuery();
-  const currentConnection = connections[0] ?? null;
-  const currentConnectionId = currentConnection?.id ?? null;
-  const { data: connectionMembers } = useConnectionMembersQuery(currentConnectionId);
+  const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
+  const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
 
-  const [members, setMembers] = useState<WalletMember[]>(fallbackMembers);
+  const worthAccount = useMemo(
+    () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
+    [vaultResponse],
+  );
+
+  const matchedConnection = useMemo(
+    () => connections.find((connection) => connection.name === vaultResponse?.groupName) ?? null,
+    [connections, vaultResponse?.groupName],
+  );
+  const { data: connectionMembers } = useConnectionMembersQuery(matchedConnection?.id ?? null);
+
+  const [memberOverrides, setMemberOverrides] = useState<WalletMember[] | null>(null);
   const [isWalletSettingsOpen, setIsWalletSettingsOpen] = useState(false);
   const [isMemberInviteOpen, setIsMemberInviteOpen] = useState(false);
-  const [walletName, setWalletName] = useState('2026 우리들의 첫 가족여행');
-  const [walletThreshold, setWalletThreshold] = useState('2');
+  const [walletNameDraft, setWalletNameDraft] = useState<string | null>(null);
+  const [walletThresholdDraft, setWalletThresholdDraft] = useState<string | null>(null);
   const [memberQuery, setMemberQuery] = useState('');
   const [pendingMemberIds, setPendingMemberIds] = useState<string[]>([]);
   const [nftModalStep, setNftModalStep] = useState<NftModalStep>(null);
+  const [isTerminateModalOpen, setIsTerminateModalOpen] = useState(false);
+  const [isTerminateConfirmOpen, setIsTerminateConfirmOpen] = useState(false);
+  const [isDelegateAdminModalOpen, setIsDelegateAdminModalOpen] = useState(false);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [hasTerminateVoted, setHasTerminateVoted] = useState(false);
+  const [delegateMemberQuery, setDelegateMemberQuery] = useState('');
+  const [selectedDelegateMemberId, setSelectedDelegateMemberId] = useState<string | null>(null);
   const [nftDescription, setNftDescription] = useState(INITIAL_NFT_DESCRIPTION);
   const [nftImageName, setNftImageName] = useState('');
   const [nftImagePreview, setNftImagePreview] = useState('');
 
   const currentUserId = myProfile?.id ?? null;
-  const connectionName = currentConnection?.name ?? '가족';
+  const connectionName = worthAccount?.groupName ?? '모임';
   const groupMembers = useMemo(
     () => (connectionMembers?.items ?? []).filter((member) => member.user_id !== currentUserId),
     [connectionMembers?.items, currentUserId],
   );
+
+  const baseMembers = (() => {
+    if (!connectionMembers?.items?.length || !myProfile) {
+      return fallbackMembers;
+    }
+
+    const myMember: WalletMember = {
+      id: myProfile.id,
+      name: myProfile.nickname || myProfile.username || '나',
+      tag: '나',
+      isMe: true,
+    };
+
+    return [
+      myMember,
+      ...connectionMembers.items
+        .filter((member) => member.user_id !== myProfile.id)
+        .map((member) => ({
+          id: member.user_id,
+          name: member.nickname,
+          tag: connectionName,
+          isMe: false,
+        })),
+    ];
+  })();
+
+  const members = memberOverrides ?? baseMembers;
+  const walletName = walletNameDraft ?? worthAccount?.title ?? '공동 금고';
+  const walletThreshold = walletThresholdDraft ?? String(worthAccount?.threshold || 1);
 
   const filteredGroupMembers = useMemo(() => {
     const normalizedQuery = memberQuery.trim().toLowerCase();
@@ -59,6 +115,24 @@ const AccountDetailPage = () => {
     return groupMembers.filter((member) => member.nickname.toLowerCase().includes(normalizedQuery));
   }, [groupMembers, memberQuery]);
 
+  const delegateCandidates = useMemo(() => {
+    const normalizedQuery = delegateMemberQuery.trim().toLowerCase();
+    const candidates = members.filter((member) => !member.isMe);
+
+    if (!normalizedQuery) {
+      return candidates;
+    }
+
+    return candidates.filter((member) => member.name.toLowerCase().includes(normalizedQuery));
+  }, [delegateMemberQuery, members]);
+
+  const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
+
+  const historyItems = useMemo(
+    () => transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
+    [approvalThreshold, transactions],
+  );
+
   const openInviteModal = () => {
     setPendingMemberIds(members.filter((member) => !member.isMe).map((member) => member.id));
     setMemberQuery('');
@@ -66,20 +140,18 @@ const AccountDetailPage = () => {
   };
 
   const handleDeleteMember = (memberId: string) => {
-    setMembers((prev) => prev.filter((member) => member.id !== memberId));
+    setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
   };
 
   const handleWalletThresholdChange = (value: string) => {
     if (value === '' || /^\d+$/.test(value)) {
-      setWalletThreshold(value);
+      setWalletThresholdDraft(value);
     }
   };
 
   const handleSaveWalletSettings = () => {
-    const trimmedWalletName = walletName.trim();
-
-    if (!trimmedWalletName) {
-      toast.error('지갑 이름을 입력해주세요.');
+    if (!walletName.trim()) {
+      toast.error('금고 이름을 입력해주세요.');
       return;
     }
 
@@ -88,12 +160,7 @@ const AccountDetailPage = () => {
       return;
     }
 
-    if (!/^\d+$/.test(walletThreshold) || Number(walletThreshold) < 1) {
-      toast.error('최소 승인 수는 1 이상의 숫자로 입력해주세요.');
-      return;
-    }
-
-    toast.success('지갑 설정이 반영되었어요. API 연결 전이라 화면에만 적용됩니다.');
+    toast.info('현재 백엔드에는 금고 수정 API가 없어 화면에만 반영됩니다.');
     setIsWalletSettingsOpen(false);
   };
 
@@ -105,7 +172,7 @@ const AccountDetailPage = () => {
 
   const handleApplyMemberSelection = () => {
     if (!groupMembers.length) {
-      toast.error('초대 가능한 모임 멤버가 없습니다.');
+      toast.error('추가 가능한 모임 멤버가 없습니다.');
       return;
     }
 
@@ -119,8 +186,8 @@ const AccountDetailPage = () => {
         isMe: false,
       }));
 
-    setMembers([myMember, ...selectedGroupMembers]);
-    toast.success('멤버 구성이 반영되었어요. API 연결 전이라 화면에만 적용됩니다.');
+    setMemberOverrides([myMember, ...selectedGroupMembers]);
+    toast.info('현재 백엔드에는 멤버 변경 API가 없어 화면에만 반영됩니다.');
     setIsMemberInviteOpen(false);
   };
 
@@ -160,6 +227,17 @@ const AccountDetailPage = () => {
   };
 
   const completedMemberCount = Math.max(members.length - 1, 1);
+  const showNftBanner = worthAccount ? canIssueNft(worthAccount.type, worthAccount.status) : false;
+  const isAdmin = matchedConnection?.role === 'ADMIN';
+  const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
+
+  if (isVaultLoading || !worthAccount) {
+    return (
+      <CenteredPageWrapper>
+        <S.Container>금고 정보를 불러오는 중입니다.</S.Container>
+      </CenteredPageWrapper>
+    );
+  }
 
   return (
     <CenteredPageWrapper>
@@ -167,11 +245,19 @@ const AccountDetailPage = () => {
         <WorthDetailHeader
           onBack={() => router.back()}
           onOpenNftModal={() => setNftModalStep('form')}
+          showNftBanner={showNftBanner}
         />
 
         <WorthOverviewCard
           connectionName={connectionName}
           walletName={walletName}
+          balance={worthAccount.balance}
+          goalAmount={worthAccount.goalAmount}
+          progressRate={worthAccount.progressRate}
+          startDate={worthAccount.startDate}
+          targetDate={worthAccount.targetDate}
+          type={worthAccount.type}
+          status={worthAccount.status}
           onOpenSettings={() => setIsWalletSettingsOpen(true)}
         />
 
@@ -180,15 +266,27 @@ const AccountDetailPage = () => {
             <WorthMembersSection
               members={members}
               walletThreshold={walletThreshold}
+              isAdmin={isAdmin}
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
               onOpenSettings={() => setIsWalletSettingsOpen(true)}
+              onOpenTerminateModal={() => setIsTerminateModalOpen(true)}
+              onOpenLeaveModal={() => {
+                if (isAdmin) {
+                  setDelegateMemberQuery('');
+                  setSelectedDelegateMemberId(members.find((member) => !member.isMe)?.id ?? null);
+                  setIsDelegateAdminModalOpen(true);
+                  return;
+                }
+
+                setIsLeaveModalOpen(true);
+              }}
             />
           </div>
 
           <WorthHistoryCard
-            historyData={historyData}
-            onOpenHistory={() => router.push('/worth/1/history')}
+            historyData={historyItems.slice(0, 4)}
+            onOpenHistory={() => router.push(`/worth/${worthAccount.id}/history`)}
           />
         </S.ContentGrid>
 
@@ -198,7 +296,7 @@ const AccountDetailPage = () => {
           walletThreshold={walletThreshold}
           onClose={() => setIsWalletSettingsOpen(false)}
           onSave={handleSaveWalletSettings}
-          onWalletNameChange={setWalletName}
+          onWalletNameChange={(value) => setWalletNameDraft(value)}
           onWalletThresholdChange={handleWalletThresholdChange}
         />
 
@@ -228,7 +326,59 @@ const AccountDetailPage = () => {
           onDescriptionChange={setNftDescription}
           onImageChange={handleNftImageChange}
           onViewNft={() => {
-            toast.info('NFT 보기 화면은 아직 연결되지 않았습니다.');
+            toast.info('NFT 보기 기능은 아직 연결되지 않았습니다.');
+          }}
+        />
+
+        <TerminateVaultModal
+          isOpen={isTerminateModalOpen}
+          isAdmin={isAdmin}
+          hasVoted={hasTerminateVoted}
+          voteCount={terminateVoteCount}
+          totalCount={members.length}
+          onClose={() => setIsTerminateModalOpen(false)}
+          onToggleVote={() => setHasTerminateVoted((prev) => !prev)}
+          onProceed={() => {
+            setIsTerminateModalOpen(false);
+            setIsTerminateConfirmOpen(true);
+          }}
+        />
+
+        <TerminateConfirmModal
+          isOpen={isTerminateConfirmOpen}
+          balanceText={worthAccount.balance.toLocaleString('ko-KR', { style: 'currency', currency: 'KRW' })}
+          ownerName={members.find((member) => member.isMe)?.name ?? '관리자'}
+          onClose={() => setIsTerminateConfirmOpen(false)}
+          onConfirm={() => {
+            setIsTerminateConfirmOpen(false);
+            toast.info('중도 해지 API가 아직 없어 모달만 구현되어 있습니다.');
+          }}
+        />
+
+        <DelegateAdminModal
+          isOpen={isDelegateAdminModalOpen}
+          memberQuery={delegateMemberQuery}
+          members={delegateCandidates.map((member) => ({ id: member.id, name: member.name }))}
+          selectedMemberId={selectedDelegateMemberId}
+          onClose={() => {
+            setIsDelegateAdminModalOpen(false);
+            setDelegateMemberQuery('');
+          }}
+          onQueryChange={setDelegateMemberQuery}
+          onSelect={setSelectedDelegateMemberId}
+          onNext={() => {
+            setIsDelegateAdminModalOpen(false);
+            setIsLeaveModalOpen(true);
+          }}
+        />
+
+        <LeaveVaultModal
+          isOpen={isLeaveModalOpen}
+          isAdmin={isAdmin}
+          onClose={() => setIsLeaveModalOpen(false)}
+          onConfirm={() => {
+            setIsLeaveModalOpen(false);
+            toast.info('계좌 나가기 API가 아직 없어 모달만 구현되어 있습니다.');
           }}
         />
       </S.Container>

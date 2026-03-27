@@ -1,3 +1,8 @@
+export type VaultType = 'AMOUNT' | 'DATE' | 'FREE';
+export type VaultStatus = 'ACTIVE' | 'FROZEN' | 'CLOSED';
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'TERMINATE';
+export type TransactionStatus = 'PENDING' | 'READY' | 'RELAYING' | 'SUCCESS' | 'FAILED';
+
 export interface VaultCreatePayload {
   connection_id: string;
   vault_name: string;
@@ -7,12 +12,147 @@ export interface VaultCreatePayload {
   target_amount?: string | number | null;
 }
 
-export interface Vault {
+export interface VaultResponse {
   id: string;
-  vault_name: string;
-  connection: unknown;
+  groupName: string;
+  title: string;
+  balance: number;
+  goalAmount?: number | null;
+  targetDate?: string | null;
+  startDate: string;
+  status: VaultStatus;
+  progressRate: number;
+  participantCount: number;
+  vaultType?: string | null;
   threshold: number;
-  target_date: string | null;
-  target_amount: string | null;
-  [key: string]: unknown;
+  vault_address?: string;
 }
+
+export interface TransactionApprovalResponse {
+  id: string;
+  member: string;
+  member_username: string;
+  signature: string;
+  is_approved: boolean;
+  comment?: string | null;
+  created_at: string;
+}
+
+export interface VaultTransactionResponse {
+  id: string;
+  to_address: string;
+  amount: string | number;
+  nonce: number;
+  type: TransactionType;
+  status: TransactionStatus;
+  tx_hash?: string | null;
+  description: string;
+  created_at: string;
+  proposer: string;
+  approvals: TransactionApprovalResponse[];
+}
+
+export interface WorthAccount {
+  id: string;
+  type: VaultType;
+  groupName: string;
+  title: string;
+  balance: number;
+  progressRate: number;
+  goalAmount?: number;
+  targetDate?: string;
+  startDate: string;
+  status: VaultStatus;
+  participantCount: number;
+  threshold: number;
+  vaultAddress?: string;
+}
+
+export interface WorthTransactionItem {
+  id: string;
+  type: 'deposit' | 'withdraw';
+  title: string;
+  user: string;
+  time: string;
+  amount: string;
+  status: 'pending' | 'complete';
+  neededSign?: string;
+  createdAt: string;
+}
+
+export const normalizeVaultType = (vault: VaultResponse): VaultType => {
+  if (vault.goalAmount && Number(vault.goalAmount) > 0) {
+    return 'AMOUNT';
+  }
+
+  if (vault.targetDate) {
+    return 'DATE';
+  }
+
+  return 'FREE';
+};
+
+export const mapVaultToWorthAccount = (vault: VaultResponse): WorthAccount => ({
+  id: vault.id,
+  type: normalizeVaultType(vault),
+  groupName: vault.groupName,
+  title: vault.title,
+  balance: Number(vault.balance ?? 0),
+  progressRate: Number(vault.progressRate ?? 0),
+  goalAmount: vault.goalAmount ? Number(vault.goalAmount) : undefined,
+  targetDate: vault.targetDate ?? undefined,
+  startDate: vault.startDate,
+  status: vault.status,
+  participantCount: Number(vault.participantCount ?? 0),
+  threshold: Number(vault.threshold ?? 0),
+  vaultAddress: vault.vault_address,
+});
+
+const formatRelativeDate = (isoDate: string) => {
+  const createdAt = new Date(isoDate);
+  const now = new Date();
+  const diffMs = now.getTime() - createdAt.getTime();
+  const diffMinutes = Math.max(0, Math.floor(diffMs / (1000 * 60)));
+
+  if (diffMinutes < 1) {
+    return '방금 전';
+  }
+
+  if (diffMinutes < 60) {
+    return `${diffMinutes}분 전`;
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours}시간 전`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) {
+    return `${diffDays}일 전`;
+  }
+
+  return createdAt.toISOString().slice(0, 10).replace(/-/g, '.');
+};
+
+export const mapTransactionToWorthItem = (
+  transaction: VaultTransactionResponse,
+  threshold: number,
+): WorthTransactionItem => {
+  const isDeposit = transaction.type === 'INCOME';
+  const approvalCount = transaction.approvals.filter((approval) => approval.is_approved).length;
+  const numericAmount = Number(transaction.amount ?? 0);
+  const formattedAmount = `${isDeposit ? '+' : '-'}\u20A9 ${Math.abs(numericAmount).toLocaleString()}`;
+
+  return {
+    id: transaction.id,
+    type: isDeposit ? 'deposit' : 'withdraw',
+    title: transaction.description?.trim() || (isDeposit ? '입금 내역' : '출금 요청'),
+    user: transaction.proposer,
+    time: formatRelativeDate(transaction.created_at),
+    amount: formattedAmount,
+    status: transaction.status === 'PENDING' ? 'pending' : 'complete',
+    neededSign: transaction.status === 'PENDING' ? `(${approvalCount}/${threshold})` : undefined,
+    createdAt: transaction.created_at,
+  };
+};

@@ -1,27 +1,28 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { X, Search, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
-import * as S from './CreateAccountModal.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import { useCreateVaultMutation } from '@/hooks/queries/vault';
-import type { Vault } from '@/types/vault';
+import type { VaultResponse } from '@/types/vault';
+
+import * as S from './CreateAccountModal.style';
 
 interface CreateAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreated?: (vault: Vault) => void;
+  onCreated?: (vault: VaultResponse) => void;
 }
 
 type AccountType = 'AMOUNT' | 'DATE' | 'FREE';
 
 const TYPE_INFO_TEXT: Record<AccountType, string> = {
-  AMOUNT: '목표 금액을 정하고 달성될 때까지 함께 모으는 금고입니다.',
-  DATE: '목표 날짜를 정하고 그때까지 함께 자산을 모으는 금고입니다.',
-  FREE: '목표 금액과 날짜 없이 자유롭게 운영하는 금고입니다.',
+  AMOUNT: '목표 금액을 정하고 함께 돈을 모으는 금고입니다.',
+  DATE: '목표 날짜를 정하고 그날까지 함께 자산을 모으는 금고입니다.',
+  FREE: '목표 없이 자유롭게 운영하는 금고입니다.',
 };
 
 const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalProps) => {
@@ -51,13 +52,11 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
   );
 
   const effectiveSelectedMemberIds = useMemo(() => {
-    const baseIds = selectedMemberIds;
-
     if (!myUserId) {
-      return baseIds;
+      return selectedMemberIds;
     }
 
-    return Array.from(new Set([myUserId, ...baseIds]));
+    return Array.from(new Set([myUserId, ...selectedMemberIds]));
   }, [myUserId, selectedMemberIds]);
 
   const parsedThreshold = thresholdInput === '' ? null : Number(thresholdInput);
@@ -77,7 +76,9 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
     effectiveSelectedMemberIds.includes(member.user_id),
   );
 
-  if (!isOpen) return null;
+  if (!isOpen) {
+    return null;
+  }
 
   const resetAndClose = () => {
     setIsGroupExpanded(false);
@@ -100,20 +101,16 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
   };
 
   const handleMemberToggle = (memberId: string) => {
-    setSelectedMemberIds((prev) => {
-      const next = prev.includes(memberId)
-        ? prev.filter((id) => id !== memberId)
-        : [...prev, memberId];
-
-      return next;
-    });
+    setSelectedMemberIds((prev) =>
+      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
+    );
   };
 
   const handleSubmit = async () => {
     const trimmedVaultName = vaultName.trim();
 
     if (!activeGroupId) {
-      toast.error('모임을 먼저 선택해주세요.');
+      toast.error('참여 모임을 먼저 선택해주세요.');
       return;
     }
 
@@ -123,19 +120,17 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
     }
 
     if (!effectiveSelectedMemberIds.length) {
-      toast.error('최소 한 명 이상의 참여 멤버를 선택해주세요.');
+      toast.error('최소 1명 이상의 참여 멤버를 선택해주세요.');
       return;
     }
 
     if (parsedThreshold === null) {
-      toast.error('정족수를 입력해주세요.');
+      toast.error('최소 승인 수를 입력해주세요.');
       return;
     }
 
     if (parsedThreshold < 1 || parsedThreshold > effectiveSelectedMemberIds.length) {
-      toast.error(
-        `정족수는 나를 포함한 참여 멤버 수(${effectiveSelectedMemberIds.length}명)를 초과할 수 없습니다.`,
-      );
+      toast.error(`최소 승인 수는 참여 멤버 수 ${effectiveSelectedMemberIds.length}명을 넘을 수 없습니다.`);
       return;
     }
 
@@ -169,7 +164,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
 
   return (
     <S.Overlay onClick={resetAndClose}>
-      <S.ModalContainer onClick={(e) => e.stopPropagation()}>
+      <S.ModalContainer onClick={(event) => event.stopPropagation()}>
         <S.Header>
           <S.Title>공동 금고 생성</S.Title>
           <S.CloseButton onClick={resetAndClose}>
@@ -181,7 +176,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
           <S.Section>
             <S.SectionHeader>
               <S.Label>1. 참여 모임 선택</S.Label>
-              <S.ExpandButton onClick={() => setIsGroupExpanded(!isGroupExpanded)}>
+              <S.ExpandButton onClick={() => setIsGroupExpanded((prev) => !prev)}>
                 {isGroupExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </S.ExpandButton>
             </S.SectionHeader>
@@ -189,7 +184,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
             {isConnectionsLoading ? (
               <S.InfoBox>
                 <S.InfoIcon>i</S.InfoIcon>
-                내가 속한 모임 목록을 불러오는 중입니다.
+                참여 중인 모임 목록을 불러오는 중입니다.
               </S.InfoBox>
             ) : connections.length ? (
               <S.GroupGrid $isExpanded={isGroupExpanded}>
@@ -206,7 +201,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
             ) : (
               <S.InfoBox>
                 <S.InfoIcon>i</S.InfoIcon>
-                속한 모임이 없어 금고를 생성할 수 없습니다. 먼저 모임을 만들어주세요.
+                참여 중인 모임이 없어 금고를 생성할 수 없습니다. 먼저 모임을 만들어주세요.
               </S.InfoBox>
             )}
           </S.Section>
@@ -214,10 +209,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
           <S.Section>
             <S.Label>2. 금고 유형 선택</S.Label>
             <S.TypeTabList>
-              <S.TypeItem
-                $active={selectedType === 'AMOUNT'}
-                onClick={() => setSelectedType('AMOUNT')}
-              >
+              <S.TypeItem $active={selectedType === 'AMOUNT'} onClick={() => setSelectedType('AMOUNT')}>
                 금액형
               </S.TypeItem>
               <S.TypeItem $active={selectedType === 'DATE'} onClick={() => setSelectedType('DATE')}>
@@ -239,11 +231,11 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                 <input
                   placeholder="공동 금고 이름을 입력해주세요"
                   value={vaultName}
-                  onChange={(e) => setVaultName(e.target.value)}
+                  onChange={(event) => setVaultName(event.target.value)}
                 />
               </S.InputWrapper>
 
-              {selectedType === 'AMOUNT' && (
+              {selectedType === 'AMOUNT' ? (
                 <S.InputWrapper>
                   <label>목표 금액</label>
                   <div className="with-unit">
@@ -252,40 +244,35 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                       min="0"
                       placeholder="목표 금액을 입력해주세요"
                       value={targetAmount}
-                      onChange={(e) => setTargetAmount(e.target.value)}
+                      onChange={(event) => setTargetAmount(event.target.value)}
                     />
                     <span>원</span>
                   </div>
                 </S.InputWrapper>
-              )}
+              ) : null}
 
-              {selectedType === 'DATE' && (
+              {selectedType === 'DATE' ? (
                 <S.InputWrapper>
                   <label>목표 날짜</label>
                   <input
                     type="date"
                     value={targetDate}
-                    onChange={(e) => setTargetDate(e.target.value)}
+                    onChange={(event) => setTargetDate(event.target.value)}
                   />
                 </S.InputWrapper>
-              )}
+              ) : null}
 
               <S.InputWrapper>
-                <label>정족수(출금 동의에 필요한 최소 인원)</label>
+                <label>최소 승인 수(출금 동의에 필요한 최소 인원)</label>
                 <input
                   type="text"
                   inputMode="numeric"
-                  placeholder="정족수를 입력해주세요"
+                  placeholder="최소 승인 수를 입력해주세요"
                   value={thresholdInput}
-                  onChange={(e) => {
-                    const nextValue = e.target.value;
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
 
-                    if (nextValue === '') {
-                      setThresholdInput('');
-                      return;
-                    }
-
-                    if (/^\d+$/.test(nextValue)) {
+                    if (nextValue === '' || /^\d+$/.test(nextValue)) {
                       setThresholdInput(nextValue);
                     }
                   }}
@@ -300,7 +287,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
               <Search size={18} />
               <input
                 value={memberQuery}
-                onChange={(e) => setMemberQuery(e.target.value)}
+                onChange={(event) => setMemberQuery(event.target.value)}
                 placeholder={
                   selectedGroup
                     ? `${selectedGroup.name} 멤버 검색`
@@ -337,7 +324,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                       onClick={() => handleMemberToggle(member.user_id)}
                     >
                       <S.Checkbox $selected={isSelected}>
-                        {isSelected && <Check size={14} />}
+                        {isSelected ? <Check size={14} /> : null}
                       </S.Checkbox>
                       <S.Avatar />
                       <span>{member.nickname}</span>
@@ -346,9 +333,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                 })
               ) : (
                 <S.EmptyState>
-                  {activeGroupId
-                    ? '선택 가능한 멤버가 없습니다.'
-                    : '먼저 참여 모임을 선택해주세요.'}
+                  {activeGroupId ? '선택 가능한 멤버가 없습니다.' : '먼저 참여 모임을 선택해주세요.'}
                 </S.EmptyState>
               )}
             </S.MemberList>

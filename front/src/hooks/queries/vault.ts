@@ -1,5 +1,5 @@
 import axios, { type AxiosError } from 'axios';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 
 import { vaultService } from '@/services/vault.service';
@@ -8,6 +8,28 @@ import type { VaultCreatePayload } from '@/types/vault';
 
 export const VAULTS_QUERY_KEY = ['vaults'];
 
+export const useVaultListQuery = () =>
+  useQuery({
+    queryKey: VAULTS_QUERY_KEY,
+    queryFn: () => vaultService.list(),
+  });
+
+export const useVaultDetailQuery = (vaultId: string | null) =>
+  useQuery({
+    queryKey: [...VAULTS_QUERY_KEY, vaultId],
+    queryFn: () =>
+      vaultId ? vaultService.getById(vaultId) : Promise.reject(new Error('missing id')),
+    enabled: Boolean(vaultId),
+  });
+
+export const useVaultTransactionsQuery = (vaultId: string | null) =>
+  useQuery({
+    queryKey: [...VAULTS_QUERY_KEY, vaultId, 'transactions'],
+    queryFn: () =>
+      vaultId ? vaultService.listTransactions(vaultId) : Promise.reject(new Error('missing id')),
+    enabled: Boolean(vaultId),
+  });
+
 export const useCreateVaultMutation = () => {
   const queryClient = useQueryClient();
 
@@ -15,7 +37,7 @@ export const useCreateVaultMutation = () => {
     mutationFn: (payload: VaultCreatePayload) => vaultService.create(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });
-      toast.success('금고가 성공적으로 생성되었습니다.');
+      toast.success('금고가 생성되었습니다.');
     },
     onError: (error: AxiosError<ApiResponse<null>> | Error) => {
       const errorMessage = axios.isAxiosError(error)
