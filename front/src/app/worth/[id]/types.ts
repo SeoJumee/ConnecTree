@@ -10,7 +10,7 @@ export type WalletMember = {
 export type NftModalStep = 'form' | 'generating' | 'success' | null;
 
 export type HistoryItem = {
-  id: number;
+  id: string | number;
   type: 'deposit' | 'withdraw';
   title: string;
   user: string;
