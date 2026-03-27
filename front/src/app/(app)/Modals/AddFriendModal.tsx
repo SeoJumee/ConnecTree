@@ -12,7 +12,8 @@ const getErrorMessage = (error: unknown, fallback: string) => {
     typeof error === 'object' &&
     error !== null &&
     'response' in error &&
-    typeof (error as { response?: { data?: { message?: string } } }).response?.data?.message === 'string'
+    typeof (error as { response?: { data?: { message?: string } } }).response?.data?.message ===
+      'string'
   ) {
     return (error as { response?: { data?: { message?: string } } }).response!.data!.message!;
   }
@@ -107,21 +108,28 @@ export default function AddFriendModal({
           </S.CloseButton>
         </S.Header>
 
-        <GroupHint>{connectionName ? `${connectionName} 그룹에 추가` : '선택된 그룹 없음'}</GroupHint>
+        <GroupHint>
+          {connectionName ? `${connectionName} 그룹에 추가` : '선택된 그룹 없음'}
+        </GroupHint>
 
         <S.FormGroup>
-          <S.Input
-            placeholder="추가할 사용자 UUID를 입력해주세요"
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void handleSearch();
-              }
-            }}
-            autoFocus
-          />
+          <SearchRow>
+            <S.Input
+              placeholder="추가할 사용자 UUID를 입력해주세요"
+              value={searchValue}
+              onChange={(e) => setSearchValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSearch();
+                }
+              }}
+              autoFocus
+            />
+            <SearchButton type="button" onClick={() => void handleSearch()}>
+              검색
+            </SearchButton>
+          </SearchRow>
         </S.FormGroup>
 
         {searchUsersMutation.isPending ? (
@@ -158,6 +166,24 @@ export default function AddFriendModal({
 const GroupHint = styled.div`
   font-size: 0.85rem;
   color: #64748b;
+`;
+
+const SearchRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+`;
+
+const SearchButton = styled.button`
+  flex-shrink: 0;
+  border: none;
+  border-radius: 10px;
+  background: #16a34a;
+  color: #fff;
+  padding: 0.8rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
 `;
 
 const ProfileCard = styled.div`

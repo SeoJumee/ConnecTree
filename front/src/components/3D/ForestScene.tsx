@@ -90,7 +90,7 @@ function CameraController({
       enableZoom={!lockOverview}
       autoRotate={guestMode && lockOverview}
       autoRotateSpeed={-0.35}
-      maxDistance={overviewDistance}
+      maxDistance={lockOverview ? overviewDistance : Math.max(overviewDistance * 1.2, 600)}
       minDistance={lockOverview ? overviewDistance : 120}
       maxPolarAngle={lockOverview ? lockedPolarAngle : Math.PI / 2 - 0.1}
       minPolarAngle={lockOverview ? lockedPolarAngle : 0.4}
