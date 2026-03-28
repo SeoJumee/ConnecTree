@@ -30,14 +30,14 @@ def is_vault_admin(*, vault, user) -> bool:
     return VaultMember.objects.filter(vault=vault, user=user, role='ADMIN').exists()
 
 def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
-    vaults = get_vault_list(user)
+    vaults = get_vault_list(user=user)
     if reverse:
-        vaults = vaults.order_by('-created_at')
+        vaults = vaults.order_by('-asset__created_at')
     else:
-        vaults = vaults.order_by('created_at')
+        vaults = vaults.order_by('asset__created_at')
 
     if connection_id:
-        return vaults.filter(connection = connection_id)
+        return vaults.filter(connection=connection_id)
     
     return vaults
     

@@ -7,6 +7,7 @@ import type { ApiResponse } from '@/types/common';
 import type {
   VaultCreatePayload,
   VaultDetailResponse,
+  VaultListFilterParams,
   VaultStatusUpdatePayload,
 } from '@/types/vault';
 
@@ -16,6 +17,16 @@ export const useVaultListQuery = (enabled = true) =>
   useQuery({
     queryKey: VAULTS_QUERY_KEY,
     queryFn: () => vaultService.list(),
+    enabled,
+  });
+
+export const useVaultFilteredListQuery = (
+  params: VaultListFilterParams,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: [...VAULTS_QUERY_KEY, 'filter', params],
+    queryFn: () => vaultService.listFiltered(params),
     enabled,
   });
 

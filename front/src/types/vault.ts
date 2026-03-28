@@ -16,6 +16,11 @@ export interface VaultStatusUpdatePayload {
   status: VaultStatus;
 }
 
+export interface VaultListFilterParams {
+  connection_id?: string;
+  sort?: 'newest' | 'oldest';
+}
+
 export interface VaultListMemberResponse {
   id: string;
   user: string;
