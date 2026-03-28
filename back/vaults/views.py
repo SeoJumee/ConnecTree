@@ -151,7 +151,7 @@ class VaultFilteredListView(APIView):
         )
   
         serializer = serializers.VaultSerializer(ordered_vaults, many=True)
-        return _success(data=serializer.data, message="필터가 적용되었습니다.", status=status.HTTP_200_OK)
+        return _success(data=serializer.data, message="필터가 적용되었습니다.", status_code=status.HTTP_200_OK)
 
 class TransactionProposeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
