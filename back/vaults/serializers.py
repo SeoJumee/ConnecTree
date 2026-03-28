@@ -19,15 +19,16 @@ class VaultSerializer(serializers.ModelSerializer):
     targetDate = serializers.DateTimeField(source='target_date', read_only=True, format="%Y-%m-%d")
     startDate = serializers.SerializerMethodField()
     status = serializers.CharField(source='vault_status', read_only=True)
+    members = VaultMemberSerializer(many=True, read_only=True)
     participantCount = serializers.IntegerField(source='total_signers', read_only=True)
     progressRate = serializers.SerializerMethodField()
     vaultType = serializers.SerializerMethodField()
-
+    
     class Meta:
         model = Vault
         fields = [
             'id', 'groupName', 'title', 'balance', 'goalAmount', 'targetDate', 
-            'startDate', 'status', 'progressRate', 'participantCount', 'vaultType',
+            'startDate', 'status', 'members', 'progressRate', 'participantCount', 'vaultType',
             'threshold', 'vault_address'
         ]
 
@@ -97,9 +98,14 @@ class VaultCreateInputSerializer(serializers.Serializer):
                 "목표 금액(target_amount)과 목표 날짜(target_date)를 동시에 설정할 수 없습니다."
             )
 
-        if target_date.date() < timezone.now().date() :
+        if target_date and target_date.date() < timezone.now().date() :
             raise serializers.ValidationError(
                 "목표 날짜(target_date)를 이전 날짜로 설정할 수 없습니다."
+            )
+        
+        elif target_amount and target_amount < 0:
+            raise serializers.ValidationError(
+                "목표 금액을 음수로 설정할 수 없습니다."
             )
 
         member_ids = data.get('member_ids', [])

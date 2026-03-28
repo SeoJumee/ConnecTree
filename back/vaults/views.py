@@ -71,24 +71,19 @@ class VaultDetailView(APIView):
         new_status = request.data.get('status')
         new_threshold = request.data.get('threshold')
         try:
-            # 이름 변경 로직
             if new_name:
                 vault = services.update_vault_name_service(
                     vault_id=vault_id, user=request.user, new_name=new_name
                 )
                 message = f"금고 이름이 '{new_name}'으로 변경되었습니다."
-            
-            # 상태 변경 로직
             elif new_status:
                 if new_status not in VaultStatus.values:
                     return _error("유효하지 않은 상태입니다.")
                 vault = services.update_vault_status_service(
                     vault_id=vault_id, user=request.user, new_status=new_status
                 )
-                message = f"금고 상태가 {new_status}로 변경되었습니다."
+                message = f"금고 상태가 {new_status}로 변경되었습니다."       
             elif new_threshold:
-                if new_status not in VaultStatus.values:
-                    return _error("유효하지 않은 상태입니다.")
                 vault = services.update_vault_threshold_service(
                     vault_id=vault_id, user=request.user, threshold=new_threshold
                 )
@@ -104,15 +99,13 @@ class VaultDetailView(APIView):
     # 2. 멤버 추가 (POST)
     def post(self, request, vault_id):
         """새로운 멤버 추가"""
-        new_member_id = request.data.get('user_id')
-        if not new_member_id:
+        new_member_ids = request.data.get('user_ids')
+        if not new_member_ids:
             return _error("추가할 유저 ID가 필요합니다.")
 
         try:
-            # 여기서 new_member_id로 User 객체를 가져오는 로직이 필요할 수 있습니다.
-            # 예: new_member = get_object_or_404(User, id=new_member_id)
             vault = services.update_vault_member_service(
-                vault_id=vault_id, user=request.user, new_member=new_member
+                vault_id=vault_id, user=request.user, member_users=new_member_ids
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data, 

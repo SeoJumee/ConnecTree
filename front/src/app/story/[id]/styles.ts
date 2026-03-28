@@ -95,6 +95,35 @@ export const Actions = styled.div`
   position: relative;
 `;
 
+export const ActionMenu = styled.div`
+  position: absolute;
+  top: 2.2rem;
+  right: 0;
+  min-width: 8.5rem;
+  border: 1px solid #edf0f3;
+  border-radius: 0.95rem;
+  background: #ffffff;
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  z-index: 5;
+`;
+
+export const ActionMenuItem = styled.button<{ $danger?: boolean }>`
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0.8rem 0.95rem;
+  color: ${({ $danger }) => ($danger ? '#dc2626' : '#374151')};
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: ${({ $danger }) => ($danger ? '#fef2f2' : '#f8fafc')};
+  }
+`;
+
 export const IconButton = styled.button<{ $favorite?: boolean }>`
   width: 2rem;
   height: 2rem;
@@ -139,9 +168,108 @@ export const Body = styled.div`
   font-weight: 500;
   line-height: 1.42;
   max-width: 92%;
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0.2rem 0 0.8rem;
+    color: #1f2937;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    font-size: 2rem;
+  }
+
+  h2 {
+    font-size: 1.6rem;
+  }
+
+  h3 {
+    font-size: 1.3rem;
+  }
+
+  h4 {
+    font-size: 1.1rem;
+  }
 
   p {
     margin: 0 0 0.8rem;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  blockquote {
+    width: max-content;
+    min-width: 100%;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  em {
+    font-style: italic;
+  }
+
+  del {
+    text-decoration: line-through;
+  }
+
+  code {
+    background: #f3f4f6;
+    border-radius: 0.35rem;
+    padding: 0.12rem 0.35rem;
+    font-family: Consolas, monospace;
+    font-size: 0.92em;
+  }
+
+  a {
+    color: #2f9c44;
+    text-decoration: underline;
+  }
+
+  img {
+    display: block;
+    max-width: min(100%, 720px);
+    height: auto;
+    border-radius: 0.9rem;
+    margin: 0.9rem 0 1.1rem;
+    object-fit: cover;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  }
+
+  ul {
+    margin: 0 0 0.95rem 1.2rem;
+    list-style: disc;
+  }
+
+  li {
+    margin-bottom: 0.3rem;
+  }
+
+  blockquote {
+    margin: 0 0 1rem;
+    border-left: 3px solid #d1d5db;
+    padding-left: 0.85rem;
+    color: #6b7280;
+  }
+
+  hr {
+    border: 0;
+    border-top: 1px solid #e5e7eb;
+    margin: 1rem 0;
   }
 `;
 

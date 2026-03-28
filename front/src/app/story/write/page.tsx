@@ -1,13 +1,7 @@
 'use client';
 
-import {
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FocusEvent,
-} from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { isAxiosError } from 'axios';
 import {
   Bold,
   CalendarDays,
@@ -31,14 +25,19 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-toastify';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
 import {
   useAllConnectionMembersQuery,
   useConnectionMembersQuery,
   useConnectionsQuery,
+  useContentPermissionsQuery,
   useCreateContentMutation,
+  useStoryDetailQuery,
 } from '@/hooks/queries/story';
+import { renderMarkdown } from '@/lib/markdown';
+import { contentService } from '@/services/content.service';
 import type { ConnectionMember } from '@/types/connection';
-import type { ContentRole, ContentType, ContentVisibility } from '@/types/content';
+import type { ContentDetail, ContentPermission, ContentRole, ContentType, ContentVisibility } from '@/types/content';
 import { writeOptionMap, type WriteMode } from '../writeOptions';
 import * as S from './write.style';
 
@@ -50,6 +49,20 @@ type SelectableMember = {
   nickname: string;
   groups: string[];
 };
+
+type PendingImage = {
+  file: File;
+  previewUrl: string;
+  alt: string;
+  width: string;
+  height: string;
+};
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
+
+const IMAGE_FILE_ACCEPT = ALLOWED_IMAGE_TYPES.join(',');
+const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_TOTAL_UPLOAD_SIZE = 25 * 1024 * 1024;
 
 const visibilityOptions: Array<{ key: VisibilityMode; label: string }> = [
   { key: 'all', label: '전체공개' },
@@ -70,7 +83,7 @@ const toolbarActions = [
   { label: 'Link', syntax: '[링크 텍스트](https://example.com)', icon: Link2 },
   {
     label: 'Image',
-    syntax: '![이미지 설명](https://example.com/image.jpg)',
+    syntax: '![이미지 설명|320x180](https://example.com/image.jpg)',
     icon: ImageIcon,
   },
   { label: 'Divider', syntax: '---', icon: Minus },
@@ -79,92 +92,84 @@ const toolbarActions = [
 
 const toolbarGroupBreaks = new Set([4, 7, 9, 11]);
 
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const buildImageMeta = (alt: string, width: string, height: string) => {
+  const metaParts = [alt.trim() || '이미지'];
 
-const renderMarkdown = (value: string) => {
-  const escaped = escapeHtml(value);
-  const lines = escaped.split('\n');
-  const html: string[] = [];
-  let inList = false;
-
-  const closeList = () => {
-    if (inList) {
-      html.push('</ul>');
-      inList = false;
-    }
-  };
-
-  const inline = (line: string) =>
-    line
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/_([^_]+)_/g, '<em>$1</em>')
-      .replace(
-        /\[([^\]]+)\]\(([^)]+)\)/g,
-        '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
-      )
-      .replace(/~~([^~]+)~~/g, '<del>$1</del>');
-
-  lines.forEach((rawLine) => {
-    const line = rawLine.trim();
-
-    if (!line) {
-      closeList();
-      return;
+  if (width.trim() && height.trim()) {
+    metaParts.push(`${width.trim()}x${height.trim()}`);
+  } else {
+    if (width.trim()) {
+      metaParts.push(`w=${width.trim()}`);
     }
 
-    if (line.startsWith('- ')) {
-      if (!inList) {
-        html.push('<ul>');
-        inList = true;
+    if (height.trim()) {
+      metaParts.push(`h=${height.trim()}`);
+    }
+  }
+
+  return metaParts.join('|');
+};
+
+const buildImageMarkdown = (image: Pick<PendingImage, 'alt' | 'width' | 'height' | 'previewUrl'>) =>
+  `![${buildImageMeta(image.alt, image.width, image.height)}](${image.previewUrl})`;
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+const isRetryableSubmitError = (error: unknown) => {
+  if (!isAxiosError(error)) {
+    return false;
+  }
+
+  const status = error.response?.status;
+  return status === 502 || status === 503 || status === 504 || error.code === 'ECONNABORTED';
+};
+
+const retrySubmitStep = async <T,>(
+  run: () => Promise<T>,
+  retries = 2,
+  delayMs = 700,
+): Promise<T> => {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === retries || !isRetryableSubmitError(error)) {
+        throw error;
       }
-      html.push(`<li>${inline(line.slice(2))}</li>`);
-      return;
+
+      await sleep(delayMs * (attempt + 1));
+    }
+  }
+
+  throw lastError;
+};
+
+const getSubmitErrorMessage = (error: unknown, stage: 'create' | 'upload' | 'finalize') => {
+  if (isAxiosError(error)) {
+    const status = error.response?.status;
+
+    if (status === 504) {
+      if (stage === 'create') {
+        return '등록 요청이 오래 걸리고 있습니다. 서버 처리 시간을 확인해 주세요.';
+      }
+
+      if (stage === 'upload') {
+        return '이미지 업로드 단계에서 시간이 초과됐습니다. 이미지 용량을 줄여서 다시 시도해 주세요.';
+      }
+
+      return '글은 생성됐지만 후속 저장 중 시간이 초과됐습니다.';
     }
 
-    closeList();
-
-    if (line.startsWith('#### ')) {
-      html.push(`<h4>${inline(line.slice(5))}</h4>`);
-      return;
+    if (status) {
+      return `등록 중 오류가 발생했습니다. (${status})`;
     }
+  }
 
-    if (line.startsWith('### ')) {
-      html.push(`<h3>${inline(line.slice(4))}</h3>`);
-      return;
-    }
-
-    if (line.startsWith('## ')) {
-      html.push(`<h2>${inline(line.slice(3))}</h2>`);
-      return;
-    }
-
-    if (line.startsWith('# ')) {
-      html.push(`<h1>${inline(line.slice(2))}</h1>`);
-      return;
-    }
-
-    if (line.startsWith('> ')) {
-      html.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
-      return;
-    }
-
-    if (line === '---') {
-      html.push('<hr />');
-      return;
-    }
-
-    html.push(`<p>${inline(line)}</p>`);
-  });
-
-  closeList();
-  return html.join('');
+  return '이야기 등록에 실패했습니다.';
 };
 
 const toContentType = (mode: WriteMode): ContentType => {
@@ -178,10 +183,18 @@ const toContentType = (mode: WriteMode): ContentType => {
   }
 };
 
-const toVisibility = (
-  mode: WriteMode,
-  visibilityMode: VisibilityMode,
-): ContentVisibility => {
+const toWriteMode = (type: ContentType): WriteMode => {
+  switch (type) {
+    case 'MESSAGE':
+      return 'message';
+    case 'CAPSULE':
+      return 'capsule';
+    default:
+      return 'diary';
+  }
+};
+
+const toVisibility = (mode: WriteMode, visibilityMode: VisibilityMode): ContentVisibility => {
   if (mode === 'message' || mode === 'capsule') {
     return 'SPECIFIC';
   }
@@ -196,10 +209,19 @@ const toVisibility = (
   }
 };
 
-const mapMembers = (
-  members: ConnectionMember[],
-  groupName: string,
-): SelectableMember[] =>
+const toVisibilityMode = (story: ContentDetail): VisibilityMode => {
+  if (story.visibility === 'PRIVATE') {
+    return 'private';
+  }
+
+  if (story.visibility === 'PUBLIC') {
+    return 'all';
+  }
+
+  return 'partial';
+};
+
+const mapMembers = (members: ConnectionMember[], groupName: string): SelectableMember[] =>
   members.map((member) => ({
     userId: member.user_id,
     nickname: member.nickname,
@@ -233,23 +255,60 @@ const mergeMembers = (
   return Array.from(memberMap.values());
 };
 
+const syncPermissions = async (
+  contentId: string,
+  nextPermissions: Array<{ user_id: string; role: ContentRole }>,
+  currentPermissions: ContentPermission[],
+) => {
+  const nextUserIds = new Set(nextPermissions.map((permission) => permission.user_id));
+  const removablePermissions = currentPermissions.filter(
+    (permission) => permission.user_id && !nextUserIds.has(permission.user_id),
+  );
+
+  await Promise.all([
+    ...removablePermissions.map((permission) =>
+      contentService.removePermission(contentId, permission.user_id),
+    ),
+    ...(nextPermissions.length > 0
+      ? [contentService.upsertPermissions(contentId, nextPermissions)]
+      : []),
+  ]);
+};
+
 const StoryWriteContent = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const lineColumnRef = useRef<HTMLDivElement | null>(null);
   const memberSearchAreaRef = useRef<HTMLDivElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingImagesRef = useRef<PendingImage[]>([]);
+  const selectedImagePreviewUrlRef = useRef<string | null>(null);
+  const initializedEditRef = useRef(false);
 
   const rawMode = searchParams.get('mode');
-  const selectedMode: WriteMode =
-    rawMode === 'message' || rawMode === 'capsule' ? rawMode : 'diary';
+  const editContentId = searchParams.get('contentId');
+  const { data: editingStory, isLoading: isEditStoryLoading } = useStoryDetailQuery(
+    editContentId ?? '',
+  );
+  const { data: editingPermissions = [], isLoading: isEditPermissionsLoading } =
+    useContentPermissionsQuery(editContentId ?? '');
+  const selectedMode: WriteMode = editingStory
+    ? toWriteMode(editingStory.type)
+    : rawMode === 'message' || rawMode === 'capsule'
+      ? rawMode
+      : 'diary';
+  const isEditMode = Boolean(editContentId);
   const selectedWriteOption = writeOptionMap[selectedMode];
   const isCapsuleMode = selectedMode === 'capsule';
   const isMessageMode = selectedMode === 'message';
 
+  const { data: myProfile } = useMyProfileQuery();
   const { data: connections = [] } = useConnectionsQuery();
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  const allMembersQuery = useAllConnectionMembersQuery(connections.map((connection) => connection.id));
+  const allMembersQuery = useAllConnectionMembersQuery(
+    connections.map((connection) => connection.id),
+  );
   const createContentMutation = useCreateContentMutation();
 
   const [visibilityMode, setVisibilityMode] = useState<VisibilityMode>('all');
@@ -260,6 +319,15 @@ const StoryWriteContent = () => {
   const [isMemberSearchOpen, setIsMemberSearchOpen] = useState(false);
   const [releaseDate, setReleaseDate] = useState('2026-01-01');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  const [isImageDialogOpen, setIsImageDialogOpen] = useState(false);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [selectedImagePreviewUrl, setSelectedImagePreviewUrl] = useState<string | null>(null);
+  const [imageAlt, setImageAlt] = useState('');
+  const [imageWidth, setImageWidth] = useState('320');
+  const [imageHeight, setImageHeight] = useState('180');
+  const [isImageDragActive, setIsImageDragActive] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const effectiveConnectionId = selectedConnectionId ?? connections[0]?.id ?? null;
   const currentConnectionMembersQuery = useConnectionMembersQuery(effectiveConnectionId);
 
@@ -278,22 +346,21 @@ const StoryWriteContent = () => {
   );
 
   const selectedConnectionMembers = useMemo(
-    () =>
-      mapMembers(
-        currentConnectionMembersQuery.data?.items ?? [],
-        currentConnectionName,
-      ),
+    () => mapMembers(currentConnectionMembersQuery.data?.items ?? [], currentConnectionName),
     [currentConnectionMembersQuery.data?.items, currentConnectionName],
   );
 
-  const sourceMembers = isCapsuleMode || isMessageMode
-    ? allSelectableMembers
-    : selectedConnectionMembers;
+  const sourceMembers =
+    isCapsuleMode || isMessageMode ? allSelectableMembers : selectedConnectionMembers;
+  const availableMembers = useMemo(
+    () => sourceMembers.filter((member) => member.userId !== myProfile?.id),
+    [myProfile?.id, sourceMembers],
+  );
 
   const visibleMembers = useMemo(() => {
     const query = memberQuery.trim().toLowerCase();
 
-    return sourceMembers.filter((member) => {
+    return availableMembers.filter((member) => {
       if (!query) {
         return true;
       }
@@ -303,11 +370,11 @@ const StoryWriteContent = () => {
         member.groups.some((group) => group.toLowerCase().includes(query))
       );
     });
-  }, [memberQuery, sourceMembers]);
+  }, [availableMembers, memberQuery]);
 
   const selectedMembers = useMemo(
-    () => sourceMembers.filter((member) => selectedMemberIds.includes(member.userId)),
-    [selectedMemberIds, sourceMembers],
+    () => availableMembers.filter((member) => selectedMemberIds.includes(member.userId)),
+    [availableMembers, selectedMemberIds],
   );
 
   const lineCount = Math.max(content.split('\n').length, 1);
@@ -316,6 +383,43 @@ const StoryWriteContent = () => {
     [lineCount],
   );
   const previewHtml = useMemo(() => renderMarkdown(content), [content]);
+
+  useEffect(() => {
+    if (!isEditMode) {
+      initializedEditRef.current = false;
+      return;
+    }
+
+    if (!editingStory || initializedEditRef.current) {
+      return;
+    }
+
+    const requiresPermissions =
+      editingStory.type === 'MESSAGE' ||
+      editingStory.type === 'CAPSULE' ||
+      toVisibilityMode(editingStory) === 'partial';
+    if (requiresPermissions && isEditPermissionsLoading) {
+      return;
+    }
+
+    initializedEditRef.current = true;
+    setTitle(editingStory.title);
+    setContent(editingStory.body_md ?? '');
+    setVisibilityMode(toVisibilityMode(editingStory));
+    setReleaseDate(editingStory.open_at ? editingStory.open_at.slice(0, 10) : '2026-01-01');
+    setSelectedMemberIds(
+      editingPermissions
+        .map((permission) => permission.user_id)
+        .filter((userId) => userId && userId !== myProfile?.id),
+    );
+  }, [
+    editContentId,
+    editingPermissions,
+    editingStory,
+    isEditMode,
+    isEditPermissionsLoading,
+    myProfile?.id,
+  ]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -328,6 +432,31 @@ const StoryWriteContent = () => {
     const viewportHeight = textarea.parentElement?.clientHeight ?? 0;
     textarea.style.height = `${Math.max(textarea.scrollHeight, viewportHeight)}px`;
   }, [activeTab, content]);
+
+  useEffect(() => {
+    pendingImagesRef.current = pendingImages;
+  }, [pendingImages]);
+
+  useEffect(() => {
+    if (!myProfile?.id) {
+      return;
+    }
+
+    setSelectedMemberIds((prev) => prev.filter((userId) => userId !== myProfile.id));
+  }, [myProfile?.id]);
+
+  useEffect(() => {
+    selectedImagePreviewUrlRef.current = selectedImagePreviewUrl;
+  }, [selectedImagePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      pendingImagesRef.current.forEach((image) => URL.revokeObjectURL(image.previewUrl));
+      if (selectedImagePreviewUrlRef.current) {
+        URL.revokeObjectURL(selectedImagePreviewUrlRef.current);
+      }
+    };
+  }, []);
 
   const insertSyntax = (syntax: string) => {
     const textarea = textareaRef.current;
@@ -359,11 +488,81 @@ const StoryWriteContent = () => {
     }
   };
 
+  const resetImageDialog = () => {
+    if (selectedImagePreviewUrl) {
+      URL.revokeObjectURL(selectedImagePreviewUrl);
+    }
+
+    setSelectedImageFile(null);
+    setSelectedImagePreviewUrl(null);
+    setImageAlt('');
+    setImageWidth('320');
+    setImageHeight('180');
+    setIsImageDragActive(false);
+  };
+
+  const closeImageDialog = () => {
+    resetImageDialog();
+    setIsImageDialogOpen(false);
+  };
+
+  const handleImageFileSelected = (file: File | null) => {
+    if (!file) {
+      return;
+    }
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
+      toast.error('이미지 파일만 선택할 수 있습니다.');
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_FILE_SIZE) {
+      toast.error('Image files must be 10MB or smaller.');
+      return;
+    }
+
+    if (selectedImagePreviewUrl) {
+      URL.revokeObjectURL(selectedImagePreviewUrl);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    setSelectedImageFile(file);
+    setSelectedImagePreviewUrl(previewUrl);
+    setImageAlt(file.name.replace(/\.[^.]+$/, ''));
+  };
+
+  const openImageDialog = () => {
+    setIsImageDialogOpen(true);
+  };
+
+  const confirmImageInsert = () => {
+    if (!selectedImageFile || !selectedImagePreviewUrl) {
+      toast.error('업로드할 이미지를 선택해 주세요.');
+      return;
+    }
+
+    const nextImage: PendingImage = {
+      file: selectedImageFile,
+      previewUrl: selectedImagePreviewUrl,
+      alt: imageAlt,
+      width: imageWidth,
+      height: imageHeight,
+    };
+
+    setPendingImages((prev) => [...prev, nextImage]);
+    insertSyntax(buildImageMarkdown(nextImage));
+    setIsImageDialogOpen(false);
+    setSelectedImageFile(null);
+    setSelectedImagePreviewUrl(null);
+    setImageAlt('');
+    setImageWidth('320');
+    setImageHeight('180');
+    setIsImageDragActive(false);
+  };
+
   const toggleMember = (memberId: string) => {
     setSelectedMemberIds((prev) =>
-      prev.includes(memberId)
-        ? prev.filter((id) => id !== memberId)
-        : [...prev, memberId],
+      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
     );
   };
 
@@ -382,6 +581,10 @@ const StoryWriteContent = () => {
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) {
+      return;
+    }
+
     const trimmedTitle = title.trim();
 
     if (!trimmedTitle) {
@@ -389,33 +592,124 @@ const StoryWriteContent = () => {
       return;
     }
 
-    if ((isMessageMode || isCapsuleMode || visibilityMode === 'partial') && selectedMemberIds.length === 0) {
+    if (
+      (isMessageMode || isCapsuleMode || visibilityMode === 'partial') &&
+      selectedMemberIds.length === 0
+    ) {
       toast.error('대상을 한 명 이상 선택해 주세요.');
       return;
     }
 
     const role: ContentRole = isMessageMode || isCapsuleMode ? 'RECEIVER' : 'VIEWER';
+    const permissions =
+      isMessageMode || isCapsuleMode || visibilityMode === 'partial'
+        ? Array.from(
+            new Map(
+              [
+                ...selectedMemberIds.map((userId) => ({
+                  user_id: userId,
+                  role,
+                })),
+                ...(myProfile?.id
+                  ? [
+                      {
+                        user_id: myProfile.id,
+                        role: 'OWNER' as ContentRole,
+                      },
+                    ]
+                  : []),
+              ].map((permission) => [permission.user_id, permission]),
+            ).values(),
+          )
+        : [];
+    const referencedPendingImages = pendingImages.filter((image) =>
+      content.includes(image.previewUrl),
+    );
+    const totalUploadSize = referencedPendingImages.reduce(
+      (sum, image) => sum + image.file.size,
+      0,
+    );
+
+    if (totalUploadSize > MAX_TOTAL_UPLOAD_SIZE) {
+      toast.error('첨부 이미지 총합은 25MB 이하로 맞춰 주세요.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    let createdId: string | null = null;
+    let failedStage: 'create' | 'upload' | 'finalize' = 'create';
 
     try {
-      const created = await createContentMutation.mutateAsync({
-        type: toContentType(selectedMode),
-        title: trimmedTitle,
-        body_md: content,
-        visibility: toVisibility(selectedMode, visibilityMode),
-        open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
-        permissions:
-          isMessageMode || isCapsuleMode || visibilityMode === 'partial'
-            ? selectedMemberIds.map((userId) => ({
-                user_id: userId,
-                role,
-              }))
-            : [],
-      });
+      const contentId = isEditMode && editContentId
+        ? editContentId
+        : String(
+            (
+              await createContentMutation.mutateAsync({
+                type: toContentType(selectedMode),
+                title: trimmedTitle,
+                body_md: '',
+                visibility: toVisibility(selectedMode, visibilityMode),
+                connection_id:
+                  !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
+                    ? effectiveConnectionId
+                    : null,
+                open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+              })
+            ).id,
+          );
 
-      toast.success('이야기를 등록했습니다.');
-      router.push(`/story/${String(created.id)}`);
-    } catch {
-      toast.error('이야기 등록에 실패했습니다.');
+      if (!isEditMode) {
+        createdId = contentId;
+      }
+
+      let finalBody = content;
+
+      if (referencedPendingImages.length > 0) {
+        failedStage = 'upload';
+        const uploads = await contentService.uploadMedia(
+          contentId,
+          referencedPendingImages.map((image) => image.file),
+          referencedPendingImages.map((_image, index) => index),
+        );
+
+        const uploadedByOrder = new Map(uploads.map((item) => [item.sort_order, item.file_url]));
+
+        finalBody = referencedPendingImages.reduce((nextBody, image, index) => {
+          const uploadedUrl = uploadedByOrder.get(index);
+          return uploadedUrl ? nextBody.split(image.previewUrl).join(uploadedUrl) : nextBody;
+        }, content);
+      }
+
+      failedStage = 'finalize';
+      await Promise.all([
+        retrySubmitStep(
+          () =>
+            contentService.update(contentId, {
+              title: trimmedTitle,
+              body_md: finalBody,
+              visibility: toVisibility(selectedMode, visibilityMode),
+              open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+            }),
+          2,
+          900,
+        ),
+        retrySubmitStep(() => syncPermissions(contentId, permissions, editingPermissions), 2, 900),
+      ]);
+
+      toast.success(isEditMode ? '게시글을 수정했습니다.' : '이야기가 등록되었습니다.');
+      router.replace('/story');
+      router.refresh();
+    } catch (error) {
+      if (createdId && failedStage !== 'create') {
+        toast.warn('글은 생성됐지만 일부 후속 저장이 완료되지 않았습니다. 목록으로 이동합니다.');
+        router.replace('/story');
+        router.refresh();
+        return;
+      }
+
+      toast.error(getSubmitErrorMessage(error, failedStage));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -476,9 +770,7 @@ const StoryWriteContent = () => {
                   <S.MemberName>{member.nickname}</S.MemberName>
                   <S.MemberTagList>
                     {member.groups.map((group) => (
-                      <S.MemberTag key={`${member.userId}-${group}`}>
-                        {group}
-                      </S.MemberTag>
+                      <S.MemberTag key={`${member.userId}-${group}`}>{group}</S.MemberTag>
                     ))}
                   </S.MemberTagList>
                 </S.MemberRow>
@@ -493,7 +785,7 @@ const StoryWriteContent = () => {
   );
 
   return (
-    <CenteredPageWrapper>
+    <S.ScrollFrame>
       <S.Inner>
         <S.Shell>
           <S.HeadingGroup>
@@ -599,7 +891,9 @@ const StoryWriteContent = () => {
                       type="button"
                       aria-label={action.label}
                       title={action.label}
-                      onClick={() => insertSyntax(action.syntax)}
+                      onClick={() =>
+                        action.label === 'Image' ? openImageDialog() : insertSyntax(action.syntax)
+                      }
                     >
                       <action.icon size={18} strokeWidth={2} />
                     </S.ToolbarButton>
@@ -631,9 +925,7 @@ const StoryWriteContent = () => {
 
                   <S.EditorPanel>
                     <S.EditorScrollArea
-                      onScroll={(event) =>
-                        syncLineColumn(event.currentTarget.scrollTop)
-                      }
+                      onScroll={(event) => syncLineColumn(event.currentTarget.scrollTop)}
                     >
                       <S.MarkdownTextarea
                         ref={textareaRef}
@@ -651,13 +943,116 @@ const StoryWriteContent = () => {
               <S.PreviewBodyArea>
                 <S.PreviewOnlyPanel
                   dangerouslySetInnerHTML={{
-                    __html:
-                      previewHtml || '<p>미리보기 내용이 여기에 표시됩니다.</p>',
+                    __html: previewHtml || '<p>미리보기 내용이 여기에 표시됩니다.</p>',
                   }}
                 />
               </S.PreviewBodyArea>
             )}
           </S.EditorFrame>
+
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept={IMAGE_FILE_ACCEPT}
+            hidden
+            onChange={(event) => {
+              handleImageFileSelected(event.target.files?.[0] ?? null);
+              event.target.value = '';
+            }}
+          />
+
+          {isImageDialogOpen ? (
+            <S.ImageDialogOverlay onClick={closeImageDialog}>
+              <S.ImageDialog
+                onClick={(event) => event.stopPropagation()}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setIsImageDragActive(true);
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    return;
+                  }
+                  setIsImageDragActive(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setIsImageDragActive(false);
+                  handleImageFileSelected(event.dataTransfer.files?.[0] ?? null);
+                }}
+              >
+                <S.ImageDialogHeader>
+                  <S.ImageDialogTitle>이미지 추가</S.ImageDialogTitle>
+                  <S.ImageDialogClose type="button" onClick={closeImageDialog}>
+                    <X size={18} strokeWidth={2.2} />
+                  </S.ImageDialogClose>
+                </S.ImageDialogHeader>
+
+                <S.ImageDropZone
+                  $active={isImageDragActive}
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  {selectedImagePreviewUrl ? (
+                    <S.ImageDropPreview
+                      src={selectedImagePreviewUrl}
+                      alt={imageAlt || '미리보기'}
+                    />
+                  ) : (
+                    <>
+                      <ImageIcon size={28} strokeWidth={1.8} />
+                      <strong>이미지를 올려놓거나 선택하세요.</strong>
+                      <span>클릭해서 파일을 고르거나 드래그 앤 드롭할 수 있습니다.</span>
+                    </>
+                  )}
+                </S.ImageDropZone>
+
+                <S.ImageFieldGrid>
+                  <S.ImageField>
+                    <S.ImageFieldLabel>설명</S.ImageFieldLabel>
+                    <S.ImageFieldInput
+                      value={imageAlt}
+                      onChange={(event) => setImageAlt(event.target.value)}
+                      placeholder="이미지 설명"
+                    />
+                  </S.ImageField>
+                  <S.ImageField>
+                    <S.ImageFieldLabel>너비</S.ImageFieldLabel>
+                    <S.ImageFieldInput
+                      inputMode="numeric"
+                      value={imageWidth}
+                      onChange={(event) => setImageWidth(event.target.value.replace(/\D/g, ''))}
+                      placeholder="320"
+                    />
+                  </S.ImageField>
+                  <S.ImageField>
+                    <S.ImageFieldLabel>높이</S.ImageFieldLabel>
+                    <S.ImageFieldInput
+                      inputMode="numeric"
+                      value={imageHeight}
+                      onChange={(event) => setImageHeight(event.target.value.replace(/\D/g, ''))}
+                      placeholder="180"
+                    />
+                  </S.ImageField>
+                </S.ImageFieldGrid>
+
+                <S.ImageDialogHint>
+                  본문에는 `![설명|320x180](이미지URL)` 형식으로 들어가고 저장 시 업로드 URL로
+                  교체됩니다.
+                </S.ImageDialogHint>
+                <S.ImageDialogHint>지원 포맷: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
+
+                <S.ImageDialogActions>
+                  <S.ImageDialogSecondary type="button" onClick={closeImageDialog}>
+                    취소
+                  </S.ImageDialogSecondary>
+                  <S.ImageDialogPrimary type="button" onClick={confirmImageInsert}>
+                    본문에 추가
+                  </S.ImageDialogPrimary>
+                </S.ImageDialogActions>
+              </S.ImageDialog>
+            </S.ImageDialogOverlay>
+          ) : null}
 
           {activeTab === 'edit' ? (
             <S.Hint>
@@ -672,22 +1067,24 @@ const StoryWriteContent = () => {
             <S.SubmitButton
               type="button"
               onClick={handleSubmit}
-              disabled={createContentMutation.isPending}
+              disabled={createContentMutation.isPending || isSubmitting || isEditStoryLoading}
             >
-              {createContentMutation.isPending ? '등록 중...' : '등록하기'}
+              {isSubmitting ? '저장 중...' : isEditMode ? '수정하기' : '등록하기'}
             </S.SubmitButton>
           </S.Footer>
         </S.Shell>
       </S.Inner>
-    </CenteredPageWrapper>
+    </S.ScrollFrame>
   );
 };
 
 const StoryWriteFallback = () => (
   <CenteredPageWrapper>
-    <S.Inner>
-      <S.Shell />
-    </S.Inner>
+    <S.ScrollFrame>
+      <S.Inner>
+        <S.Shell />
+      </S.Inner>
+    </S.ScrollFrame>
   </CenteredPageWrapper>
 );
 
