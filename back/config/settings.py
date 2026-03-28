@@ -301,6 +301,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'contents.tasks.open_due_capsules',
         'schedule': 60.0,
     },
+    'process-nft-mint-queue-every-minute': {
+        'task': 'contents.tasks.process_nft_mint_queue',
+        'schedule': 60.0,
+    },
 }
 
 # ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
