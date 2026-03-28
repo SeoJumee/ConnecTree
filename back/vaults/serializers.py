@@ -19,15 +19,16 @@ class VaultSerializer(serializers.ModelSerializer):
     targetDate = serializers.DateTimeField(source='target_date', read_only=True, format="%Y-%m-%d")
     startDate = serializers.SerializerMethodField()
     status = serializers.CharField(source='vault_status', read_only=True)
+    members = VaultMemberSerializer(many=True, read_only=True)
     participantCount = serializers.IntegerField(source='total_signers', read_only=True)
     progressRate = serializers.SerializerMethodField()
     vaultType = serializers.SerializerMethodField()
-
+    
     class Meta:
         model = Vault
         fields = [
             'id', 'groupName', 'title', 'balance', 'goalAmount', 'targetDate', 
-            'startDate', 'status', 'progressRate', 'participantCount', 'vaultType',
+            'startDate', 'status', 'members', 'progressRate', 'participantCount', 'vaultType',
             'threshold', 'vault_address'
         ]
 

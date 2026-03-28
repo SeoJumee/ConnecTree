@@ -110,7 +110,7 @@ class VaultDetailView(APIView):
 
         try:
             vault = services.update_vault_member_service(
-                vault_id=vault_id, user=request.user, new_member=new_member_id
+                vault_id=vault_id, user=request.user, member_users=new_member_id
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data, 
