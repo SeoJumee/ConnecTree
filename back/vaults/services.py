@@ -209,24 +209,16 @@ def update_vault_member_service(vault_id, user, member_users):
         VaultMember.objects.filter(vault=vault).values_list('user_id', flat=True)
     )
     
-    new_member_ids = set(m.id for m in member_users)
-
-    to_delete_ids = existing_member_ids - new_member_ids
-    if to_delete_ids:
-        VaultMember.objects.filter(vault=vault, user_id__in=to_delete_ids).delete()
+    new_member_ids = set(member_users)
 
     to_add_ids = new_member_ids - existing_member_ids
-    if to_add_ids:
-        # User 객체 매핑 (id로 객체 찾기용)
-        member_map = {m.id: m for m in member_users}
-        
+    if to_add_ids:        
         new_members = [
             VaultMember(
                 vault=vault, 
-                user=member_map[uid], 
-                # 여기서 버그 수정: user == user는 항상 True이므로 member_map[uid] == user로 비교
-                role=VaultRole.ADMIN if member_map[uid] == user else VaultRole.MEMBER
-            ) for uid in to_add_ids
+                user=member, 
+                role=VaultRole.ADMIN if member == user else VaultRole.MEMBER
+            ) for member in to_add_ids
         ]
         VaultMember.objects.bulk_create(new_members)
 
