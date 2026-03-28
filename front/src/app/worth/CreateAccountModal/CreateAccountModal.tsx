@@ -130,7 +130,12 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
       return;
     }
 
-    if (parsedThreshold < 1 || parsedThreshold > effectiveSelectedMemberIds.length) {
+    if (parsedThreshold < 1) {
+      toast.error('최소 승인 수는 1명 이상이어야 합니다.');
+      return;
+    }
+
+    if (parsedThreshold > effectiveSelectedMemberIds.length) {
       toast.error(`최소 승인 수는 참여 멤버 수 ${effectiveSelectedMemberIds.length}명을 넘을 수 없습니다.`);
       return;
     }
@@ -145,8 +150,8 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
       return;
     }
 
-    if (selectedType === 'AMOUNT' && Number(targetAmount) < 0) {
-      toast.error('목표 금액은 0원 이상으로 입력해주세요.');
+    if (selectedType === 'AMOUNT' && Number(targetAmount) <= 0) {
+      toast.error('목표 금액은 0원보다 크게 입력해주세요.');
       return;
     }
 

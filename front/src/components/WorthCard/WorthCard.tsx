@@ -21,28 +21,36 @@ interface WorthCardProps {
     title: string;
     balance: number;
     progressRate: number;
+    nftIssued?: boolean;
     startDate: string;
     targetDate?: string;
     goalAmount?: number;
     status: string;
     participantCount: number;
   };
+  isAdmin?: boolean;
   onClick?: () => void;
 }
 
-const WorthCard = ({ account, onClick }: WorthCardProps) => {
+const WorthCard = ({ account, isAdmin = false, onClick }: WorthCardProps) => {
   const { type, status, title, balance, participantCount, groupName } = account;
   const tone = VAULT_THEME[type];
-  const canShowNftButton = canIssueNft(
-    type,
-    status as 'ACTIVE' | 'FROZEN' | 'CLOSED',
-    account.progressRate,
-  );
+  const canShowNftButton =
+    isAdmin &&
+    canIssueNft(
+      type,
+      status as 'ACTIVE' | 'FROZEN' | 'CLOSED',
+      account.progressRate,
+      Boolean(account.nftIssued),
+    );
   const statusBadge = getVaultStatusBadge(
     type,
     status as 'ACTIVE' | 'FROZEN' | 'CLOSED',
     account.progressRate,
+    Boolean(account.nftIssued),
   );
+  const displayStatusBadge =
+    canShowNftButton || statusBadge?.label === 'NFT 발급 가능' ? null : statusBadge;
   const isClosed = status === 'CLOSED';
   const progressMeta = getVaultProgressMeta(account);
   const showProgressBar = shouldShowProgressBar(type);
@@ -66,15 +74,15 @@ const WorthCard = ({ account, onClick }: WorthCardProps) => {
           >
             NFT 발급 가능
           </S.NftActionButton>
-        ) : statusBadge ? (
-          <S.StatusText $color={statusBadge.color}>{statusBadge.label}</S.StatusText>
+        ) : displayStatusBadge ? (
+          <S.StatusText $color={displayStatusBadge.color}>{displayStatusBadge.label}</S.StatusText>
         ) : null}
       </S.CardHeader>
 
       <S.CardTitle $isTerminated={isClosed}>{title}</S.CardTitle>
 
       <S.BalanceSection>
-        <S.BalanceLabel>현재 잔액</S.BalanceLabel>
+        <S.BalanceLabel>현재 모금액</S.BalanceLabel>
         <S.BalanceAmount>{formatCurrency(balance)}</S.BalanceAmount>
       </S.BalanceSection>
 
