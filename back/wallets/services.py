@@ -11,7 +11,9 @@ from web3 import Web3
 
 from utils.utils import get_abi
 from wallets.models import Wallet, WalletMember
+from vaults.models import AssetAccount
 from wallets.selectors import get_user_wallet_info
+from relayer.selectors import get_default_network
 
 # 로거 설정
 logger = logging.getLogger(__name__)
@@ -64,6 +66,8 @@ def create_wallet(user, user_password) -> Wallet:
         encrypted_priv_key=json.dumps(encrypted_keystore),
         role='OWNER',
     )
+    
+    AssetAccount.objects.create(user=user, network=get_default_network(), wallet=wallet, balance=0)
 
     return wallet
 

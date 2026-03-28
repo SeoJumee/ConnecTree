@@ -34,6 +34,11 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
 
+# Celery: DEBUG 환경에서 Redis 없이 동기 실행
+if DEBUG:
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = False
+
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -203,6 +208,8 @@ SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
+NFT_CONTRACT_ADDRESS = env('NFT_CONTRACT_ADDRESS', default='')
+COLAB_AI_API_URL = env('COLAB_AI_API_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev')
 
 # ── 소셜 로그인 설정 ──────────────────────────────────────────────────────────
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
@@ -246,7 +253,8 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@conn
 
 # ssafy 네트워크
 PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
-RPC_URL = PRIVATE_CHAIN_RPC_URL
+CHAIN_ID = env('CHAIN_ID')
+
 ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
 
 DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
@@ -263,6 +271,8 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
     if not MERKLE_CONTRACT_ADDRESS:
         MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
+    if not NFT_CONTRACT_ADDRESS:
+        NFT_CONTRACT_ADDRESS = CONTRACTS.get('ConnectreeNFT', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
@@ -291,10 +301,14 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'contents.tasks.open_due_capsules',
         'schedule': 60.0,
     },
+    'process-nft-mint-queue-every-minute': {
+        'task': 'contents.tasks.process_nft_mint_queue',
+        'schedule': 60.0,
+    },
 }
 
 # ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
-AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='').rstrip('/')
+AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev').rstrip('/')
 AI_INFERENCE_TIMEOUT = env.int('AI_INFERENCE_TIMEOUT', default=60)
 
 AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')

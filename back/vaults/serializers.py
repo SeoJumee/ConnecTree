@@ -19,15 +19,16 @@ class VaultSerializer(serializers.ModelSerializer):
     targetDate = serializers.DateTimeField(source='target_date', read_only=True, format="%Y-%m-%d")
     startDate = serializers.SerializerMethodField()
     status = serializers.CharField(source='vault_status', read_only=True)
+    members = VaultMemberSerializer(many=True, read_only=True)
     participantCount = serializers.IntegerField(source='total_signers', read_only=True)
     progressRate = serializers.SerializerMethodField()
     vaultType = serializers.SerializerMethodField()
-
+    
     class Meta:
         model = Vault
         fields = [
             'id', 'groupName', 'title', 'balance', 'goalAmount', 'targetDate', 
-            'startDate', 'status', 'progressRate', 'participantCount', 'vaultType',
+            'startDate', 'status', 'members', 'progressRate', 'participantCount', 'vaultType',
             'threshold', 'vault_address'
         ]
 
@@ -58,15 +59,22 @@ class VaultSerializer(serializers.ModelSerializer):
         
         # 2. 기간형 진행률 계산
         elif obj.target_date:
-            start_date = obj.asset.created_at if obj.asset else timezone.now()
-            end_date = obj.target_date
-            now = timezone.now()
+            # .date()를 호출하여 날짜 정보만 추출합니다.
+            start_date = (obj.asset.created_at.date() if obj.asset else timezone.now().date())
+            end_date = obj.target_date.date() if hasattr(obj.target_date, 'date') else obj.target_date
+            now = timezone.now().date()
+
+            # 초 단위가 아닌 일(day) 단위로 계산합니다.
+            total_days = (end_date - start_date).days
             
-            total_duration = (end_date - start_date).total_seconds()
-            if total_duration <= 0: return 100.0
+            # 총 기간이 0일 이하(시작일과 종료일이 같거나 역전된 경우) 처리
+            if total_days <= 0:
+                return 100.0
+
+            elapsed_days = (now - start_date).days
             
-            elapsed_duration = (now - start_date).total_seconds()
-            rate = (elapsed_duration / total_duration) * 100
+            # 비율 계산 (일 단위)
+            rate = (elapsed_days / total_days) * 100
             return max(0.0, min(round(rate, 2), 100.0))
         
         # 3. 자유형
@@ -89,7 +97,17 @@ class VaultCreateInputSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "목표 금액(target_amount)과 목표 날짜(target_date)를 동시에 설정할 수 없습니다."
             )
+
+        if target_date and target_date.date() < timezone.now().date() :
+            raise serializers.ValidationError(
+                "목표 날짜(target_date)를 이전 날짜로 설정할 수 없습니다."
+            )
         
+        elif target_amount and target_amount < 0:
+            raise serializers.ValidationError(
+                "목표 금액을 음수로 설정할 수 없습니다."
+            )
+
         member_ids = data.get('member_ids', [])
         if data.get('threshold') > len(member_ids):
             raise serializers.ValidationError("정족수는 멤버 수보다 클 수 없습니다.")

@@ -1,8 +1,10 @@
 from django.core.paginator import Paginator
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from . import selectors, services
 from .serializers import (
@@ -11,10 +13,12 @@ from .serializers import (
     ContentListSerializer,
     ContentUpdateSerializer,
     MediaUploadResultSerializer,
+    NFTGenerateResultSerializer,
+    NFTGenerateSerializer,
+    NFTMintResultSerializer,
+    NFTMintSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
-    UpcomingCapsuleSerializer,
-    ValueTokenSerializer,
 )
 
 
@@ -28,6 +32,11 @@ def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
 
 class ContentViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
+
+    @action(detail=False, methods=["get"], url_path="filters")
+    def filters(self, request):
+        options = selectors.get_filter_options(user=request.user)
+        return _success(options, "필터 옵션 조회 완료")
 
     def list(self, request):
         filters = {k: v for k, v in request.query_params.items() if k not in ("page", "size")}
@@ -71,12 +80,6 @@ class ContentViewSet(viewsets.ViewSet):
              "onchain_sync_status": content.onchain_sync_status},
             "수정 완료",
         )
-
-    def destroy(self, request, pk=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        services.delete_content(content=content)
-        return _success({"deleted": True}, "삭제 완료")
 
     ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
     ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
@@ -129,13 +132,6 @@ class ContentViewSet(viewsets.ViewSet):
         )
         return _success(result, "권한 설정 완료", status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=["delete"], url_path=r"permissions/(?P<user_id>[^/.]+)")
-    def permission_delete(self, request, pk=None, user_id=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        services.remove_permission(content=content, user_id=user_id)
-        return _success({"deleted": True}, "권한 삭제 완료")
-
     @action(detail=True, methods=["post"], url_path="read-logs")
     def read_logs(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
@@ -149,19 +145,6 @@ class ContentViewSet(viewsets.ViewSet):
             "읽음 기록 완료",
             status.HTTP_201_CREATED,
         )
-
-    @action(detail=False, methods=["get"], url_path="capsules/upcoming")
-    def capsules_upcoming(self, request):
-        days = int(request.query_params.get("days", 30))
-        qs = selectors.get_upcoming_capsules(user=request.user, days=days)
-        return _success(UpcomingCapsuleSerializer(qs, many=True).data, "공개 예정 타임캡슐 목록 조회 완료")
-
-    @action(detail=True, methods=["post"], url_path="nft")
-    def nft(self, request, pk=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        token = services.request_nft_mint(content=content, user=request.user)
-        return _success(ValueTokenSerializer(token).data, "NFT 발행 요청 완료", status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="favorite")
     def favorite(self, request, pk=None):
@@ -202,3 +185,67 @@ class ContentViewSet(viewsets.ViewSet):
         from rest_framework.exceptions import PermissionDenied
         if content.author_id != user.id:
             raise PermissionDenied("작성자만 수정/삭제할 수 있습니다.")
+
+
+class NFTGenerateView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        """Step 1: AI로 NFT 메타데이터 생성 (제목/이미지/설명 미리보기)"""
+        serializer = NFTGenerateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        from vaults.models import Vault
+        from django.shortcuts import get_object_or_404
+        vault = get_object_or_404(Vault, id=data["vault_id"])
+
+        try:
+            services.check_vault_goal_achieved(vault=vault, user=request.user)
+            result = services.generate_nft_metadata(
+                photo_file=data["photo"],
+                description=data["description"],
+                vault=vault,
+            )
+            return _success(
+                NFTGenerateResultSerializer({
+                    "ai_title": result["title"],
+                    "ai_image_url": result["image_url"],
+                    "ai_description": result["description"],
+                }).data,
+                "AI NFT 메타데이터 생성 완료",
+            )
+        except Exception as e:
+            return _error(str(e))
+
+
+class NFTMintView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """Step 2: NFT 확정 민팅 (Content 생성 + 온체인 발급)"""
+        serializer = NFTMintSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        from vaults.models import Vault
+        from django.shortcuts import get_object_or_404
+        vault = get_object_or_404(Vault, id=data["vault_id"])
+
+        try:
+            services.check_vault_goal_achieved(vault=vault, user=request.user)
+            result = services.mint_nft_for_vault(
+                vault=vault,
+                user=request.user,
+                title=data["title"],
+                image_url=data["image_url"],
+                description=data["description"],
+            )
+            return _success(
+                NFTMintResultSerializer(result).data,
+                "NFT 발급 요청 완료 (온체인 민팅은 최대 60초 내 처리됩니다)",
+                status.HTTP_201_CREATED,
+            )
+        except Exception as e:
+            return _error(str(e))
