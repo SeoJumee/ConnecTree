@@ -5,15 +5,17 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Bot,
+  Brain,
   Camera,
   Check,
   Clock,
   Copy,
   FileText,
-  ImageIcon,
+  Heart,
   Pencil,
+  Sparkles,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -22,7 +24,7 @@ import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMonthlyAiReportQuery } from '@/hooks/queries/ai';
 import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
 import { clearAuthSession } from '@/lib/auth-session';
-import type { AccountData, DashboardInsight, Transaction } from './types';
+import type { AccountData, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
 
@@ -44,7 +46,6 @@ const formatShortDate = (value: string) =>
   new Intl.DateTimeFormat('ko-KR', {
     year: 'numeric',
     month: '2-digit',
-    day: '2-digit',
   }).format(new Date(value));
 
 const dummyProfile = {
@@ -99,26 +100,6 @@ const ProfilePage = () => {
   const displayProfile = profile ?? dummyProfile;
   const account = fallbackAccount;
   const transactions: Transaction[] = fallbackTransactions;
-  const dashboardInsights: DashboardInsight[] = [
-    {
-      label: '주요 감정',
-      value: monthlyReport?.dominant_emotion ?? '아직 분석 전',
-      intensity: monthlyReport?.dominant_emotion ? 100 : 0,
-      color: theme.colors.green900,
-    },
-    {
-      label: '주요 주제',
-      value: monthlyReport?.dominant_topic ?? '아직 분석 전',
-      intensity: monthlyReport?.dominant_topic ? 100 : 0,
-      color: theme.colors.greengray600,
-    },
-    {
-      label: '핵심 인물',
-      value: monthlyReport?.key_person ?? '아직 분석 전',
-      intensity: monthlyReport?.key_person ? 100 : 0,
-      color: theme.colors.greengray300,
-    },
-  ];
 
   const startNicknameEdit = () => {
     if (!profile || isUpdatingProfile) return;
@@ -357,84 +338,84 @@ const ProfilePage = () => {
 
           <S.RightColumn>
             <S.Card>
-              <S.CardTitle>대시보드</S.CardTitle>
-              <S.DashboardGrid>
-                <S.SubSection>
-                  <S.SubSectionTitle>이번 달 리포트</S.SubSectionTitle>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <FileText size={16} /> 총 기록 수
-                    </S.StatLabel>
-                    <S.StatValue>{monthlyReport?.total_records ?? 0}개</S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <Clock size={16} /> 기준 월
-                    </S.StatLabel>
-                    <S.StatValue>
-                      {monthlyReport?.year_month ? formatShortDate(monthlyReport.year_month) : '-'}
-                    </S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <Bot size={16} /> 주요 감정
-                    </S.StatLabel>
-                    <S.StatValue>{monthlyReport?.dominant_emotion ?? '-'}</S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <User size={16} /> 핵심 인물
-                    </S.StatLabel>
-                    <S.StatValue>{monthlyReport?.key_person ?? '-'}</S.StatValue>
-                  </S.StatRow>
+              <S.DashboardHeader>
+                <S.CardTitle
+                  style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <Sparkles size={20} color={theme.colors.green900} />
+                  지난 달 리포트
+                </S.CardTitle>
+                <S.MonthBadge>
+                  {monthlyReport?.year_month
+                    ? formatShortDate(monthlyReport.year_month)
+                    : '지난 달'}{' '}
+                  기준
+                </S.MonthBadge>
+              </S.DashboardHeader>
 
-                  <S.SubSectionTitle style={{ marginTop: 24 }}>AI 요약</S.SubSectionTitle>
-                  {dashboardInsights.map((item) => (
-                    <S.AnalysisRow key={item.label}>
-                      <S.AnalysisLabel>
-                        <S.AnalysisName>{item.label}</S.AnalysisName>
-                        <S.AnalysisPercent>{item.value}</S.AnalysisPercent>
-                      </S.AnalysisLabel>
-                      <S.BarTrack>
-                        <S.BarFill $width={item.intensity} $color={item.color} />
-                      </S.BarTrack>
-                    </S.AnalysisRow>
-                  ))}
-                </S.SubSection>
+              {/* 핵심 요약 벤토 그리드 */}
+              <S.BentoGrid>
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor={theme.colors.gray100} $color={theme.colors.gray700}>
+                    <FileText size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>아카이빙 기록</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.total_records ?? 0}개</S.BentoValue>
+                </S.BentoCard>
 
-                <S.SubSection>
-                  <S.SubSectionTitle>하이라이트</S.SubSectionTitle>
-                  {monthlyReport?.highlight_content ? (
-                    <>
-                      <S.HighlightCard>
-                        <S.HighlightPlaceholder>
-                          <ImageIcon size={28} />
-                          <S.HighlightPlaceholderTitle>이번 달의 핵심 기록</S.HighlightPlaceholderTitle>
-                          <S.HighlightPlaceholderText>
-                            AI가 이번 달 활동에서 가장 돋보인 기록을 골랐어요.
-                          </S.HighlightPlaceholderText>
-                        </S.HighlightPlaceholder>
-                        <S.HighlightBadge>AI PICK</S.HighlightBadge>
-                      </S.HighlightCard>
-                      <S.HighlightInfo>
-                        <S.HighlightDate>
-                          {formatShortDate(monthlyReport.highlight_content.created_at)}
-                        </S.HighlightDate>
-                        <S.HighlightTitle>이달의 하이라이트</S.HighlightTitle>
-                        <S.HighlightDesc>{monthlyReport.highlight_content.preview}</S.HighlightDesc>
-                        <S.HighlightActionButton
-                          type="button"
-                          onClick={() => router.push(`/story/${monthlyReport.highlight_content?.id}`)}
-                        >
-                          기록 보러가기
-                        </S.HighlightActionButton>
-                      </S.HighlightInfo>
-                    </>
-                  ) : (
-                    <S.EmptyHint>이번 달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
-                  )}
-                </S.SubSection>
-              </S.DashboardGrid>
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#fee2e2" $color="#ef4444">
+                    <Heart size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>주요 감정</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.dominant_emotion ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#e0e7ff" $color="#6366f1">
+                    <Brain size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>핵심 주제</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.dominant_topic ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#fef3c7" $color="#f59e0b">
+                    <Users size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>주요 인물</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.key_person ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+              </S.BentoGrid>
+
+              {/* AI 하이라이트 섹션 */}
+              <S.AiHighlightWrapper>
+                <S.AiHighlightHeader>
+                  <S.AiBadge>
+                    <Sparkles size={14} /> AI PICK
+                  </S.AiBadge>
+                  <S.HighlightDate>
+                    {monthlyReport?.highlight_content
+                      ? formatShortDate(monthlyReport.highlight_content.created_at)
+                      : ''}
+                  </S.HighlightDate>
+                </S.AiHighlightHeader>
+
+                {monthlyReport?.highlight_content ? (
+                  <S.HighlightContent>
+                    <S.HighlightTitle>지난 달이 가장 빛나는 순간</S.HighlightTitle>
+                    <S.HighlightDesc>"{monthlyReport.highlight_content.preview}"</S.HighlightDesc>
+                    <S.HighlightActionButton
+                      type="button"
+                      onClick={() => router.push(`/story/${monthlyReport.highlight_content?.id}`)}
+                    >
+                      기록 자세히 보기 <ArrowUpRight size={16} />
+                    </S.HighlightActionButton>
+                  </S.HighlightContent>
+                ) : (
+                  <S.EmptyHint>지난 달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
+                )}
+              </S.AiHighlightWrapper>
             </S.Card>
 
             <S.Card>
