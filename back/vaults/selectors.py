@@ -23,3 +23,15 @@ def get_transaction_detail(*, tx_id, user) -> AssetTransaction:
 def is_vault_admin(*, vault, user) -> bool:
     """사용자가 금고의 관리자인지 확인"""
     return VaultMember.objects.filter(vault=vault, user=user, role='ADMIN').exists()
+
+def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
+    vaults = get_vault_list(user)
+    if reverse:
+        vaults = vaults.order_by('-created_at')
+    else:
+        vaults = vaults.order_by('created_at')
+
+    if connection_id:
+        return vaults.filter(connection = connection_id)
+    
+    return vaults

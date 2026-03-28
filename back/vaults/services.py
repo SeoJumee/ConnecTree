@@ -18,6 +18,8 @@ from .models import (
 )
 from . import selectors
 
+from relayer.selectors import get_default_network
+
 # 로거 설정
 logger = logging.getLogger(__name__)
 
@@ -62,7 +64,8 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
     # 3. 모델 인스턴스 생성 (Wallet -> AssetAccount -> Vault)
     wallet = Wallet.objects.create(wallet_address=vault_address, type=WalletType.MULTISIG, salt=str(salt))
     
-    network = Network.objects.first()
+    network = get_default_network()
+
     
     if not network:
         logger.warning("활성화된 네트워크가 없습니다. 임시 더미 네트워크를 사용합니다.")

@@ -246,7 +246,8 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@conn
 
 # ssafy 네트워크
 PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
-RPC_URL = PRIVATE_CHAIN_RPC_URL
+CHAIN_ID = env('CHAIN_ID')
+
 ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
 
 DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
