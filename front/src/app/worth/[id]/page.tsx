@@ -89,7 +89,7 @@ const AccountDetailPage = () => {
 
   const currentUserId = myProfile?.id ?? null;
   const vaultMembers = vaultResponse?.members ?? [];
-  const connectionName = worthAccount?.groupName ?? '紐⑥엫';
+  const connectionName = worthAccount?.groupName ?? '모임';
   const groupMembers = useMemo(
     () => (connectionMembers?.items ?? []).filter((member) => member.user_id !== currentUserId),
     [connectionMembers?.items, currentUserId],
@@ -109,8 +109,10 @@ const AccountDetailPage = () => {
   })();
 
   const members = memberOverrides ?? baseMembers;
-  const walletName = walletNameDraft ?? worthAccount?.title ?? '怨듬룞 湲덇퀬';
-  const walletThreshold = walletThresholdDraft ?? String(worthAccount?.threshold || 1);
+  const displayedWalletName = worthAccount?.title ?? '공동 금고';
+  const displayedWalletThreshold = String(worthAccount?.threshold || 1);
+  const walletName = walletNameDraft ?? displayedWalletName;
+  const walletThreshold = walletThresholdDraft ?? displayedWalletThreshold;
 
   const filteredGroupMembers = useMemo(() => {
     const normalizedQuery = memberQuery.trim().toLowerCase();
@@ -147,6 +149,18 @@ const AccountDetailPage = () => {
     setIsMemberInviteOpen(true);
   };
 
+  const openWalletSettingsModal = () => {
+    setWalletNameDraft(displayedWalletName);
+    setWalletThresholdDraft(displayedWalletThreshold);
+    setIsWalletSettingsOpen(true);
+  };
+
+  const closeWalletSettingsModal = () => {
+    setIsWalletSettingsOpen(false);
+    setWalletNameDraft(null);
+    setWalletThresholdDraft(null);
+  };
+
   const handleDeleteMember = async (memberId: string) => {
     try {
       await removeVaultMemberMutation.mutateAsync(memberId);
@@ -164,7 +178,11 @@ const AccountDetailPage = () => {
   };
 
   const handleSaveWalletSettings = async () => {
-    if (!walletName.trim()) {
+    const originalWalletName = worthAccount?.title?.trim() ?? '';
+    const trimmedWalletName = walletName.trim();
+    const originalThreshold = Number(worthAccount?.threshold ?? 1);
+
+    if (!trimmedWalletName) {
       toast.error('금고 이름을 입력해주세요.');
       return;
     }
@@ -185,12 +203,24 @@ const AccountDetailPage = () => {
       return;
     }
 
+    const requests = [];
+
+    if (trimmedWalletName !== originalWalletName) {
+      requests.push(updateVaultNameMutation.mutateAsync(trimmedWalletName));
+    }
+
+    if (parsedThreshold !== originalThreshold) {
+      requests.push(updateVaultThresholdMutation.mutateAsync(parsedThreshold));
+    }
+
+    if (!requests.length) {
+      closeWalletSettingsModal();
+      return;
+    }
+
     try {
-      await Promise.all([
-        updateVaultNameMutation.mutateAsync(walletName.trim()),
-        updateVaultThresholdMutation.mutateAsync(parsedThreshold),
-      ]);
-      setIsWalletSettingsOpen(false);
+      await Promise.all(requests);
+      closeWalletSettingsModal();
     } catch {
       // Error toast is handled in the mutation.
     }
@@ -232,9 +262,7 @@ const AccountDetailPage = () => {
 
     try {
       await Promise.all([
-        ...(memberIdsToAdd.length
-          ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)]
-          : []),
+        ...(memberIdsToAdd.length ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)] : []),
         ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
       ]);
 
@@ -309,7 +337,7 @@ const AccountDetailPage = () => {
 
         <WorthOverviewCard
           connectionName={connectionName}
-          walletName={walletName}
+          walletName={displayedWalletName}
           balance={worthAccount.balance}
           goalAmount={worthAccount.goalAmount}
           progressRate={worthAccount.progressRate}
@@ -317,7 +345,7 @@ const AccountDetailPage = () => {
           targetDate={worthAccount.targetDate}
           type={worthAccount.type}
           status={worthAccount.status}
-          onOpenSettings={() => setIsWalletSettingsOpen(true)}
+          onOpenSettings={openWalletSettingsModal}
         />
 
         <S.ContentGrid>
@@ -329,7 +357,7 @@ const AccountDetailPage = () => {
               status={worthAccount.status}
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
-              onOpenSettings={() => setIsWalletSettingsOpen(true)}
+              onOpenSettings={openWalletSettingsModal}
               onOpenTerminateModal={() => setIsTerminateModalOpen(true)}
               onOpenLeaveModal={() => {
                 if (isAdmin) {
@@ -355,7 +383,7 @@ const AccountDetailPage = () => {
           isOpen={isWalletSettingsOpen}
           walletName={walletName}
           walletThreshold={walletThreshold}
-          onClose={() => setIsWalletSettingsOpen(false)}
+          onClose={closeWalletSettingsModal}
           onSave={() => void handleSaveWalletSettings()}
           onWalletNameChange={(value) => setWalletNameDraft(value)}
           onWalletThresholdChange={handleWalletThresholdChange}
@@ -411,7 +439,7 @@ const AccountDetailPage = () => {
             style: 'currency',
             currency: 'KRW',
           })}
-          ownerName={members.find((member) => member.isMe)?.name ?? '愿由ъ옄'}
+          ownerName={members.find((member) => member.isMe)?.name ?? '관리자'}
           onClose={() => setIsTerminateConfirmOpen(false)}
           onConfirm={() => {
             void updateVaultStatusMutation
