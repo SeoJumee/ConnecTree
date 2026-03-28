@@ -19,6 +19,30 @@ export const useStoryDetailQuery = (id: string) =>
     enabled: Boolean(id),
   });
 
+export const useStoryPreviewDetailsQuery = (ids: string[]) => {
+  const detailQueries = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['content', id],
+      queryFn: () => contentService.getById(id),
+      enabled: Boolean(id),
+      staleTime: 60_000,
+    })),
+  });
+
+  const itemsById = ids.reduce<Record<string, (typeof detailQueries)[number]['data']>>(
+    (acc, id, index) => {
+      acc[id] = detailQueries[index]?.data;
+      return acc;
+    },
+    {},
+  );
+
+  return {
+    itemsById,
+    isLoading: detailQueries.some((query) => query.isLoading),
+  };
+};
+
 export const useCreateContentMutation = () => {
   const queryClient = useQueryClient();
 
@@ -83,11 +107,11 @@ export const useDeleteContentMediaMutation = (id: string) => {
   });
 };
 
-export const useContentPermissionsQuery = (id: string) =>
+export const useContentPermissionsQuery = (id: string, enabled = true) =>
   useQuery({
     queryKey: ['content', id, 'permissions'],
     queryFn: () => contentService.getPermissions(id),
-    enabled: Boolean(id),
+    enabled: enabled && Boolean(id),
   });
 
 export const useUpsertContentPermissionsMutation = (id: string) => {
@@ -163,10 +187,11 @@ export const useContentMerkleProofQuery = (id: string) =>
     enabled: Boolean(id),
   });
 
-export const useConnectionsQuery = () =>
+export const useConnectionsQuery = (enabled = true) =>
   useQuery({
     queryKey: ['connections'],
     queryFn: connectionService.list,
+    enabled,
   });
 
 export const useCreateConnectionMutation = () => {
@@ -205,12 +230,12 @@ export const useConnectionMembersQuery = (connectionId: string | null) =>
     enabled: Boolean(connectionId),
   });
 
-export const useAllConnectionMembersQuery = (connectionIds: string[]) => {
+export const useAllConnectionMembersQuery = (connectionIds: string[], enabled = true) => {
   const memberQueries = useQueries({
     queries: connectionIds.map((connectionId) => ({
       queryKey: ['connections', connectionId, 'members'],
       queryFn: () => connectionService.getMembers(connectionId),
-      enabled: Boolean(connectionId),
+      enabled: enabled && Boolean(connectionId),
     })),
   });
 

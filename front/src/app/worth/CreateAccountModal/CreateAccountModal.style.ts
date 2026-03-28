@@ -1,6 +1,28 @@
 'use client';
 
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
+
+const fadeInOverlay = keyframes`
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+`;
+
+const popInCard = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+`;
 
 export const Overlay = styled.div`
   position: fixed;
@@ -11,6 +33,7 @@ export const Overlay = styled.div`
   justify-content: center;
   z-index: 1100;
   padding: 20px;
+  animation: ${fadeInOverlay} 0.22s ease-out;
 `;
 
 export const ModalContainer = styled.div`
@@ -23,6 +46,7 @@ export const ModalContainer = styled.div`
   display: flex;
   flex-direction: column;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  animation: ${popInCard} 0.24s ease-out;
 `;
 
 export const Header = styled.div`
@@ -204,6 +228,56 @@ export const InputWrapper = styled.div`
   }
 `;
 
+export const DateField = styled.label`
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+
+  &:focus-within {
+    border-color: #166534;
+  }
+
+  svg {
+    color: #9ca3af;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+`;
+
+export const DateValue = styled.span<{ $placeholder?: boolean }>`
+  color: ${({ $placeholder }) => ($placeholder ? '#9ca3af' : '#111827')};
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+`;
+
+export const DateInput = styled.input`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+
+  &::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+`;
+
 export const SearchBox = styled.div`
   display: flex;
   align-items: center;
@@ -212,6 +286,19 @@ export const SearchBox = styled.div`
   padding: 8px 12px;
   gap: 8px;
   color: #9ca3af;
+
+  input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    background: transparent;
+    color: #111827;
+
+    &::placeholder {
+      color: #9ca3af;
+    }
+  }
 `;
 
 export const SelectedMemberChip = styled.span`
@@ -224,12 +311,38 @@ export const SelectedMemberChip = styled.span`
   display: flex;
   align-items: center;
   gap: 4px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+  }
+`;
+
+export const SelectedMemberList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 `;
 
 export const MemberList = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
+`;
+
+export const EmptyState = styled.div`
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: #94a3b8;
+  border: 1px dashed #dbe4ee;
+  border-radius: 12px;
 `;
 
 export const MemberItem = styled.div<{ $selected: boolean }>`
@@ -297,4 +410,9 @@ export const SubmitButton = styled.button`
   color: white;
   font-weight: 700;
   cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #a8c6a0;
+  }
 `;

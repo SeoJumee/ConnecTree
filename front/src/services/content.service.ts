@@ -14,6 +14,13 @@ import type {
   ValueTokenResponse,
 } from '@/types/content';
 
+type ContentDetailResponse = Partial<ContentDetail> & {
+  id: string;
+  type: ContentDetail['type'];
+  title: string;
+  author?: Partial<ContentDetail['author']> | null;
+};
+
 const toAbsoluteUrl = (value: string | null) => {
   if (!value) {
     return value;
@@ -31,13 +38,40 @@ const toAbsoluteUrl = (value: string | null) => {
   return new URL(value, `${baseUrl}/`).toString();
 };
 
-const normalizeContentDetail = (content: ContentDetail): ContentDetail => ({
-  ...content,
-  media: content.media.map((item) => ({
+const normalizeContentDetail = (content: ContentDetailResponse): ContentDetail => ({
+  id: content.id,
+  type: content.type,
+  title: content.title,
+  author: {
+    id: content.author?.id ?? '',
+    nickname: content.author?.nickname ?? '알 수 없음',
+  },
+  visibility: content.visibility ?? 'PRIVATE',
+  status: content.status ?? 'ACTIVE',
+  connection_name: content.connection_name ?? null,
+  is_favorited: content.is_favorited ?? false,
+  created_at: content.created_at ?? new Date(0).toISOString(),
+  body_md: content.body_md ?? null,
+  cid: content.cid ?? null,
+  merkle_root: content.merkle_root ?? null,
+  onchain_sync_status: content.onchain_sync_status ?? 'PENDING',
+  open_at: content.open_at ?? null,
+  media: (content.media ?? []).map((item) => ({
     ...item,
     file_url: toAbsoluteUrl(item.file_url) ?? item.file_url,
   })),
-  voice_url: toAbsoluteUrl(content.voice_url),
+  permissions: (content.permissions ?? []).map((permission) => ({
+    user_id: permission.user_id,
+    nickname: permission.nickname,
+    role: permission.role,
+  })),
+  voice_url: toAbsoluteUrl(content.voice_url ?? null),
+  has_tts: content.has_tts ?? false,
+});
+
+const normalizeContentListItem = (item: ContentListResponse['items'][number]) => ({
+  ...item,
+  thumbnail_url: toAbsoluteUrl(item.thumbnail_url ?? null),
 });
 
 export const contentService = {
@@ -50,11 +84,14 @@ export const contentService = {
       throw new Error('Failed to fetch contents.');
     }
 
-    return data.data;
+    return {
+      ...data.data,
+      items: data.data.items.map(normalizeContentListItem),
+    };
   },
 
   async getById(id: string) {
-    const { data } = await api.get<ApiResponse<ContentDetail>>(`/contents/${id}/`);
+    const { data } = await api.get<ApiResponse<ContentDetailResponse>>(`/contents/${id}/`);
 
     if (!data.data) {
       throw new Error('Failed to fetch content detail.');
@@ -108,7 +145,10 @@ export const contentService = {
       },
     );
 
-    return data.data ?? [];
+    return (data.data ?? []).map((item) => ({
+      ...item,
+      file_url: toAbsoluteUrl(item.file_url) ?? item.file_url,
+    }));
   },
 
   async removeMedia(id: string, mediaId: string) {

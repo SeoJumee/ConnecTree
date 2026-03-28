@@ -17,8 +17,8 @@ export interface ContentMedia {
 
 export interface ContentPermission {
   user_id: string;
-  nickname: string;
-  role: ContentRole;
+  nickname?: string;
+  role?: ContentRole;
 }
 
 export interface ContentListItem {
@@ -30,12 +30,13 @@ export interface ContentListItem {
   status: ContentStatus;
   connection_name: string | null;
   is_favorited: boolean;
+  thumbnail_url?: string | null;
   created_at: string;
 }
 
 export interface ContentDetail extends ContentListItem {
   body_md: string | null;
-  cid: string;
+  cid: string | null;
   merkle_root: string | null;
   onchain_sync_status: SyncStatus;
   open_at: string | null;
@@ -54,9 +55,10 @@ export interface CreateContentPayload {
   type: ContentType;
   title: string;
   body_md: string;
-  visibility: ContentVisibility;
+  visibility?: ContentVisibility;
   connection_id?: string | null;
   open_at?: string | null;
+  receiver_ids?: string[];
   permissions?: Array<{
     user_id: string;
     role: ContentRole;

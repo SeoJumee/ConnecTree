@@ -1,10 +1,26 @@
 import styled from 'styled-components';
 
+export const ScrollFrame = styled.div`
+  width: 100%;
+  margin: 0 auto;
+  min-width: 850px;
+  max-width: 1200px;
+  padding: 20px 6rem;
+  display: flex;
+  justify-content: center;
+
+  overflow-x: auto;
+  overflow-y: visible;
+`;
+
 export const Inner = styled.div`
   width: 100%;
+  padding-bottom: 0.25rem;
 `;
 
 export const Shell = styled.section`
+  width: 100%;
+  min-width: 768px;
   background: #ffffff;
   border: 1px solid #edf0f3;
   border-radius: 1.15rem;
@@ -37,7 +53,6 @@ export const VisibilityRow = styled.div`
   display: flex;
   align-items: center;
   gap: 1rem;
-  flex-wrap: wrap;
 `;
 
 export const VisibilitySection = styled.section`
@@ -66,31 +81,52 @@ export const CapsuleMetaLabel = styled.span`
 `;
 
 export const DateField = styled.label`
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  width: fit-content;
+  width: min(100%, 320px);
   min-height: 2.8rem;
   border: 1px solid #aeb4bb;
   border-radius: 1rem;
   background: #ffffff;
   color: #9aa0a8;
   padding: 0 0.75rem;
+  cursor: pointer;
+
+  svg {
+    pointer-events: none;
+    flex-shrink: 0;
+  }
 `;
 
-export const DateInput = styled.input`
-  border: 0;
-  outline: none;
-  background: transparent;
+export const DateFieldValue = styled.span`
   color: #6b7280;
   font-size: 0.92rem;
   font-weight: 500;
-  min-height: 2.8rem;
+  pointer-events: none;
+`;
+
+export const DateInput = styled.input`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  opacity: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 1;
 
   &::-webkit-calendar-picker-indicator {
-    opacity: 0;
-    width: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
+    padding: 0;
+    cursor: pointer;
   }
 `;
 
@@ -108,7 +144,6 @@ export const VisibilityChipGroup = styled.div`
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
 `;
 
 export const VisibilityChip = styled.button<{ $active?: boolean }>`
@@ -152,7 +187,6 @@ export const GroupChipGroup = styled.div`
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  flex-wrap: wrap;
 `;
 
 export const GroupChip = styled.button<{ $active?: boolean }>`
@@ -313,7 +347,6 @@ export const MemberTagList = styled.div`
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex-wrap: wrap;
 `;
 
 export const MemberTag = styled.span`
@@ -506,13 +539,14 @@ export const EditorScrollArea = styled.div`
   overflow: auto;
 `;
 
-export const MarkdownTextarea = styled.textarea`
+export const MarkdownTextarea = styled.textarea.attrs({ wrap: 'off' })`
   width: 100%;
   min-height: 100%;
   border: 0;
   resize: none;
   outline: none;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: var(--editor-top-padding) 0.8rem var(--editor-bottom-padding);
   font-family: inherit;
   font-size: 0.98rem;
@@ -520,6 +554,9 @@ export const MarkdownTextarea = styled.textarea`
   color: #2c3440;
   background: transparent;
   display: block;
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
 
   &::placeholder {
     color: #bcc3cc;
@@ -531,7 +568,8 @@ export const PreviewPanel = styled.div`
   padding: var(--editor-top-padding) 0.8rem var(--editor-bottom-padding);
   color: #2c3440;
   line-height: var(--editor-line-height);
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
 
   h1,
   h2,
@@ -564,6 +602,20 @@ export const PreviewPanel = styled.div`
     min-height: var(--editor-line-height);
   }
 
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  blockquote {
+    width: max-content;
+    min-width: 100%;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
   strong {
     font-weight: 700;
   }
@@ -587,6 +639,16 @@ export const PreviewPanel = styled.div`
   a {
     color: #2f9c44;
     text-decoration: underline;
+  }
+
+  img {
+    display: block;
+    max-width: min(100%, 720px);
+    height: auto;
+    border-radius: 0.8rem;
+    margin: 0.7rem 0 1rem;
+    object-fit: cover;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   }
 
   ul {
@@ -658,5 +720,145 @@ export const SubmitButton = styled.button`
   font-size: 0.92rem;
   font-weight: 700;
   padding: 0.78rem 1.55rem;
+  cursor: pointer;
+`;
+
+export const ImageDialogOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  z-index: 50;
+`;
+
+export const ImageDialog = styled.div`
+  width: min(560px, 100%);
+  border-radius: 1.3rem;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  padding: 1.35rem;
+`;
+
+export const ImageDialogHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+`;
+
+export const ImageDialogTitle = styled.h3`
+  color: #20262d;
+  font-size: 1.05rem;
+  font-weight: 700;
+`;
+
+export const ImageDialogClose = styled.button`
+  border: 0;
+  background: transparent;
+  color: #7b8490;
+  padding: 0.2rem;
+  display: inline-flex;
+  cursor: pointer;
+`;
+
+export const ImageDropZone = styled.button<{ $active?: boolean }>`
+  width: 100%;
+  min-height: 220px;
+  margin-top: 1rem;
+  border: 1px dashed ${({ $active }) => ($active ? '#18a130' : '#cbd5df')};
+  border-radius: 1rem;
+  background: ${({ $active }) => ($active ? '#f1fdf3' : '#f8fafc')};
+  color: #6b7280;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1rem;
+  cursor: pointer;
+
+  strong {
+    color: #1f2937;
+    font-size: 0.98rem;
+  }
+
+  span {
+    font-size: 0.84rem;
+  }
+`;
+
+export const ImageDropPreview = styled.img`
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 0.9rem;
+  display: block;
+  object-fit: contain;
+`;
+
+export const ImageFieldGrid = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 110px;
+  gap: 0.8rem;
+  margin-top: 1rem;
+`;
+
+export const ImageField = styled.label`
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+`;
+
+export const ImageFieldLabel = styled.span`
+  color: #475467;
+  font-size: 0.82rem;
+  font-weight: 700;
+`;
+
+export const ImageFieldInput = styled.input`
+  height: 2.8rem;
+  border: 1px solid #d7dde5;
+  border-radius: 0.85rem;
+  padding: 0 0.85rem;
+  color: #1f2937;
+  font-size: 0.92rem;
+  outline: none;
+`;
+
+export const ImageDialogHint = styled.p`
+  margin-top: 0.85rem;
+  color: #667085;
+  font-size: 0.82rem;
+  line-height: 1.5;
+`;
+
+export const ImageDialogActions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 1rem;
+`;
+
+export const ImageDialogSecondary = styled.button`
+  border: 1px solid #e5e7eb;
+  border-radius: 0.8rem;
+  background: #ffffff;
+  color: #475467;
+  padding: 0.72rem 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+`;
+
+export const ImageDialogPrimary = styled.button`
+  border: 0;
+  border-radius: 0.8rem;
+  background: linear-gradient(180deg, #1a952d 0%, #117620 100%);
+  color: #ffffff;
+  padding: 0.72rem 1.15rem;
+  font-size: 0.9rem;
+  font-weight: 700;
   cursor: pointer;
 `;
