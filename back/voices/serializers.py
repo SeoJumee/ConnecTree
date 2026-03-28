@@ -25,11 +25,6 @@ class AvailableVoiceProfileSerializer(serializers.ModelSerializer):
         return request is not None and obj.owner_id == request.user.id
 
 
-class TrainResponseSerializer(serializers.Serializer):
-    profile_id = serializers.UUIDField()
-    status = serializers.CharField()
-
-
 class TTSRequestSerializer(serializers.Serializer):
     voice_profile_id = serializers.UUIDField()
     text = serializers.CharField(max_length=5000)
