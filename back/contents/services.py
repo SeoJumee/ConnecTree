@@ -196,8 +196,8 @@ def check_vault_goal_achieved(*, vault, user) -> None:
     if not member or member.role != VaultRole.ADMIN:
         raise PermissionDenied("금고의 ADMIN만 NFT를 발급할 수 있습니다.")
 
-    if ValueToken.objects.filter(vault=vault, status="MINTED").exists():
-        raise ValidationError("이미 발급된 NFT가 있는 금고입니다.")
+    if ValueToken.objects.filter(vault=vault, status__in=["MINTED", "READY"]).exists():
+        raise ValidationError("이미 발급되었거나 발급 대기 중인 NFT가 있는 금고입니다.")
 
     # 목표 금액 검사
     if vault.target_amount is not None:
