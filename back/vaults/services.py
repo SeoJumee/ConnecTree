@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from web3 import Web3
 from eth_account import Account
 from eth_account.messages import encode_defunct
+from django.contrib.auth import get_user_model
 
 from utils.utils import get_abi
 from integrations.blockchain.client import get_web3
@@ -196,6 +197,8 @@ def update_vault_status_service(vault_id, user, new_status):
     vault.save(update_fields=['vault_status'])
     return vault
 
+User = get_user_model()
+
 @transaction.atomic
 def update_vault_member_service(vault_id, user, member_users):
     """금고 멤버 추가 (관리자 전용)"""
@@ -212,13 +215,14 @@ def update_vault_member_service(vault_id, user, member_users):
     new_member_ids = set(member_users)
 
     to_add_ids = new_member_ids - existing_member_ids
+    users_to_add = User.objects.filter(id__in=to_add_ids)
     if to_add_ids:        
         new_members = [
             VaultMember(
                 vault=vault, 
                 user=member, 
                 role=VaultRole.ADMIN if member == user else VaultRole.MEMBER
-            ) for member in to_add_ids
+            ) for member in users_to_add
         ]
         VaultMember.objects.bulk_create(new_members)
 

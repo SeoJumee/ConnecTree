@@ -79,14 +79,14 @@ class VaultDetailView(APIView):
                 message = f"금고 이름이 '{new_name}'으로 변경되었습니다."
             
             # 상태 변경 로직
-            elif new_status:
+            if new_status:
                 if new_status not in VaultStatus.values:
                     return _error("유효하지 않은 상태입니다.")
                 vault = services.update_vault_status_service(
                     vault_id=vault_id, user=request.user, new_status=new_status
                 )
                 message = f"금고 상태가 {new_status}로 변경되었습니다."
-            elif new_threshold:
+            if new_threshold:
                 if new_status not in VaultStatus.values:
                     return _error("유효하지 않은 상태입니다.")
                 vault = services.update_vault_threshold_service(
