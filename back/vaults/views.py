@@ -109,10 +109,8 @@ class VaultDetailView(APIView):
             return _error("추가할 유저 ID가 필요합니다.")
 
         try:
-            # 여기서 new_member_id로 User 객체를 가져오는 로직이 필요할 수 있습니다.
-            # 예: new_member = get_object_or_404(User, id=new_member_id)
             vault = services.update_vault_member_service(
-                vault_id=vault_id, user=request.user, new_member=new_member
+                vault_id=vault_id, user=request.user, new_member=new_member_id
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data, 
