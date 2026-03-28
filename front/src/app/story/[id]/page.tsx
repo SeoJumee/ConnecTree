@@ -18,7 +18,8 @@ import {
 import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
 import { renderMarkdown } from '@/lib/markdown';
 import { contentService } from '@/services/content.service';
-import type { ContentPermission, ContentRole, ContentType, ContentVisibility } from '@/types/content';
+import type { ContentPermission, ContentRole, ContentVisibility } from '@/types/content';
+import { storyTypeMeta, storyVisibilityLabelMap } from '../meta';
 import * as S from './styles';
 
 const formatDate = (value: string) =>
@@ -27,13 +28,6 @@ const formatDate = (value: string) =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date(value));
-
-const typeLabelMap: Record<ContentType, string> = {
-  RECORD: '기록',
-  MESSAGE: '마음 전하기',
-  CAPSULE: '타임캡슐',
-  NFT: 'NFT',
-};
 
 const toVisibilityType = (visibility: ContentVisibility): VisibilityType => {
   if (visibility === 'PRIVATE') {
@@ -230,6 +224,7 @@ const StoryDetailPage = () => {
 
   const unreferencedMedia = story.media.filter((item) => !story.body_md?.includes(item.file_url));
   const isAuthor = profile?.id === story.author.id;
+  const typeTag = storyTypeMeta[story.type];
 
   const handlePlayVoice = async () => {
     if (!story.voice_url || typeof window === 'undefined') {
@@ -294,8 +289,8 @@ const StoryDetailPage = () => {
                   <User size={18} />
                 </S.Avatar>
                 <S.AuthorName>{story.author.nickname}</S.AuthorName>
-                <S.Role>{story.connection_name ?? '개인 기록'}</S.Role>
-                <S.Category>{typeLabelMap[story.type]}</S.Category>
+                <S.Category $tone={typeTag.tone}>{typeTag.label}</S.Category>
+                <S.Category $tone="gray">{storyVisibilityLabelMap[story.visibility]}</S.Category>
               </S.AuthorRow>
               <S.Date>{formatDate(story.created_at)}</S.Date>
             </S.AuthorSection>

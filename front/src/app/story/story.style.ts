@@ -229,10 +229,9 @@ export const CardList = styled.div`
   gap: 1.2rem;
 `;
 
-export const StoryCard = styled.article<{ $hasThumbnail?: boolean }>`
+export const StoryCard = styled.article`
   display: grid;
-  grid-template-columns: ${({ $hasThumbnail }) =>
-    $hasThumbnail ? 'minmax(0, 1fr) 136px' : 'minmax(0, 1fr)'};
+  grid-template-columns: minmax(0, 1fr) 136px;
   gap: 1.2rem;
   padding: 1.5rem;
   border-radius: 2rem;
@@ -254,7 +253,6 @@ export const StoryMain = styled.div`
 export const StoryMetaRow = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
 `;
 
@@ -348,10 +346,24 @@ export const StorySide = styled.div`
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
+  min-width: 136px;
 
   @media (max-width: 900px) {
     align-items: flex-start;
     gap: 1rem;
+    min-width: 0;
+  }
+`;
+
+export const StorySideTop = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+  width: 100%;
+
+  @media (max-width: 900px) {
+    align-items: flex-start;
   }
 `;
 
@@ -361,6 +373,16 @@ export const StarButton = styled.button<{ $filled?: boolean }>`
   color: ${({ $filled }) => ($filled ? '#fbbf24' : '#c7ccd5')};
   cursor: pointer;
   padding: 0.15rem;
+`;
+
+export const ThumbnailSlot = styled.div`
+  width: 120px;
+  min-height: 104px;
+
+  @media (max-width: 900px) {
+    width: 100%;
+    min-height: 0;
+  }
 `;
 
 export const Thumbnail = styled.div`

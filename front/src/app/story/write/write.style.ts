@@ -81,31 +81,52 @@ export const CapsuleMetaLabel = styled.span`
 `;
 
 export const DateField = styled.label`
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  width: fit-content;
+  width: min(100%, 320px);
   min-height: 2.8rem;
   border: 1px solid #aeb4bb;
   border-radius: 1rem;
   background: #ffffff;
   color: #9aa0a8;
   padding: 0 0.75rem;
+  cursor: pointer;
+
+  svg {
+    pointer-events: none;
+    flex-shrink: 0;
+  }
 `;
 
-export const DateInput = styled.input`
-  border: 0;
-  outline: none;
-  background: transparent;
+export const DateFieldValue = styled.span`
   color: #6b7280;
   font-size: 0.92rem;
   font-weight: 500;
-  min-height: 2.8rem;
+  pointer-events: none;
+`;
+
+export const DateInput = styled.input`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  opacity: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 1;
 
   &::-webkit-calendar-picker-indicator {
-    opacity: 0;
-    width: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     margin: 0;
+    padding: 0;
+    cursor: pointer;
   }
 `;
 

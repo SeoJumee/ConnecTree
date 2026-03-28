@@ -55,9 +55,10 @@ export interface CreateContentPayload {
   type: ContentType;
   title: string;
   body_md: string;
-  visibility: ContentVisibility;
+  visibility?: ContentVisibility;
   connection_id?: string | null;
   open_at?: string | null;
+  receiver_ids?: string[];
   permissions?: Array<{
     user_id: string;
     role: ContentRole;

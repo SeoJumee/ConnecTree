@@ -72,13 +72,26 @@ export const Role = styled.span`
   font-weight: 600;
 `;
 
-export const Category = styled.span`
+export const Category = styled.span<{ $tone: 'violet' | 'pink' | 'blue' | 'coral' | 'gray' }>`
   padding: 0.22rem 0.48rem;
   border-radius: 999px;
-  background: #f1ebff;
-  color: #7c3aed;
   font-size: 0.75rem;
   font-weight: 800;
+  ${({ $tone }) => {
+    const tones = {
+      violet: ['#f2eaff', '#7c3aed'],
+      pink: ['#ffe8ef', '#ec4899'],
+      blue: ['#e9f1ff', '#4f46e5'],
+      coral: ['#ffe8e3', '#ef4444'],
+      gray: ['#f3f4f6', '#6b7280'],
+    } as const;
+    const [bg, color] = tones[$tone];
+
+    return `
+      background: ${bg};
+      color: ${color};
+    `;
+  }}
 `;
 
 export const Date = styled.p`
