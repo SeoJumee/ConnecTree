@@ -43,7 +43,11 @@ def process_nft_mint_queue():
             logger.info("NFT 민팅 완료: token=%s tx=%s", token.id, result["token_id"])
         except Exception as e:
             failed += 1
-            logger.warning("NFT 민팅 실패: token=%s error=%s", token.id, e)
+            logger.warning("NFT 민팅 실패, Content/Token 삭제 (재시도 가능): token=%s error=%s", token.id, e)
+            content = token.content
+            token.delete()
+            if content:
+                content.delete()
 
     return f"NFT 배치 민팅 완료: {minted}개 성공, {failed}개 실패"
 
