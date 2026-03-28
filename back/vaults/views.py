@@ -7,7 +7,7 @@ from connections.models import Connection
 from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
-
+from contents.models import ValueToken
 
 User = get_user_model()
 
@@ -61,7 +61,7 @@ class VaultDetailView(APIView):
     def get(self, request, vault_id):
         """금고 상세 조회"""
         try:
-            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)
+            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)  
             serializer = serializers.VaultSerializer(vault)
             return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:

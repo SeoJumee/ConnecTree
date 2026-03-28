@@ -2,8 +2,10 @@ import api from '@/api/instance';
 import type { ApiResponse } from '@/types/common';
 import type {
   ContentDetail,
+  ContentDetailResponse,
   ContentListResponse,
   ContentPermission,
+  ContentPermissionUpdatePayload,
   ContentReadLog,
   CreateContentPayload,
   MediaUploadResult,
@@ -13,13 +15,6 @@ import type {
   UpdateContentPayload,
   ValueTokenResponse,
 } from '@/types/content';
-
-type ContentDetailResponse = Partial<ContentDetail> & {
-  id: string;
-  type: ContentDetail['type'];
-  title: string;
-  author?: Partial<ContentDetail['author']> | null;
-};
 
 const toAbsoluteUrl = (value: string | null) => {
   if (!value) {
@@ -62,7 +57,7 @@ const normalizeContentDetail = (content: ContentDetailResponse): ContentDetail =
   })),
   permissions: (content.permissions ?? []).map((permission) => ({
     user_id: permission.user_id,
-    nickname: permission.nickname,
+    nickname: permission.nickname ?? undefined,
     role: permission.role,
   })),
   voice_url: toAbsoluteUrl(content.voice_url ?? null),
@@ -165,19 +160,33 @@ export const contentService = {
     return data.data ?? [];
   },
 
-  async upsertPermissions(id: string, permissions: Array<{ user_id: string; role: string }>) {
-    const { data } = await api.post<ApiResponse<ContentPermission[]>>(
+  async upsertPermissions(id: string, permissions: Array<{ user_id: string; role: ContentPermission['role'] }>) {
+    const { data } = await api.post<ApiResponse<ContentPermissionUpdatePayload[]>>(
       `/contents/${id}/permissions/`,
-      { permissions },
+      {
+        permissions: permissions.map((permission) => ({
+          user_id: permission.user_id,
+          role: permission.role,
+          action: 'add',
+        })),
+      },
     );
     return data.data ?? [];
   },
 
   async removePermission(id: string, userId: string) {
-    const { data } = await api.delete<ApiResponse<{ deleted: boolean }>>(
-      `/contents/${id}/permissions/${userId}/`,
+    const { data } = await api.post<ApiResponse<ContentPermissionUpdatePayload[]>>(
+      `/contents/${id}/permissions/`,
+      {
+        permissions: [
+          {
+            user_id: userId,
+            action: 'remove',
+          },
+        ],
+      },
     );
-    return data.data ?? { deleted: false };
+    return data.data ?? [];
   },
 
   async createReadLog(id: string) {

@@ -174,6 +174,19 @@ export const Title = styled.h1`
   letter-spacing: -0.03em;
 `;
 
+export const CapsuleInfo = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.85rem;
+  background: #eef4ff;
+  color: #4159b5;
+  font-size: 0.9rem;
+  font-weight: 700;
+`;
+
 export const Body = styled.div`
   margin: 0;
   color: #383d45;

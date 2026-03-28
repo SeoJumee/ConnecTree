@@ -7,7 +7,8 @@ import type { GroupInfo, VisibilityModalProps, VisibilityType } from './Visibili
 
 const VisibilityModal = (props: VisibilityModalProps) => {
   if (!props.isOpen) return null;
-  return <VisibilityModalContent {...props} />;
+  const modalKey = `${props.initialSettings?.type ?? 'public'}:${(props.initialSettings?.selectedPersonIds ?? []).join(',')}`;
+  return <VisibilityModalContent key={modalKey} {...props} />;
 };
 
 const VisibilityModalContent = ({
