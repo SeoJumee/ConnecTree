@@ -1,6 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.db.models import QuerySet
-from .models import Vault, AssetTransaction, VaultMember, VaultStatus
+from .models import Vault, AssetTransaction, VaultMember, VaultRole
 from django.db.models import Case, When, Value, IntegerField, Prefetch
 
 def get_vault_list(*, user) -> QuerySet:
@@ -44,7 +44,7 @@ def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
 def get_sorted_member(*, user, members):
     return members.annotate(
         sort_order=Case(
-            When(role=VaultStatus.ADMIN, then=Value(1)),
+            When(role=VaultRole.ADMIN, then=Value(1)),
             When(user=user, then=Value(2)),
             default=Value(3),
             output_field=IntegerField(),
