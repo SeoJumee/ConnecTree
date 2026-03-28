@@ -1,6 +1,6 @@
 import { connectionService } from '@/services/connection.service';
 import { contentService } from '@/services/content.service';
-import type { CreateContentPayload, UpdateContentPayload } from '@/types/content';
+import type { ContentRole, CreateContentPayload, UpdateContentPayload } from '@/types/content';
 import type { ConnectionCreatePayload } from '@/types/connection';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -118,7 +118,7 @@ export const useUpsertContentPermissionsMutation = (id: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (permissions: Array<{ user_id: string; role: string }>) =>
+    mutationFn: (permissions: Array<{ user_id: string; role: ContentRole }>) =>
       contentService.upsertPermissions(id, permissions),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['content', id, 'permissions'] });

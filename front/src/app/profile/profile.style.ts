@@ -293,32 +293,6 @@ export const BalanceAmount = styled.div`
   ${({ theme }) => theme.util.truncate()}
 `;
 
-export const AccountButtons = styled.div`
-  display: flex;
-  gap: 12px;
-`;
-
-export const DepositButton = styled.button`
-  flex: 1;
-  padding: 12px;
-  border: none;
-  border-radius: 10px;
-  background-color: ${({ theme }) => theme.colors.green900};
-  color: ${({ theme }) => theme.colors.white};
-  ${({ theme }) => theme.typography.button}
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color 0.15s;
-  white-space: nowrap;
-
-  &:hover {
-    background-color: ${({ theme }) => theme.colors.green950};
-  }
-`;
-
 export const WithdrawButton = styled.button`
   flex: 1;
   padding: 12px;
@@ -340,136 +314,170 @@ export const WithdrawButton = styled.button`
   }
 `;
 
-/* ── 대시보드 ── */
-export const DashboardGrid = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
+/* ── 개선된 대시보드 및 AI 분석 UI ── */
+export const DashboardHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+`;
 
-  @media (max-width: 640px) {
+export const MonthBadge = styled.span`
+  ${({ theme }) => theme.typography.caption}
+  background-color: ${({ theme }) => theme.colors.gray100};
+  color: ${({ theme }) => theme.colors.gray600};
+  padding: 4px 10px;
+  border-radius: 20px;
+`;
+
+export const BentoGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+
+  @media (max-width: 480px) {
     grid-template-columns: 1fr;
   }
 `;
 
-export const SubSection = styled.div``;
+export const BentoCard = styled.div`
+  background-color: ${({ theme }) => theme.colors.gray50};
+  border: 1px solid ${({ theme }) => theme.colors.gray100};
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 
-export const SubSectionTitle = styled.h4`
-  ${({ theme }) => theme.typography.button}
-  color: ${({ theme }) => theme.colors.green900};
-  margin-bottom: 14px;
-  white-space: nowrap;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  }
 `;
 
-export const StatRow = styled.div`
+export const BentoIconWrapper = styled.div<{ $bgColor: string; $color: string }>`
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: ${({ $bgColor }) => $bgColor};
+  color: ${({ $color }) => $color};
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 0;
-`;
-
-export const StatLabel = styled.span`
-  ${({ theme }) => theme.typography.body2}
-  color: ${({ theme }) => theme.colors.gray600};
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-`;
-
-export const StatValue = styled.span`
-  ${({ theme }) => theme.typography.subtitle3}
-  color: ${({ theme }) => theme.colors.gray900};
-  white-space: nowrap;
-`;
-
-/* ── AI 분석 바 ── */
-export const AnalysisRow = styled.div`
+  justify-content: center;
   margin-bottom: 12px;
 `;
 
-export const AnalysisLabel = styled.div`
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 6px;
-`;
-
-export const AnalysisName = styled.span`
-  ${({ theme }) => theme.typography.body2}
-  color: ${({ theme }) => theme.colors.gray600};
-  ${({ theme }) => theme.util.truncate()}
-  flex: 1;
-  min-width: 0;
-`;
-
-export const AnalysisPercent = styled.span`
-  ${({ theme }) => theme.typography.button}
-  color: ${({ theme }) => theme.colors.gray700};
-  flex-shrink: 0;
-`;
-
-export const BarTrack = styled.div`
-  width: 100%;
-  height: 10px;
-  background-color: ${({ theme }) => theme.colors.gray100};
-  border-radius: 5px;
-  overflow: hidden;
-`;
-
-export const BarFill = styled.div<{ $width: number; $color: string }>`
-  height: 100%;
-  width: ${({ $width }) => $width}%;
-  background-color: ${({ $color }) => $color};
-  border-radius: 5px;
-  transition: width 0.4s ease;
-`;
-
-/* ── 하이라이트 ── */
-export const HighlightCard = styled.div`
-  border-radius: 14px;
-  overflow: hidden;
-  position: relative;
-`;
-
-export const HighlightImage = styled.img`
-  width: 100%;
-  height: 180px;
-  object-fit: cover;
-`;
-
-export const HighlightBadge = styled.span`
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background-color: rgba(0, 0, 0, 0.5);
-  color: ${({ theme }) => theme.colors.white};
+export const BentoLabel = styled.span`
   ${({ theme }) => theme.typography.caption}
-  padding: 4px 8px;
-  border-radius: 6px;
+  color: ${({ theme }) => theme.colors.gray500};
+  margin-bottom: 4px;
 `;
 
-export const HighlightInfo = styled.div`
-  padding: 12px 0 0;
+export const BentoValue = styled.span`
+  ${({ theme }) => theme.typography.subtitle2}
+  color: ${({ theme }) => theme.colors.gray900};
+`;
+
+/* AI 하이라이트 스타일 */
+const gradientAnimation = keyframes`
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+`;
+
+export const AiHighlightWrapper = styled.div`
+  position: relative;
+  background: linear-gradient(145deg, #f0fdf4 0%, #ffffff 100%);
+  border: 1px solid ${({ theme }) => theme.colors.green100};
+  border-radius: 16px;
+  padding: 24px;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #22c55e, #3b82f6, #22c55e);
+    background-size: 200% 200%;
+    animation: ${gradientAnimation} 3s ease infinite;
+  }
+`;
+
+export const AiHighlightHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+`;
+
+export const AiBadge = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  ${({ theme }) => theme.typography.caption}
+  font-weight: bold;
+  color: ${({ theme }) => theme.colors.green900};
+  background-color: ${({ theme }) => theme.colors.green100};
+  padding: 4px 10px;
+  border-radius: 20px;
 `;
 
 export const HighlightDate = styled.span`
   ${({ theme }) => theme.typography.caption}
-  color: ${({ theme }) => theme.colors.gray400};
+  color: ${({ theme }) => theme.colors.gray500};
+`;
+
+export const HighlightContent = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 `;
 
 export const HighlightTitle = styled.h4`
   ${({ theme }) => theme.typography.subtitle3}
   color: ${({ theme }) => theme.colors.gray900};
-  margin: 4px 0;
-  ${({ theme }) => theme.util.truncate()}
 `;
 
 export const HighlightDesc = styled.p`
+  ${({ theme }) => theme.typography.body2}
+  color: ${({ theme }) => theme.colors.gray700};
+  line-height: 1.6;
+  font-style: italic;
+  background-color: rgba(255, 255, 255, 0.6);
+  padding: 16px;
+  border-radius: 12px;
+  border-left: 3px solid ${({ theme }) => theme.colors.green400};
+`;
+
+export const HighlightActionButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  background-color: ${({ theme }) => theme.colors.gray900};
+  color: ${({ theme }) => theme.colors.white};
+  ${({ theme }) => theme.typography.button}
+  cursor: pointer;
+  transition: background-color 0.2s;
+
+  &:hover {
+    background-color: ${({ theme }) => theme.colors.gray800};
+  }
+`;
+
+export const EmptyHint = styled.p`
   ${({ theme }) => theme.typography.caption}
-  color: ${({ theme }) => theme.colors.gray500};
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  color: ${({ theme }) => theme.colors.gray400};
 `;
 
 /* ── 거래 내역 ── */

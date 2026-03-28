@@ -22,24 +22,26 @@ export interface AccountData {
   balance: number;
 }
 
-export interface RecordStats {
-  photo: number;
-  free: number;
-  voice: number;
-  ai: number;
+export interface MonthlyAiReportHighlight {
+  id: string;
+  preview: string;
+  created_at: string;
 }
 
-export interface AiAnalysis {
+export interface MonthlyAiReport {
+  year_month: string;
+  total_records: number;
+  dominant_emotion: string | null;
+  dominant_topic: string | null;
+  key_person: string | null;
+  highlight_content: MonthlyAiReportHighlight | null;
+}
+
+export interface DashboardInsight {
   label: string;
-  percentage: number;
+  value: string;
+  intensity: number;
   color: string;
-}
-
-export interface HighlightData {
-  date: string;
-  title: string;
-  description: string;
-  imageUrl: string;
 }
 
 export interface Transaction {

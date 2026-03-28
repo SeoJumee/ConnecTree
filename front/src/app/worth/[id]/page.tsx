@@ -6,15 +6,20 @@ import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
 
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import {
+  useGenerateNftCandidateMutation,
+  useGenerateNftSummaryMutation,
+  useMintNftMutation,
+} from '@/hooks/queries/ai';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import {
   useAddVaultMemberMutation,
-  useVaultDetailQuery,
   useRemoveVaultMemberMutation,
   useUpdateVaultNameMutation,
   useUpdateVaultStatusMutation,
   useUpdateVaultThresholdMutation,
+  useVaultDetailQuery,
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
 import {
@@ -52,6 +57,47 @@ const mapVaultMembersToWalletMembers = (
     isMe: member.user === currentUserId,
   }));
 
+const buildWalletMemberOverrides = (
+  currentMembers: WalletMember[],
+  selectedMemberIds: string[],
+  groupMembers: Array<{ user_id: string; nickname: string }>,
+): WalletMember[] => {
+  const currentUser = currentMembers.find((member) => member.isMe) ?? null;
+  const nextMembers = selectedMemberIds
+    .map((memberId) => {
+      const existingMember = currentMembers.find(
+        (member) => member.id === memberId && !member.isMe,
+      );
+      if (existingMember) {
+        return existingMember;
+      }
+
+      const groupMember = groupMembers.find((member) => member.user_id === memberId);
+      if (!groupMember) {
+        return null;
+      }
+
+      return {
+        id: groupMember.user_id,
+        name: groupMember.nickname,
+        tag: 'MEMBER',
+        isMe: false,
+      } satisfies WalletMember;
+    })
+    .filter((member): member is WalletMember => member !== null);
+
+  return currentUser ? [currentUser, ...nextMembers] : nextMembers;
+};
+
+const formatNftIssuedDate = (value: Date) =>
+  new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(value);
+
+const formatAmountText = (amount: number) => `₩${amount.toLocaleString('ko-KR')}`;
+
 const AccountDetailPage = () => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -66,6 +112,9 @@ const AccountDetailPage = () => {
   const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
   const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
   const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
+  const generateNftCandidateMutation = useGenerateNftCandidateMutation();
+  const mintNftMutation = useMintNftMutation();
+  const generateNftSummaryMutation = useGenerateNftSummaryMutation();
 
   const worthAccount = useMemo(
     () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
@@ -93,9 +142,14 @@ const AccountDetailPage = () => {
   const [hasTerminateVoted, setHasTerminateVoted] = useState(false);
   const [delegateMemberQuery, setDelegateMemberQuery] = useState('');
   const [selectedDelegateMemberId, setSelectedDelegateMemberId] = useState<string | null>(null);
+  const [nftTitle, setNftTitle] = useState('');
   const [nftDescription, setNftDescription] = useState(INITIAL_NFT_DESCRIPTION);
   const [nftImageName, setNftImageName] = useState('');
   const [nftImagePreview, setNftImagePreview] = useState('');
+  const [nftImageFile, setNftImageFile] = useState<File | null>(null);
+  const [mintedContentId, setMintedContentId] = useState<string | null>(null);
+  const [mintedNftTokenId, setMintedNftTokenId] = useState<string | null>(null);
+  const [nftIssuedAt, setNftIssuedAt] = useState<string | null>(null);
 
   const currentUserId = myProfile?.id ?? null;
   const vaultMembers = vaultResponse?.members ?? [];
@@ -141,6 +195,7 @@ const AccountDetailPage = () => {
   }, [delegateMemberQuery, members]);
 
   const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
+  const isNftIssued = Boolean(worthAccount?.nftIssued || mintedContentId);
 
   const historyItems = useMemo(
     () =>
@@ -160,6 +215,18 @@ const AccountDetailPage = () => {
     setIsWalletSettingsOpen(true);
   };
 
+  const openNftModal = () => {
+    setMintedContentId(null);
+    setMintedNftTokenId(null);
+    setNftIssuedAt(null);
+    setNftTitle('');
+    setNftDescription(INITIAL_NFT_DESCRIPTION);
+    setNftImageName('');
+    setNftImagePreview('');
+    setNftImageFile(null);
+    setNftModalStep('form');
+  };
+
   const closeWalletSettingsModal = () => {
     setIsWalletSettingsOpen(false);
     setWalletNameDraft(null);
@@ -168,13 +235,9 @@ const AccountDetailPage = () => {
 
   const handleDeleteMember = async (memberId: string) => {
     try {
-      const updatedVault = await removeVaultMemberMutation.mutateAsync(memberId);
-      setMemberOverrides(
-        updatedVault.members?.length
-          ? mapVaultMembersToWalletMembers(updatedVault.members, currentUserId)
-          : null,
-      );
-      toast.success('멤버를 삭제했습니다.');
+      await removeVaultMemberMutation.mutateAsync(memberId);
+      setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
+      toast.success('멤버를 제거했습니다.');
     } catch {
       // Error toast is handled in the mutation.
     }
@@ -192,12 +255,12 @@ const AccountDetailPage = () => {
     const originalThreshold = Number(worthAccount?.threshold ?? 1);
 
     if (!trimmedWalletName) {
-      toast.error('금고 이름을 입력해주세요.');
+      toast.error('금고 이름을 입력해 주세요.');
       return;
     }
 
     if (!walletThreshold.trim()) {
-      toast.error('최소 승인 수를 입력해주세요.');
+      toast.error('최소 승인 수를 입력해 주세요.');
       return;
     }
 
@@ -258,19 +321,14 @@ const AccountDetailPage = () => {
     const memberIdsToRemove = Array.from(currentMemberIds).filter(
       (memberId) => !nextMemberIds.has(memberId),
     );
+    const nextMembers = buildWalletMemberOverrides(members, pendingMemberIds, groupMembers);
 
     try {
-      const results = await Promise.all([
+      await Promise.all([
         ...(memberIdsToAdd.length ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)] : []),
         ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
       ]);
-
-      const latestVault = results.at(-1);
-      setMemberOverrides(
-        latestVault?.members?.length
-          ? mapVaultMembersToWalletMembers(latestVault.members, currentUserId)
-          : null,
-      );
+      setMemberOverrides(nextMembers);
       toast.success('멤버 구성을 변경했습니다.');
       setIsMemberInviteOpen(false);
     } catch {
@@ -285,6 +343,7 @@ const AccountDetailPage = () => {
       return;
     }
 
+    setNftImageFile(file);
     setNftImageName(file.name);
 
     if (typeof window !== 'undefined') {
@@ -299,30 +358,77 @@ const AccountDetailPage = () => {
   };
 
   const handleCreateNft = async () => {
+    if (!vaultId) {
+      toast.error('금고 정보를 찾을 수 없습니다.');
+      return;
+    }
+
+    if (!nftImageFile) {
+      toast.error('NFT로 만들 사진을 업로드해 주세요.');
+      return;
+    }
+
     if (!nftDescription.trim()) {
-      toast.error('설명을 입력해주세요.');
+      toast.error('설명을 입력해 주세요.');
       return;
     }
 
     setNftModalStep('generating');
 
-    await new Promise((resolve) => {
-      window.setTimeout(resolve, 1800);
-    });
+    try {
+      const generatedCandidate = await generateNftCandidateMutation.mutateAsync({
+        vault_id: vaultId,
+        photo: nftImageFile,
+        description: nftDescription.trim(),
+      });
 
-    setNftModalStep('success');
+      setNftTitle(generatedCandidate.ai_title);
+      setNftDescription(generatedCandidate.ai_description);
+      setNftImagePreview(generatedCandidate.ai_image_url);
+
+      const mintedNft = await mintNftMutation.mutateAsync({
+        vault_id: vaultId,
+        title: generatedCandidate.ai_title,
+        image_url: generatedCandidate.ai_image_url,
+        description: generatedCandidate.ai_description,
+      });
+
+      setMintedContentId(mintedNft.content_id);
+      setMintedNftTokenId(mintedNft.nft_token_id);
+      setNftIssuedAt(formatNftIssuedDate(new Date()));
+
+      try {
+        const nftSummary = await generateNftSummaryMutation.mutateAsync(mintedNft.value_token_id);
+        setNftDescription(nftSummary.summary);
+      } catch {
+        // Summary generation failure should not block a completed mint.
+      }
+
+      setNftModalStep('success');
+      toast.success('NFT 발급이 완료되었습니다.');
+    } catch {
+      setNftModalStep('form');
+    }
   };
 
   const completedMemberCount = Math.max(members.length - 1, 1);
-  const showNftBanner = worthAccount
-    ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate)
-    : false;
   const currentUserRole =
     vaultMembers.find((member) => member.user === currentUserId)?.role ??
     members.find((member) => member.isMe)?.tag ??
     '-';
   const isAdmin = currentUserRole === 'ADMIN';
-  const pendingApprovalCount = transactions.filter((transaction) => transaction.status === 'PENDING').length;
+  const showNftBanner =
+    isAdmin && worthAccount
+      ? canIssueNft(
+          worthAccount.type,
+          worthAccount.status,
+          worthAccount.progressRate,
+          isNftIssued,
+        )
+      : false;
+  const pendingApprovalCount = transactions.filter(
+    (transaction) => transaction.status === 'PENDING',
+  ).length;
   const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
@@ -338,7 +444,7 @@ const AccountDetailPage = () => {
       <S.Container>
         <WorthDetailHeader
           onBack={() => router.back()}
-          onOpenNftModal={() => setNftModalStep('form')}
+          onOpenNftModal={openNftModal}
           showNftBanner={showNftBanner}
         />
 
@@ -414,18 +520,28 @@ const AccountDetailPage = () => {
 
         <NftIssueModal
           step={nftModalStep}
-          walletName={walletName}
+          walletName={displayedWalletName}
           connectionName={connectionName}
+          nftTitle={nftTitle}
           nftDescription={nftDescription}
           nftImageName={nftImageName}
           nftImagePreview={nftImagePreview}
+          nftTokenId={mintedNftTokenId}
+          nftIssuedAt={nftIssuedAt}
+          achievedAmountText={formatAmountText(worthAccount.balance)}
+          issueDateText={formatNftIssuedDate(new Date())}
           completedMemberCount={completedMemberCount}
           onClose={() => setNftModalStep(null)}
           onCreate={handleCreateNft}
           onDescriptionChange={setNftDescription}
           onImageChange={handleNftImageChange}
           onViewNft={() => {
-            toast.info('NFT 보기 기능은 아직 연결되지 않았습니다.');
+            if (!mintedContentId) {
+              toast.info('아직 확인할 NFT 상세 정보가 없습니다.');
+              return;
+            }
+
+            router.push(`/story/${mintedContentId}`);
           }}
         />
 
