@@ -28,6 +28,7 @@ async function main() {
   let entryPointAddress: `0x${string}`;
 
   async function isDeployed(address: string | undefined): Promise<boolean> {
+    console.log('어드레스 주소: ${address}')
     if (!address || address === "0x0000000000000000000000000000000000000000") return false;
     try {
       const code = await publicClient.getBytecode({ address: address as `0x${string}` });
