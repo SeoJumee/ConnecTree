@@ -1,4 +1,9 @@
+import logging
+
 from contents.models import ValueToken
+from ai.services.inference_client import post_json, InferenceClientError
+
+logger = logging.getLogger(__name__)
 
 
 def _build_group_phrase(group_name: str) -> str:
@@ -13,7 +18,7 @@ def _build_group_phrase(group_name: str) -> str:
     return f"{group_name}{particle} 함께"
 
 
-def _generate_value_token_summary(value_token: ValueToken) -> str:
+def _generate_fallback_summary(value_token: ValueToken) -> str:
     vault = getattr(value_token, "vault", None)
 
     goal_name = ""
@@ -39,7 +44,37 @@ def _generate_value_token_summary(value_token: ValueToken) -> str:
 
 
 def generate_value_token_summary(value_token: ValueToken) -> str:
-    return _generate_value_token_summary(value_token)
+    vault = getattr(value_token, "vault", None)
+
+    vault_name = ""
+    group_name = ""
+    description = ""
+
+    if vault:
+        vault_name = (getattr(vault, "vault_name", "") or "").strip()
+        connection = getattr(vault, "connection", None)
+        if connection:
+            group_name = (getattr(connection, "name", "") or "").strip()
+
+    content = getattr(value_token, "content", None)
+    if content:
+        description = (getattr(content, "body_md", "") or "").strip()
+
+    payload = {
+        "vault_name": vault_name,
+        "group_name": group_name,
+        "description": description,
+    }
+
+    try:
+        result = post_json("/generate-nft-summary", payload)
+        summary = (result.get("summary") or "").strip()
+        if summary:
+            return summary
+        raise ValueError("summary field is empty in response")
+    except (InferenceClientError, ValueError) as e:
+        logger.warning("NFT summary AI 호출 실패, fallback 사용: %s", e)
+        return _generate_fallback_summary(value_token)
 
 
 def fill_value_token_ai_summary(
