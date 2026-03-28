@@ -430,6 +430,31 @@ export const HighlightCard = styled.div`
   position: relative;
 `;
 
+export const HighlightPlaceholder = styled.div`
+  height: 180px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at top right, rgba(34, 197, 94, 0.2), transparent 40%),
+    linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  color: ${({ theme }) => theme.colors.green900};
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px;
+`;
+
+export const HighlightPlaceholderTitle = styled.strong`
+  ${({ theme }) => theme.typography.subtitle3}
+  color: inherit;
+`;
+
+export const HighlightPlaceholderText = styled.span`
+  ${({ theme }) => theme.typography.caption}
+  color: ${({ theme }) => theme.colors.green950};
+`;
+
 export const HighlightImage = styled.img`
   width: 100%;
   height: 180px;
@@ -470,6 +495,22 @@ export const HighlightDesc = styled.p`
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+`;
+
+export const HighlightActionButton = styled.button`
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid ${({ theme }) => theme.colors.green200};
+  border-radius: 10px;
+  background: ${({ theme }) => theme.colors.white};
+  color: ${({ theme }) => theme.colors.green900};
+  ${({ theme }) => theme.typography.button}
+  cursor: pointer;
+`;
+
+export const EmptyHint = styled.p`
+  ${({ theme }) => theme.typography.caption}
+  color: ${({ theme }) => theme.colors.gray400};
 `;
 
 /* ── 거래 내역 ── */

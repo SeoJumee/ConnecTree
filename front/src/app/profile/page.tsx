@@ -12,7 +12,6 @@ import {
   Copy,
   FileText,
   ImageIcon,
-  Mic,
   Pencil,
   User,
   X,
@@ -20,9 +19,10 @@ import {
 import { toast } from 'react-toastify';
 import theme from '@/app/theme';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useMonthlyAiReportQuery } from '@/hooks/queries/ai';
 import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
 import { clearAuthSession } from '@/lib/auth-session';
-import type { AccountData, AiAnalysis, HighlightData, RecordStats, Transaction } from './types';
+import type { AccountData, DashboardInsight, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
 
@@ -40,6 +40,13 @@ const formatJoinedDate = (value: string) =>
     day: 'numeric',
   }).format(new Date(value));
 
+const formatShortDate = (value: string) =>
+  new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(value));
+
 const dummyProfile = {
   id: 'dummy-user',
   username: 'test_user',
@@ -52,27 +59,6 @@ const dummyProfile = {
 const fallbackAccount: AccountData = {
   accountNumber: '123-456-789012',
   balance: 3200000,
-};
-
-const fallbackRecords: RecordStats = {
-  photo: 20,
-  free: 12,
-  voice: 4,
-  ai: 6,
-};
-
-const fallbackAnalysis: AiAnalysis[] = [
-  { label: '긍정 감정 기록', percentage: 75, color: theme.colors.green900 },
-  { label: '관계 회상 기록', percentage: 50, color: theme.colors.greengray600 },
-  { label: '일상 회고 기록', percentage: 25, color: theme.colors.greengray300 },
-];
-
-const fallbackHighlight: HighlightData = {
-  date: '2026.03.04',
-  title: '햇살이 좋았던 오후의 산책',
-  description:
-    '사진과 메모를 다시 훑어보니 그날의 공기와 감정이 천천히 되살아나는 느낌이 들었습니다.',
-  imageUrl: 'https://picsum.photos/seed/highlight/400/200',
 };
 
 const fallbackTransactions: Transaction[] = [
@@ -107,14 +93,32 @@ const ProfilePage = () => {
   const [tempNickname, setTempNickname] = useState('');
 
   const { data: profile, isLoading } = useMyProfileQuery();
+  const { data: monthlyReport } = useMonthlyAiReportQuery();
   const { mutate: mutateProfile, isPending: isUpdatingProfile } = useUpdateMyProfileMutation();
 
   const displayProfile = profile ?? dummyProfile;
   const account = fallbackAccount;
-  const recordStats = fallbackRecords;
-  const analysis: AiAnalysis[] = fallbackAnalysis;
-  const highlight: HighlightData = fallbackHighlight;
   const transactions: Transaction[] = fallbackTransactions;
+  const dashboardInsights: DashboardInsight[] = [
+    {
+      label: '주요 감정',
+      value: monthlyReport?.dominant_emotion ?? '아직 분석 전',
+      intensity: monthlyReport?.dominant_emotion ? 100 : 0,
+      color: theme.colors.green900,
+    },
+    {
+      label: '주요 주제',
+      value: monthlyReport?.dominant_topic ?? '아직 분석 전',
+      intensity: monthlyReport?.dominant_topic ? 100 : 0,
+      color: theme.colors.greengray600,
+    },
+    {
+      label: '핵심 인물',
+      value: monthlyReport?.key_person ?? '아직 분석 전',
+      intensity: monthlyReport?.key_person ? 100 : 0,
+      color: theme.colors.greengray300,
+    },
+  ];
 
   const startNicknameEdit = () => {
     if (!profile || isUpdatingProfile) return;
@@ -356,41 +360,43 @@ const ProfilePage = () => {
               <S.CardTitle>대시보드</S.CardTitle>
               <S.DashboardGrid>
                 <S.SubSection>
-                  <S.SubSectionTitle>최근 기록 현황</S.SubSectionTitle>
+                  <S.SubSectionTitle>이번 달 리포트</S.SubSectionTitle>
                   <S.StatRow>
                     <S.StatLabel>
-                      <ImageIcon size={16} /> 사진 기록
+                      <FileText size={16} /> 총 기록 수
                     </S.StatLabel>
-                    <S.StatValue>{recordStats.photo}개</S.StatValue>
+                    <S.StatValue>{monthlyReport?.total_records ?? 0}개</S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
-                      <FileText size={16} /> 자유 기록
+                      <Clock size={16} /> 기준 월
                     </S.StatLabel>
-                    <S.StatValue>{recordStats.free}개</S.StatValue>
+                    <S.StatValue>
+                      {monthlyReport?.year_month ? formatShortDate(monthlyReport.year_month) : '-'}
+                    </S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
-                      <Mic size={16} /> 음성 기록
+                      <Bot size={16} /> 주요 감정
                     </S.StatLabel>
-                    <S.StatValue>{recordStats.voice}개</S.StatValue>
+                    <S.StatValue>{monthlyReport?.dominant_emotion ?? '-'}</S.StatValue>
                   </S.StatRow>
                   <S.StatRow>
                     <S.StatLabel>
-                      <Bot size={16} /> AI 기록
+                      <User size={16} /> 핵심 인물
                     </S.StatLabel>
-                    <S.StatValue>{recordStats.ai}개</S.StatValue>
+                    <S.StatValue>{monthlyReport?.key_person ?? '-'}</S.StatValue>
                   </S.StatRow>
 
-                  <S.SubSectionTitle style={{ marginTop: 24 }}>AI 분석</S.SubSectionTitle>
-                  {analysis.map((item) => (
+                  <S.SubSectionTitle style={{ marginTop: 24 }}>AI 요약</S.SubSectionTitle>
+                  {dashboardInsights.map((item) => (
                     <S.AnalysisRow key={item.label}>
                       <S.AnalysisLabel>
                         <S.AnalysisName>{item.label}</S.AnalysisName>
-                        <S.AnalysisPercent>{item.percentage}%</S.AnalysisPercent>
+                        <S.AnalysisPercent>{item.value}</S.AnalysisPercent>
                       </S.AnalysisLabel>
                       <S.BarTrack>
-                        <S.BarFill $width={item.percentage} $color={item.color} />
+                        <S.BarFill $width={item.intensity} $color={item.color} />
                       </S.BarTrack>
                     </S.AnalysisRow>
                   ))}
@@ -398,15 +404,35 @@ const ProfilePage = () => {
 
                 <S.SubSection>
                   <S.SubSectionTitle>하이라이트</S.SubSectionTitle>
-                  <S.HighlightCard>
-                    <S.HighlightImage src={highlight.imageUrl} alt="하이라이트 이미지" />
-                    <S.HighlightBadge>18장</S.HighlightBadge>
-                  </S.HighlightCard>
-                  <S.HighlightInfo>
-                    <S.HighlightDate>{highlight.date}</S.HighlightDate>
-                    <S.HighlightTitle>{highlight.title}</S.HighlightTitle>
-                    <S.HighlightDesc>{highlight.description}</S.HighlightDesc>
-                  </S.HighlightInfo>
+                  {monthlyReport?.highlight_content ? (
+                    <>
+                      <S.HighlightCard>
+                        <S.HighlightPlaceholder>
+                          <ImageIcon size={28} />
+                          <S.HighlightPlaceholderTitle>이번 달의 핵심 기록</S.HighlightPlaceholderTitle>
+                          <S.HighlightPlaceholderText>
+                            AI가 이번 달 활동에서 가장 돋보인 기록을 골랐어요.
+                          </S.HighlightPlaceholderText>
+                        </S.HighlightPlaceholder>
+                        <S.HighlightBadge>AI PICK</S.HighlightBadge>
+                      </S.HighlightCard>
+                      <S.HighlightInfo>
+                        <S.HighlightDate>
+                          {formatShortDate(monthlyReport.highlight_content.created_at)}
+                        </S.HighlightDate>
+                        <S.HighlightTitle>이달의 하이라이트</S.HighlightTitle>
+                        <S.HighlightDesc>{monthlyReport.highlight_content.preview}</S.HighlightDesc>
+                        <S.HighlightActionButton
+                          type="button"
+                          onClick={() => router.push(`/story/${monthlyReport.highlight_content?.id}`)}
+                        >
+                          기록 보러가기
+                        </S.HighlightActionButton>
+                      </S.HighlightInfo>
+                    </>
+                  ) : (
+                    <S.EmptyHint>이번 달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
+                  )}
                 </S.SubSection>
               </S.DashboardGrid>
             </S.Card>
