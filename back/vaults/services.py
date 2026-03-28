@@ -255,7 +255,7 @@ def update_vault_name_service(vault_id, user, new_name):
     """금고 이름 업데이트 (관리자 전용)"""
     vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
     if not selectors.is_vault_admin(vault=vault, user=user):
-        raise ValidationError("금고 관리자만 상태를 변경할 수 있습니다.")
+        raise ValidationError("금고 관리자만 이름을 변경할 수 있습니다.")
     
     vault.vault_name = new_name
     vault.save(update_fields=['vault_name'])
