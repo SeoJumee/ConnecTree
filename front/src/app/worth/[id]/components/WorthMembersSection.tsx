@@ -10,6 +10,8 @@ import type { WalletMember } from '../types';
 interface WorthMembersSectionProps {
   members: WalletMember[];
   walletThreshold: string;
+  currentUserRole: string;
+  pendingApprovalCount: number;
   isAdmin: boolean;
   status: VaultStatus;
   onDeleteMember: (memberId: string) => void;
@@ -22,6 +24,8 @@ interface WorthMembersSectionProps {
 const WorthMembersSection = ({
   members,
   walletThreshold,
+  currentUserRole,
+  pendingApprovalCount,
   isAdmin,
   status,
   onDeleteMember,
@@ -39,7 +43,7 @@ const WorthMembersSection = ({
           <S.SectionTitle>
             <Users size={20} /> 참여 중인 구성원 ({members.length}명)
           </S.SectionTitle>
-          {!isClosed ? (
+          {!isClosed && isAdmin ? (
             <S.AddMemberButton type="button" onClick={onOpenInviteModal}>
               <Plus size={16} /> 멤버 수정
             </S.AddMemberButton>
@@ -57,7 +61,7 @@ const WorthMembersSection = ({
           <S.MemberGrid>
             {members.map((member) => (
               <S.MemberItem key={member.id}>
-                {!isClosed && !member.isMe ? (
+                {!isClosed && isAdmin && !member.isMe ? (
                   <S.DeleteButton className="delete-icon" onClick={() => onDeleteMember(member.id)}>
                     <X size={14} strokeWidth={3} />
                   </S.DeleteButton>
@@ -76,8 +80,14 @@ const WorthMembersSection = ({
           <S.MemberDangerZone>
             <S.MemberDangerButton type="button" onClick={onOpenTerminateModal}>
               <AlertTriangle size={16} />
-              {isAdmin ? '금고 중도 해지 및 자산 분배' : '중도 해지 찬성하기'}
+              해지에 찬성하기
             </S.MemberDangerButton>
+            {isAdmin ? (
+              <S.MemberDangerButton type="button" onClick={onOpenTerminateModal}>
+                <AlertTriangle size={16} />
+                금고 중도 해지 및 자산 분배
+              </S.MemberDangerButton>
+            ) : null}
             <S.MemberDangerButton type="button" onClick={onOpenLeaveModal}>
               <LogOut size={16} />
               계좌에서 나가기
@@ -91,7 +101,7 @@ const WorthMembersSection = ({
           <S.SectionTitle>
             <Shield size={20} /> 승인 권한
           </S.SectionTitle>
-          {!isClosed ? (
+          {!isClosed && isAdmin ? (
             <S.InlineSettingsButton type="button" onClick={onOpenSettings}>
               수정
             </S.InlineSettingsButton>
@@ -99,7 +109,10 @@ const WorthMembersSection = ({
         </S.SectionHeader>
         <S.InfoList>
           <p>
-            내 권한: <strong style={{ color: isClosed ? '#64748b' : '#166534' }}>ADMIN</strong>
+            내 권한:{' '}
+            <strong style={{ color: isClosed ? '#64748b' : '#166534' }}>
+              {currentUserRole || '-'}
+            </strong>
           </p>
           <p>최소 승인 인원: {walletThreshold || '-'}명</p>
           <p style={{ color: '#9ca3af' }}>
@@ -110,9 +123,13 @@ const WorthMembersSection = ({
             <p style={{ color: '#94a3b8', fontWeight: 700, marginTop: '8px' }}>
               금고 해지가 완료되어 추가 승인이나 권한 변경은 불가능합니다.
             </p>
-          ) : (
+          ) : pendingApprovalCount > 0 ? (
             <p style={{ color: '#dc2626', fontWeight: 600, marginTop: '8px' }}>
-              현재 서명 대기 중인 요청이 1건 있습니다.
+              현재 서명 대기 중인 요청이 {pendingApprovalCount}건 있습니다.
+            </p>
+          ) : (
+            <p style={{ color: '#94a3b8', fontWeight: 600, marginTop: '8px' }}>
+              현재 서명 대기 중인 요청이 없습니다.
             </p>
           )}
         </S.InfoList>

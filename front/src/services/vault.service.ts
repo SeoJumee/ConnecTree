@@ -2,6 +2,7 @@ import api from '@/api/instance';
 import type { ApiResponse } from '@/types/common';
 import type {
   VaultCreatePayload,
+  VaultDetailResponse,
   VaultResponse,
   VaultStatusUpdatePayload,
   VaultTransactionResponse,
@@ -34,7 +35,7 @@ export const vaultService = {
   },
 
   async getById(vaultId: string) {
-    const { data } = await api.get<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`);
+    const { data } = await api.get<ApiResponse<VaultDetailResponse>>(`/vaults/${vaultId}/`);
 
     if (!data.data) {
       throw new Error(data.message || '금고 상세 정보를 불러오지 못했습니다.');

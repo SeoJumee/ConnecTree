@@ -42,6 +42,11 @@ export interface VaultResponse {
   members?: VaultListMemberResponse[];
 }
 
+export interface VaultDetailResponse extends VaultResponse {
+  vault_address: string;
+  members: VaultListMemberResponse[];
+}
+
 export interface TransactionApprovalResponse {
   id: string;
   member: string;
@@ -94,7 +99,7 @@ export interface WorthTransactionItem {
   createdAt: string;
 }
 
-export const normalizeVaultType = (vault: VaultResponse): VaultType => {
+export const normalizeVaultType = (vault: VaultResponse | VaultDetailResponse): VaultType => {
   if (vault.goalAmount && Number(vault.goalAmount) > 0) {
     return 'AMOUNT';
   }
@@ -106,7 +111,7 @@ export const normalizeVaultType = (vault: VaultResponse): VaultType => {
   return 'FREE';
 };
 
-export const mapVaultToWorthAccount = (vault: VaultResponse): WorthAccount => ({
+export const mapVaultToWorthAccount = (vault: VaultResponse | VaultDetailResponse): WorthAccount => ({
   id: vault.id,
   type: normalizeVaultType(vault),
   groupName: vault.groupName,

@@ -4,7 +4,11 @@ import { toast } from 'react-toastify';
 
 import { vaultService } from '@/services/vault.service';
 import type { ApiResponse } from '@/types/common';
-import type { VaultCreatePayload, VaultStatusUpdatePayload } from '@/types/vault';
+import type {
+  VaultCreatePayload,
+  VaultDetailResponse,
+  VaultStatusUpdatePayload,
+} from '@/types/vault';
 
 export const VAULTS_QUERY_KEY = ['vaults'];
 
@@ -15,7 +19,7 @@ export const useVaultListQuery = () =>
   });
 
 export const useVaultDetailQuery = (vaultId: string | null) =>
-  useQuery({
+  useQuery<VaultDetailResponse>({
     queryKey: [...VAULTS_QUERY_KEY, vaultId],
     queryFn: () =>
       vaultId ? vaultService.getById(vaultId) : Promise.reject(new Error('missing id')),

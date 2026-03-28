@@ -22,6 +22,7 @@ interface WorthOverviewCardProps {
   targetDate?: string;
   type: VaultType;
   status: VaultStatus;
+  isAdmin: boolean;
   onOpenSettings: () => void;
 }
 
@@ -35,6 +36,7 @@ const WorthOverviewCard = ({
   targetDate,
   type,
   status,
+  isAdmin,
   onOpenSettings,
 }: WorthOverviewCardProps) => {
   const tone = VAULT_THEME[type];
@@ -64,7 +66,7 @@ const WorthOverviewCard = ({
             <S.Title>{walletName}</S.Title>
             <S.BalanceLabel>{isClosed ? '최종 정산 기준 금액' : '현재 적립 금액'}</S.BalanceLabel>
           </div>
-          {!isClosed ? (
+          {!isClosed && isAdmin ? (
             <S.SettingsButton type="button" onClick={onOpenSettings}>
               <Settings2 size={16} />
               금고 설정

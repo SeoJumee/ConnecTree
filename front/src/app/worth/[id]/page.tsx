@@ -10,14 +10,18 @@ import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import {
   useAddVaultMemberMutation,
+  useVaultDetailQuery,
   useRemoveVaultMemberMutation,
-  useVaultListQuery,
   useUpdateVaultNameMutation,
   useUpdateVaultStatusMutation,
   useUpdateVaultThresholdMutation,
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
-import { mapTransactionToWorthItem, mapVaultToWorthAccount } from '@/types/vault';
+import {
+  mapTransactionToWorthItem,
+  mapVaultToWorthAccount,
+  type VaultListMemberResponse,
+} from '@/types/vault';
 import { canIssueNft } from '@/utils/wallet';
 
 import { fallbackMembers, INITIAL_NFT_DESCRIPTION } from './constants';
@@ -37,6 +41,17 @@ import WorthOverviewCard from './components/WorthOverviewCard';
 import * as S from './page.style';
 import type { NftModalStep, WalletMember } from './types';
 
+const mapVaultMembersToWalletMembers = (
+  vaultMembers: VaultListMemberResponse[],
+  currentUserId: string | null,
+): WalletMember[] =>
+  vaultMembers.map((member) => ({
+    id: member.user,
+    name: member.nickname,
+    tag: member.role,
+    isMe: member.user === currentUserId,
+  }));
+
 const AccountDetailPage = () => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -44,18 +59,13 @@ const AccountDetailPage = () => {
 
   const { data: myProfile } = useMyProfileQuery();
   const { data: connections = [] } = useConnectionsQuery();
-  const { data: vaults = [], isLoading: isVaultLoading } = useVaultListQuery();
+  const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
   const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
   const updateVaultNameMutation = useUpdateVaultNameMutation(vaultId);
   const updateVaultThresholdMutation = useUpdateVaultThresholdMutation(vaultId);
   const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
   const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
   const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
-
-  const vaultResponse = useMemo(
-    () => (vaultId ? (vaults.find((vault) => vault.id === vaultId) ?? null) : null),
-    [vaultId, vaults],
-  );
 
   const worthAccount = useMemo(
     () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
@@ -100,12 +110,7 @@ const AccountDetailPage = () => {
       return fallbackMembers;
     }
 
-    return vaultMembers.map((member) => ({
-      id: member.user,
-      name: member.nickname,
-      tag: member.role,
-      isMe: member.user === currentUserId,
-    }));
+    return mapVaultMembersToWalletMembers(vaultMembers, currentUserId);
   })();
 
   const members = memberOverrides ?? baseMembers;
@@ -163,8 +168,12 @@ const AccountDetailPage = () => {
 
   const handleDeleteMember = async (memberId: string) => {
     try {
-      await removeVaultMemberMutation.mutateAsync(memberId);
-      setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
+      const updatedVault = await removeVaultMemberMutation.mutateAsync(memberId);
+      setMemberOverrides(
+        updatedVault.members?.length
+          ? mapVaultMembersToWalletMembers(updatedVault.members, currentUserId)
+          : null,
+      );
       toast.success('멤버를 삭제했습니다.');
     } catch {
       // Error toast is handled in the mutation.
@@ -238,20 +247,10 @@ const AccountDetailPage = () => {
       return;
     }
 
-    const myMember = members.find((member) => member.isMe) ?? fallbackMembers[0];
-    const selectedGroupMembers = groupMembers
-      .filter((member) => pendingMemberIds.includes(member.user_id))
-      .map<WalletMember>((member) => ({
-        id: member.user_id,
-        name: member.nickname,
-        tag: connectionName,
-        isMe: false,
-      }));
-
     const currentMemberIds = new Set(
       members.filter((member) => !member.isMe).map((member) => member.id),
     );
-    const nextMemberIds = new Set(selectedGroupMembers.map((member) => member.id));
+    const nextMemberIds = new Set(pendingMemberIds);
 
     const memberIdsToAdd = Array.from(nextMemberIds).filter(
       (memberId) => !currentMemberIds.has(memberId),
@@ -261,12 +260,17 @@ const AccountDetailPage = () => {
     );
 
     try {
-      await Promise.all([
+      const results = await Promise.all([
         ...(memberIdsToAdd.length ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)] : []),
         ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
       ]);
 
-      setMemberOverrides([myMember, ...selectedGroupMembers]);
+      const latestVault = results.at(-1);
+      setMemberOverrides(
+        latestVault?.members?.length
+          ? mapVaultMembersToWalletMembers(latestVault.members, currentUserId)
+          : null,
+      );
       toast.success('멤버 구성을 변경했습니다.');
       setIsMemberInviteOpen(false);
     } catch {
@@ -313,9 +317,12 @@ const AccountDetailPage = () => {
   const showNftBanner = worthAccount
     ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate)
     : false;
-  const isAdmin = vaultMembers.some(
-    (member) => member.user === currentUserId && member.role === 'ADMIN',
-  );
+  const currentUserRole =
+    vaultMembers.find((member) => member.user === currentUserId)?.role ??
+    members.find((member) => member.isMe)?.tag ??
+    '-';
+  const isAdmin = currentUserRole === 'ADMIN';
+  const pendingApprovalCount = transactions.filter((transaction) => transaction.status === 'PENDING').length;
   const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
@@ -345,6 +352,7 @@ const AccountDetailPage = () => {
           targetDate={worthAccount.targetDate}
           type={worthAccount.type}
           status={worthAccount.status}
+          isAdmin={isAdmin}
           onOpenSettings={openWalletSettingsModal}
         />
 
@@ -353,6 +361,8 @@ const AccountDetailPage = () => {
             <WorthMembersSection
               members={members}
               walletThreshold={walletThreshold}
+              currentUserRole={currentUserRole}
+              pendingApprovalCount={pendingApprovalCount}
               isAdmin={isAdmin}
               status={worthAccount.status}
               onDeleteMember={handleDeleteMember}
