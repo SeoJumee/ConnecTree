@@ -1,44 +1,41 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
+
+import type { ConnectionListItem } from '@/types/connection';
+
 import * as S from './FilterModal.style';
-import { X, ChevronDown, ChevronUp } from 'lucide-react';
+
+export interface WorthFilterValues {
+  sort: 'newest' | 'oldest';
+  connectionId: string | null;
+}
 
 interface FilterModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApply: (filters: any) => void;
+  onApply: (filters: WorthFilterValues) => void;
+  initialValues: WorthFilterValues;
+  groups: ConnectionListItem[];
 }
 
-const SORT_OPTIONS = ['최신순', '오래된순'];
-const GROUP_OPTIONS = [
-  '가족',
-  '직장',
-  '친구',
-  '운동',
-  '테니스',
-  '가치 증표 (NFT)',
-  '타임캡슐',
-  '등산',
-  '스터디',
-  '여행',
+const SORT_OPTIONS: Array<{ label: string; value: WorthFilterValues['sort'] }> = [
+  { label: '최신순', value: 'newest' },
+  { label: '오래된순', value: 'oldest' },
 ];
 
-const FilterModal = ({ isOpen, onClose, onApply }: FilterModalProps) => {
-  const [selectedSort, setSelectedSort] = useState('최신순');
-  const [selectedGroups, setSelectedGroups] = useState<string[]>(['가족']);
+const FilterModal = ({ isOpen, onClose, onApply, initialValues, groups }: FilterModalProps) => {
+  const [selectedSort, setSelectedSort] = useState<WorthFilterValues['sort']>(initialValues.sort);
+  const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(
+    initialValues.connectionId,
+  );
   const [isExpanded, setIsExpanded] = useState(false);
 
   if (!isOpen) return null;
 
-  const toggleGroup = (group: string) => {
-    setSelectedGroups((prev) =>
-      prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group],
-    );
-  };
-
   const handleApply = () => {
-    onApply({ sort: selectedSort, groups: selectedGroups });
+    onApply({ sort: selectedSort, connectionId: selectedConnectionId });
     onClose();
   };
 
@@ -56,11 +53,11 @@ const FilterModal = ({ isOpen, onClose, onApply }: FilterModalProps) => {
           <S.ButtonGroup>
             {SORT_OPTIONS.map((option) => (
               <S.FilterTag
-                key={option}
-                $isSelected={selectedSort === option}
-                onClick={() => setSelectedSort(option)}
+                key={option.value}
+                $isSelected={selectedSort === option.value}
+                onClick={() => setSelectedSort(option.value)}
               >
-                {option}
+                {option.label}
               </S.FilterTag>
             ))}
           </S.ButtonGroup>
@@ -68,20 +65,26 @@ const FilterModal = ({ isOpen, onClose, onApply }: FilterModalProps) => {
 
         <S.Section>
           <S.SectionHeader>
-            <S.SectionTitle>조직명</S.SectionTitle>
+            <S.SectionTitle>그룹</S.SectionTitle>
             <S.ExpandButton onClick={() => setIsExpanded(!isExpanded)}>
               {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </S.ExpandButton>
           </S.SectionHeader>
 
           <S.GroupGrid $isExpanded={isExpanded}>
-            {GROUP_OPTIONS.map((group) => (
+            <S.FilterTag
+              $isSelected={selectedConnectionId === null}
+              onClick={() => setSelectedConnectionId(null)}
+            >
+              전체 그룹
+            </S.FilterTag>
+            {groups.map((group) => (
               <S.FilterTag
-                key={group}
-                $isSelected={selectedGroups.includes(group)}
-                onClick={() => toggleGroup(group)}
+                key={group.id}
+                $isSelected={selectedConnectionId === group.id}
+                onClick={() => setSelectedConnectionId(group.id)}
               >
-                {group}
+                {group.name}
               </S.FilterTag>
             ))}
           </S.GroupGrid>
