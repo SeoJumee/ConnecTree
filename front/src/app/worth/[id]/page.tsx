@@ -9,7 +9,11 @@ import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import {
+  useAddVaultMemberMutation,
+  useRemoveVaultMemberMutation,
+  useUpdateVaultNameMutation,
   useUpdateVaultStatusMutation,
+  useUpdateVaultThresholdMutation,
   useVaultDetailQuery,
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
@@ -42,6 +46,10 @@ const AccountDetailPage = () => {
   const { data: connections = [] } = useConnectionsQuery();
   const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
   const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
+  const updateVaultNameMutation = useUpdateVaultNameMutation(vaultId);
+  const updateVaultThresholdMutation = useUpdateVaultThresholdMutation(vaultId);
+  const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
+  const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
   const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
 
   const worthAccount = useMemo(
@@ -144,8 +152,14 @@ const AccountDetailPage = () => {
     setIsMemberInviteOpen(true);
   };
 
-  const handleDeleteMember = (memberId: string) => {
-    setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
+  const handleDeleteMember = async (memberId: string) => {
+    try {
+      await removeVaultMemberMutation.mutateAsync(memberId);
+      setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
+      toast.success('멤버를 삭제했습니다.');
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleWalletThresholdChange = (value: string) => {
@@ -154,7 +168,7 @@ const AccountDetailPage = () => {
     }
   };
 
-  const handleSaveWalletSettings = () => {
+  const handleSaveWalletSettings = async () => {
     if (!walletName.trim()) {
       toast.error('금고 이름을 입력해주세요.');
       return;
@@ -165,8 +179,26 @@ const AccountDetailPage = () => {
       return;
     }
 
-    toast.info('현재 백엔드에는 금고 수정 API가 없어 화면에만 반영됩니다.');
-    setIsWalletSettingsOpen(false);
+    const parsedThreshold = Number(walletThreshold);
+    if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1) {
+      toast.error('최소 승인 수는 1 이상의 숫자여야 합니다.');
+      return;
+    }
+
+    if (parsedThreshold > members.length) {
+      toast.error('최소 승인 수는 현재 멤버 수를 넘을 수 없습니다.');
+      return;
+    }
+
+    try {
+      await Promise.all([
+        updateVaultNameMutation.mutateAsync(walletName.trim()),
+        updateVaultThresholdMutation.mutateAsync(parsedThreshold),
+      ]);
+      setIsWalletSettingsOpen(false);
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleTogglePendingMember = (memberId: string) => {
@@ -175,7 +207,7 @@ const AccountDetailPage = () => {
     );
   };
 
-  const handleApplyMemberSelection = () => {
+  const handleApplyMemberSelection = async () => {
     if (!groupMembers.length) {
       toast.error('추가 가능한 모임 멤버가 없습니다.');
       return;
@@ -191,9 +223,24 @@ const AccountDetailPage = () => {
         isMe: false,
       }));
 
-    setMemberOverrides([myMember, ...selectedGroupMembers]);
-    toast.info('현재 백엔드에는 멤버 변경 API가 없어 화면에만 반영됩니다.');
-    setIsMemberInviteOpen(false);
+    const currentMemberIds = new Set(members.filter((member) => !member.isMe).map((member) => member.id));
+    const nextMemberIds = new Set(selectedGroupMembers.map((member) => member.id));
+
+    const memberIdsToAdd = Array.from(nextMemberIds).filter((memberId) => !currentMemberIds.has(memberId));
+    const memberIdsToRemove = Array.from(currentMemberIds).filter((memberId) => !nextMemberIds.has(memberId));
+
+    try {
+      await Promise.all([
+        ...memberIdsToAdd.map((memberId) => addVaultMemberMutation.mutateAsync(memberId)),
+        ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
+      ]);
+
+      setMemberOverrides([myMember, ...selectedGroupMembers]);
+      toast.success('멤버 구성을 변경했습니다.');
+      setIsMemberInviteOpen(false);
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleNftImageChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -302,7 +349,7 @@ const AccountDetailPage = () => {
           walletName={walletName}
           walletThreshold={walletThreshold}
           onClose={() => setIsWalletSettingsOpen(false)}
-          onSave={handleSaveWalletSettings}
+          onSave={() => void handleSaveWalletSettings()}
           onWalletNameChange={(value) => setWalletNameDraft(value)}
           onWalletThresholdChange={handleWalletThresholdChange}
         />
@@ -315,7 +362,7 @@ const AccountDetailPage = () => {
           groupMembers={groupMembers}
           filteredGroupMembers={filteredGroupMembers}
           onClose={() => setIsMemberInviteOpen(false)}
-          onApply={handleApplyMemberSelection}
+          onApply={() => void handleApplyMemberSelection()}
           onMemberQueryChange={setMemberQuery}
           onToggleMember={handleTogglePendingMember}
         />

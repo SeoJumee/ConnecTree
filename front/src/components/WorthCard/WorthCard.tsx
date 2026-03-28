@@ -46,7 +46,9 @@ const WorthCard = ({ account, onClick }: WorthCardProps) => {
           </S.TypeBadge>
           <S.GroupBadge>{groupName}</S.GroupBadge>
         </S.BadgeGroup>
-        {statusBadge ? <S.StatusText $color={statusBadge.color}>{statusBadge.label}</S.StatusText> : null}
+        {statusBadge ? (
+          <S.StatusText $color={statusBadge.color}>{statusBadge.label}</S.StatusText>
+        ) : null}
       </S.CardHeader>
 
       <S.CardTitle $isTerminated={isClosed}>{title}</S.CardTitle>
