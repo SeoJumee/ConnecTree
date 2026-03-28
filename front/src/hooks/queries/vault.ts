@@ -137,12 +137,12 @@ export const useAddVaultMemberMutation = (vaultId: string | null) => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (userId: string) => {
+    mutationFn: (userIds: string[]) => {
       if (!vaultId) {
         return Promise.reject(new Error('missing id'));
       }
 
-      return vaultService.addMember(vaultId, userId);
+      return vaultService.addMember(vaultId, userIds);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });

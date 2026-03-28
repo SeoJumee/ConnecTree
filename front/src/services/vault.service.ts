@@ -96,9 +96,9 @@ export const vaultService = {
     return data.data;
   },
 
-  async addMember(vaultId: string, user_id: string) {
+  async addMember(vaultId: string, user_ids: string[]) {
     const { data } = await api.post<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`, {
-      user_id,
+      user_ids,
     });
 
     if (!data.data) {

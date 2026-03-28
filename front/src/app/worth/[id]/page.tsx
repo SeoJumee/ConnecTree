@@ -11,10 +11,10 @@ import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/
 import {
   useAddVaultMemberMutation,
   useRemoveVaultMemberMutation,
+  useVaultListQuery,
   useUpdateVaultNameMutation,
   useUpdateVaultStatusMutation,
   useUpdateVaultThresholdMutation,
-  useVaultDetailQuery,
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
 import { mapTransactionToWorthItem, mapVaultToWorthAccount } from '@/types/vault';
@@ -44,13 +44,18 @@ const AccountDetailPage = () => {
 
   const { data: myProfile } = useMyProfileQuery();
   const { data: connections = [] } = useConnectionsQuery();
-  const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
+  const { data: vaults = [], isLoading: isVaultLoading } = useVaultListQuery();
   const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
   const updateVaultNameMutation = useUpdateVaultNameMutation(vaultId);
   const updateVaultThresholdMutation = useUpdateVaultThresholdMutation(vaultId);
   const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
   const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
   const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
+
+  const vaultResponse = useMemo(
+    () => (vaultId ? (vaults.find((vault) => vault.id === vaultId) ?? null) : null),
+    [vaultId, vaults],
+  );
 
   const worthAccount = useMemo(
     () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
@@ -83,39 +88,28 @@ const AccountDetailPage = () => {
   const [nftImagePreview, setNftImagePreview] = useState('');
 
   const currentUserId = myProfile?.id ?? null;
-  const connectionName = worthAccount?.groupName ?? '모임';
+  const vaultMembers = vaultResponse?.members ?? [];
+  const connectionName = worthAccount?.groupName ?? '紐⑥엫';
   const groupMembers = useMemo(
     () => (connectionMembers?.items ?? []).filter((member) => member.user_id !== currentUserId),
     [connectionMembers?.items, currentUserId],
   );
 
   const baseMembers = (() => {
-    if (!connectionMembers?.items?.length || !myProfile) {
+    if (!vaultMembers.length) {
       return fallbackMembers;
     }
 
-    const myMember: WalletMember = {
-      id: myProfile.id,
-      name: myProfile.nickname || myProfile.username || '나',
-      tag: '나',
-      isMe: true,
-    };
-
-    return [
-      myMember,
-      ...connectionMembers.items
-        .filter((member) => member.user_id !== myProfile.id)
-        .map((member) => ({
-          id: member.user_id,
-          name: member.nickname,
-          tag: connectionName,
-          isMe: false,
-        })),
-    ];
+    return vaultMembers.map((member) => ({
+      id: member.user,
+      name: member.nickname,
+      tag: member.role,
+      isMe: member.user === currentUserId,
+    }));
   })();
 
   const members = memberOverrides ?? baseMembers;
-  const walletName = walletNameDraft ?? worthAccount?.title ?? '공동 금고';
+  const walletName = walletNameDraft ?? worthAccount?.title ?? '怨듬룞 湲덇퀬';
   const walletThreshold = walletThresholdDraft ?? String(worthAccount?.threshold || 1);
 
   const filteredGroupMembers = useMemo(() => {
@@ -142,7 +136,8 @@ const AccountDetailPage = () => {
   const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
 
   const historyItems = useMemo(
-    () => transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
+    () =>
+      transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
     [approvalThreshold, transactions],
   );
 
@@ -223,15 +218,23 @@ const AccountDetailPage = () => {
         isMe: false,
       }));
 
-    const currentMemberIds = new Set(members.filter((member) => !member.isMe).map((member) => member.id));
+    const currentMemberIds = new Set(
+      members.filter((member) => !member.isMe).map((member) => member.id),
+    );
     const nextMemberIds = new Set(selectedGroupMembers.map((member) => member.id));
 
-    const memberIdsToAdd = Array.from(nextMemberIds).filter((memberId) => !currentMemberIds.has(memberId));
-    const memberIdsToRemove = Array.from(currentMemberIds).filter((memberId) => !nextMemberIds.has(memberId));
+    const memberIdsToAdd = Array.from(nextMemberIds).filter(
+      (memberId) => !currentMemberIds.has(memberId),
+    );
+    const memberIdsToRemove = Array.from(currentMemberIds).filter(
+      (memberId) => !nextMemberIds.has(memberId),
+    );
 
     try {
       await Promise.all([
-        ...memberIdsToAdd.map((memberId) => addVaultMemberMutation.mutateAsync(memberId)),
+        ...(memberIdsToAdd.length
+          ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)]
+          : []),
         ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
       ]);
 
@@ -282,7 +285,9 @@ const AccountDetailPage = () => {
   const showNftBanner = worthAccount
     ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate)
     : false;
-  const isAdmin = matchedConnection?.role === 'ADMIN';
+  const isAdmin = vaultMembers.some(
+    (member) => member.user === currentUserId && member.role === 'ADMIN',
+  );
   const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
@@ -406,7 +411,7 @@ const AccountDetailPage = () => {
             style: 'currency',
             currency: 'KRW',
           })}
-          ownerName={members.find((member) => member.isMe)?.name ?? '관리자'}
+          ownerName={members.find((member) => member.isMe)?.name ?? '愿由ъ옄'}
           onClose={() => setIsTerminateConfirmOpen(false)}
           onConfirm={() => {
             void updateVaultStatusMutation

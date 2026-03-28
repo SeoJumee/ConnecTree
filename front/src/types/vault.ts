@@ -16,6 +16,15 @@ export interface VaultStatusUpdatePayload {
   status: VaultStatus;
 }
 
+export interface VaultListMemberResponse {
+  id: string;
+  user: string;
+  username: string;
+  nickname: string;
+  role: 'ADMIN' | 'MEMBER';
+  joined_at: string;
+}
+
 export interface VaultResponse {
   id: string;
   groupName: string;
@@ -30,6 +39,7 @@ export interface VaultResponse {
   vaultType?: string | null;
   threshold: number;
   vault_address?: string;
+  members?: VaultListMemberResponse[];
 }
 
 export interface TransactionApprovalResponse {
