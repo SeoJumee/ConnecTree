@@ -104,13 +104,13 @@ class VaultDetailView(APIView):
     # 2. 멤버 추가 (POST)
     def post(self, request, vault_id):
         """새로운 멤버 추가"""
-        new_member_id = request.data.get('user_id')
-        if not new_member_id:
+        new_member_ids = request.data.get('user_ids')
+        if not new_member_ids:
             return _error("추가할 유저 ID가 필요합니다.")
 
         try:
             vault = services.update_vault_member_service(
-                vault_id=vault_id, user=request.user, member_users=new_member_id
+                vault_id=vault_id, user=request.user, member_users=new_member_ids
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data, 
