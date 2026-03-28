@@ -214,7 +214,6 @@ def check_vault_goal_achieved(*, vault, user) -> None:
             )
     # 자유형 — 별도 조건 없음
 
-@transaction.atomic
 def generate_nft_metadata(*, photo_file, description: str, vault) -> dict:
     """Colab AI를 통해 NFT 메타데이터 생성 (제목, 이미지 URL, 설명)."""
     from integrations.ai import generate_nft_content
@@ -224,7 +223,7 @@ def generate_nft_metadata(*, photo_file, description: str, vault) -> dict:
         description=description,
         vault_name=vault.vault_name,
     )
-    
+
     # NFT 발행 성공 시 금고 상태를 CLOSED로 변경
     vault.vault_status = VaultStatus.CLOSED
     vault.save(update_fields=["vault_status"])
