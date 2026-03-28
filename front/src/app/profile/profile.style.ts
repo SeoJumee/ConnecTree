@@ -293,32 +293,6 @@ export const BalanceAmount = styled.div`
   ${({ theme }) => theme.util.truncate()}
 `;
 
-export const AccountButtons = styled.div`
-  display: flex;
-  gap: 12px;
-`;
-
-export const DepositButton = styled.button`
-  flex: 1;
-  padding: 12px;
-  border: none;
-  border-radius: 10px;
-  background-color: ${({ theme }) => theme.colors.green900};
-  color: ${({ theme }) => theme.colors.white};
-  ${({ theme }) => theme.typography.button}
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background-color 0.15s;
-  white-space: nowrap;
-
-  &:hover {
-    background-color: ${({ theme }) => theme.colors.green950};
-  }
-`;
-
 export const WithdrawButton = styled.button`
   flex: 1;
   padding: 12px;
