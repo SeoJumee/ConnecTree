@@ -100,11 +100,11 @@ def authorize_service(user, password, session_key_address, duration_hours) -> st
             raise Exception("Account ABI를 로드할 수 없습니다. 설정을 확인하세요.")
 
         account_contract = w3.eth.contract(abi=ACCOUNT_ABI)
-        
+        allowance_amount = 0
         # 내부 호출 데이터 생성 (registerSessionKey)
         inner_call_data = account_contract.encode_abi(
             "registerSessionKey",
-            args=[Web3.to_checksum_address(session_key_address), valid_until]
+            args=[Web3.to_checksum_address(session_key_address), valid_until, allowance_amount]
         )
 
         # 외부 호출 데이터 생성 (execute)
