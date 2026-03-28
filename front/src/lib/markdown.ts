@@ -44,10 +44,7 @@ const renderImageTag = (meta: string, src: string) => {
   const { altText, width, height } = parseImageMeta(meta);
   const attributes = [`src="${src}"`, `alt="${altText}"`, 'loading="lazy"'];
   const styleRules: string[] = [];
-  const maxSide = Math.max(
-    width ? Number(width) : 0,
-    height ? Number(height) : 0,
-  );
+  const maxSide = Math.max(width ? Number(width) : 0, height ? Number(height) : 0);
 
   if (maxSide > 0) {
     styleRules.push(`max-width:${maxSide}px`);
@@ -63,9 +60,44 @@ const renderImageTag = (meta: string, src: string) => {
   return `<img ${attributes.join(' ')} />`;
 };
 
+const inline = (value: string) =>
+  escapeHtml(value)
+    .replace(
+      /!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)/g,
+      (_match, meta, src) => renderImageTag(meta, src),
+    )
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/_([^_]+)_/g, '<em>$1</em>')
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
+    )
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>');
+
+export const stripMarkdownToText = (value: string, maxLength = 88) => {
+  const plainText = value
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/^>\s?/gm, '')
+    .replace(/^[-#]+\s?/gm, '')
+    .replace(/\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!plainText) {
+    return '';
+  }
+
+  return plainText.length > maxLength ? `${plainText.slice(0, maxLength).trimEnd()}...` : plainText;
+};
+
 export const renderMarkdown = (value: string) => {
-  const escaped = escapeHtml(value);
-  const lines = escaped.split('\n');
+  const lines = value.split('\n');
   const html: string[] = [];
   let inList = false;
 
@@ -76,71 +108,57 @@ export const renderMarkdown = (value: string) => {
     }
   };
 
-  const inline = (line: string) =>
-    line
-      .replace(
-        /!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)/g,
-        (_match, meta, src) => renderImageTag(meta, src),
-      )
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/_([^_]+)_/g, '<em>$1</em>')
-      .replace(
-        /\[([^\]]+)\]\(([^)]+)\)/g,
-        '<a href="$2" target="_blank" rel="noreferrer">$1</a>',
-      )
-      .replace(/~~([^~]+)~~/g, '<del>$1</del>');
-
   lines.forEach((rawLine) => {
-    const line = rawLine.trim();
+    const trimmedLine = rawLine.trim();
 
-    if (!line) {
+    if (!trimmedLine) {
       closeList();
       return;
     }
 
-    if (line.startsWith('- ')) {
+    if (trimmedLine.startsWith('- ')) {
       if (!inList) {
         html.push('<ul>');
         inList = true;
       }
-      html.push(`<li>${inline(line.slice(2))}</li>`);
+
+      html.push(`<li>${inline(trimmedLine.slice(2))}</li>`);
       return;
     }
 
     closeList();
 
-    if (line.startsWith('#### ')) {
-      html.push(`<h4>${inline(line.slice(5))}</h4>`);
+    if (trimmedLine.startsWith('#### ')) {
+      html.push(`<h4>${inline(trimmedLine.slice(5))}</h4>`);
       return;
     }
 
-    if (line.startsWith('### ')) {
-      html.push(`<h3>${inline(line.slice(4))}</h3>`);
+    if (trimmedLine.startsWith('### ')) {
+      html.push(`<h3>${inline(trimmedLine.slice(4))}</h3>`);
       return;
     }
 
-    if (line.startsWith('## ')) {
-      html.push(`<h2>${inline(line.slice(3))}</h2>`);
+    if (trimmedLine.startsWith('## ')) {
+      html.push(`<h2>${inline(trimmedLine.slice(3))}</h2>`);
       return;
     }
 
-    if (line.startsWith('# ')) {
-      html.push(`<h1>${inline(line.slice(2))}</h1>`);
+    if (trimmedLine.startsWith('# ')) {
+      html.push(`<h1>${inline(trimmedLine.slice(2))}</h1>`);
       return;
     }
 
-    if (line.startsWith('> ')) {
-      html.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
+    if (trimmedLine.startsWith('> ')) {
+      html.push(`<blockquote>${inline(trimmedLine.slice(2))}</blockquote>`);
       return;
     }
 
-    if (line === '---') {
+    if (trimmedLine === '---') {
       html.push('<hr />');
       return;
     }
 
-    html.push(`<p>${inline(line)}</p>`);
+    html.push(`<p>${inline(trimmedLine)}</p>`);
   });
 
   closeList();

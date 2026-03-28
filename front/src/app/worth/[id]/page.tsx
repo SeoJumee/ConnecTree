@@ -8,8 +8,20 @@ import { toast } from 'react-toastify';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
-import { useVaultDetailQuery, useVaultTransactionsQuery } from '@/hooks/queries/vault';
-import { mapTransactionToWorthItem, mapVaultToWorthAccount } from '@/types/vault';
+import {
+  useAddVaultMemberMutation,
+  useVaultDetailQuery,
+  useRemoveVaultMemberMutation,
+  useUpdateVaultNameMutation,
+  useUpdateVaultStatusMutation,
+  useUpdateVaultThresholdMutation,
+  useVaultTransactionsQuery,
+} from '@/hooks/queries/vault';
+import {
+  mapTransactionToWorthItem,
+  mapVaultToWorthAccount,
+  type VaultListMemberResponse,
+} from '@/types/vault';
 import { canIssueNft } from '@/utils/wallet';
 
 import { fallbackMembers, INITIAL_NFT_DESCRIPTION } from './constants';
@@ -29,6 +41,17 @@ import WorthOverviewCard from './components/WorthOverviewCard';
 import * as S from './page.style';
 import type { NftModalStep, WalletMember } from './types';
 
+const mapVaultMembersToWalletMembers = (
+  vaultMembers: VaultListMemberResponse[],
+  currentUserId: string | null,
+): WalletMember[] =>
+  vaultMembers.map((member) => ({
+    id: member.user,
+    name: member.nickname,
+    tag: member.role,
+    isMe: member.user === currentUserId,
+  }));
+
 const AccountDetailPage = () => {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -38,6 +61,11 @@ const AccountDetailPage = () => {
   const { data: connections = [] } = useConnectionsQuery();
   const { data: vaultResponse, isLoading: isVaultLoading } = useVaultDetailQuery(vaultId);
   const { data: transactions = [] } = useVaultTransactionsQuery(vaultId);
+  const updateVaultNameMutation = useUpdateVaultNameMutation(vaultId);
+  const updateVaultThresholdMutation = useUpdateVaultThresholdMutation(vaultId);
+  const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
+  const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
+  const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
 
   const worthAccount = useMemo(
     () => (vaultResponse ? mapVaultToWorthAccount(vaultResponse) : null),
@@ -70,6 +98,7 @@ const AccountDetailPage = () => {
   const [nftImagePreview, setNftImagePreview] = useState('');
 
   const currentUserId = myProfile?.id ?? null;
+  const vaultMembers = vaultResponse?.members ?? [];
   const connectionName = worthAccount?.groupName ?? '모임';
   const groupMembers = useMemo(
     () => (connectionMembers?.items ?? []).filter((member) => member.user_id !== currentUserId),
@@ -77,33 +106,18 @@ const AccountDetailPage = () => {
   );
 
   const baseMembers = (() => {
-    if (!connectionMembers?.items?.length || !myProfile) {
+    if (!vaultMembers.length) {
       return fallbackMembers;
     }
 
-    const myMember: WalletMember = {
-      id: myProfile.id,
-      name: myProfile.nickname || myProfile.username || '나',
-      tag: '나',
-      isMe: true,
-    };
-
-    return [
-      myMember,
-      ...connectionMembers.items
-        .filter((member) => member.user_id !== myProfile.id)
-        .map((member) => ({
-          id: member.user_id,
-          name: member.nickname,
-          tag: connectionName,
-          isMe: false,
-        })),
-    ];
+    return mapVaultMembersToWalletMembers(vaultMembers, currentUserId);
   })();
 
   const members = memberOverrides ?? baseMembers;
-  const walletName = walletNameDraft ?? worthAccount?.title ?? '공동 금고';
-  const walletThreshold = walletThresholdDraft ?? String(worthAccount?.threshold || 1);
+  const displayedWalletName = worthAccount?.title ?? '공동 금고';
+  const displayedWalletThreshold = String(worthAccount?.threshold || 1);
+  const walletName = walletNameDraft ?? displayedWalletName;
+  const walletThreshold = walletThresholdDraft ?? displayedWalletThreshold;
 
   const filteredGroupMembers = useMemo(() => {
     const normalizedQuery = memberQuery.trim().toLowerCase();
@@ -129,7 +143,8 @@ const AccountDetailPage = () => {
   const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
 
   const historyItems = useMemo(
-    () => transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
+    () =>
+      transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
     [approvalThreshold, transactions],
   );
 
@@ -139,8 +154,30 @@ const AccountDetailPage = () => {
     setIsMemberInviteOpen(true);
   };
 
-  const handleDeleteMember = (memberId: string) => {
-    setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
+  const openWalletSettingsModal = () => {
+    setWalletNameDraft(displayedWalletName);
+    setWalletThresholdDraft(displayedWalletThreshold);
+    setIsWalletSettingsOpen(true);
+  };
+
+  const closeWalletSettingsModal = () => {
+    setIsWalletSettingsOpen(false);
+    setWalletNameDraft(null);
+    setWalletThresholdDraft(null);
+  };
+
+  const handleDeleteMember = async (memberId: string) => {
+    try {
+      const updatedVault = await removeVaultMemberMutation.mutateAsync(memberId);
+      setMemberOverrides(
+        updatedVault.members?.length
+          ? mapVaultMembersToWalletMembers(updatedVault.members, currentUserId)
+          : null,
+      );
+      toast.success('멤버를 삭제했습니다.');
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleWalletThresholdChange = (value: string) => {
@@ -149,8 +186,12 @@ const AccountDetailPage = () => {
     }
   };
 
-  const handleSaveWalletSettings = () => {
-    if (!walletName.trim()) {
+  const handleSaveWalletSettings = async () => {
+    const originalWalletName = worthAccount?.title?.trim() ?? '';
+    const trimmedWalletName = walletName.trim();
+    const originalThreshold = Number(worthAccount?.threshold ?? 1);
+
+    if (!trimmedWalletName) {
       toast.error('금고 이름을 입력해주세요.');
       return;
     }
@@ -160,8 +201,38 @@ const AccountDetailPage = () => {
       return;
     }
 
-    toast.info('현재 백엔드에는 금고 수정 API가 없어 화면에만 반영됩니다.');
-    setIsWalletSettingsOpen(false);
+    const parsedThreshold = Number(walletThreshold);
+    if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1) {
+      toast.error('최소 승인 수는 1 이상의 숫자여야 합니다.');
+      return;
+    }
+
+    if (parsedThreshold > members.length) {
+      toast.error('최소 승인 수는 현재 멤버 수를 넘을 수 없습니다.');
+      return;
+    }
+
+    const requests = [];
+
+    if (trimmedWalletName !== originalWalletName) {
+      requests.push(updateVaultNameMutation.mutateAsync(trimmedWalletName));
+    }
+
+    if (parsedThreshold !== originalThreshold) {
+      requests.push(updateVaultThresholdMutation.mutateAsync(parsedThreshold));
+    }
+
+    if (!requests.length) {
+      closeWalletSettingsModal();
+      return;
+    }
+
+    try {
+      await Promise.all(requests);
+      closeWalletSettingsModal();
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleTogglePendingMember = (memberId: string) => {
@@ -170,25 +241,41 @@ const AccountDetailPage = () => {
     );
   };
 
-  const handleApplyMemberSelection = () => {
+  const handleApplyMemberSelection = async () => {
     if (!groupMembers.length) {
       toast.error('추가 가능한 모임 멤버가 없습니다.');
       return;
     }
 
-    const myMember = members.find((member) => member.isMe) ?? fallbackMembers[0];
-    const selectedGroupMembers = groupMembers
-      .filter((member) => pendingMemberIds.includes(member.user_id))
-      .map<WalletMember>((member) => ({
-        id: member.user_id,
-        name: member.nickname,
-        tag: connectionName,
-        isMe: false,
-      }));
+    const currentMemberIds = new Set(
+      members.filter((member) => !member.isMe).map((member) => member.id),
+    );
+    const nextMemberIds = new Set(pendingMemberIds);
 
-    setMemberOverrides([myMember, ...selectedGroupMembers]);
-    toast.info('현재 백엔드에는 멤버 변경 API가 없어 화면에만 반영됩니다.');
-    setIsMemberInviteOpen(false);
+    const memberIdsToAdd = Array.from(nextMemberIds).filter(
+      (memberId) => !currentMemberIds.has(memberId),
+    );
+    const memberIdsToRemove = Array.from(currentMemberIds).filter(
+      (memberId) => !nextMemberIds.has(memberId),
+    );
+
+    try {
+      const results = await Promise.all([
+        ...(memberIdsToAdd.length ? [addVaultMemberMutation.mutateAsync(memberIdsToAdd)] : []),
+        ...memberIdsToRemove.map((memberId) => removeVaultMemberMutation.mutateAsync(memberId)),
+      ]);
+
+      const latestVault = results.at(-1);
+      setMemberOverrides(
+        latestVault?.members?.length
+          ? mapVaultMembersToWalletMembers(latestVault.members, currentUserId)
+          : null,
+      );
+      toast.success('멤버 구성을 변경했습니다.');
+      setIsMemberInviteOpen(false);
+    } catch {
+      // Error toast is handled in the mutation.
+    }
   };
 
   const handleNftImageChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -227,8 +314,15 @@ const AccountDetailPage = () => {
   };
 
   const completedMemberCount = Math.max(members.length - 1, 1);
-  const showNftBanner = worthAccount ? canIssueNft(worthAccount.type, worthAccount.status) : false;
-  const isAdmin = matchedConnection?.role === 'ADMIN';
+  const showNftBanner = worthAccount
+    ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate)
+    : false;
+  const currentUserRole =
+    vaultMembers.find((member) => member.user === currentUserId)?.role ??
+    members.find((member) => member.isMe)?.tag ??
+    '-';
+  const isAdmin = currentUserRole === 'ADMIN';
+  const pendingApprovalCount = transactions.filter((transaction) => transaction.status === 'PENDING').length;
   const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
@@ -250,7 +344,7 @@ const AccountDetailPage = () => {
 
         <WorthOverviewCard
           connectionName={connectionName}
-          walletName={walletName}
+          walletName={displayedWalletName}
           balance={worthAccount.balance}
           goalAmount={worthAccount.goalAmount}
           progressRate={worthAccount.progressRate}
@@ -258,7 +352,8 @@ const AccountDetailPage = () => {
           targetDate={worthAccount.targetDate}
           type={worthAccount.type}
           status={worthAccount.status}
-          onOpenSettings={() => setIsWalletSettingsOpen(true)}
+          isAdmin={isAdmin}
+          onOpenSettings={openWalletSettingsModal}
         />
 
         <S.ContentGrid>
@@ -266,10 +361,13 @@ const AccountDetailPage = () => {
             <WorthMembersSection
               members={members}
               walletThreshold={walletThreshold}
+              currentUserRole={currentUserRole}
+              pendingApprovalCount={pendingApprovalCount}
               isAdmin={isAdmin}
+              status={worthAccount.status}
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
-              onOpenSettings={() => setIsWalletSettingsOpen(true)}
+              onOpenSettings={openWalletSettingsModal}
               onOpenTerminateModal={() => setIsTerminateModalOpen(true)}
               onOpenLeaveModal={() => {
                 if (isAdmin) {
@@ -286,6 +384,7 @@ const AccountDetailPage = () => {
 
           <WorthHistoryCard
             historyData={historyItems.slice(0, 4)}
+            status={worthAccount.status}
             onOpenHistory={() => router.push(`/worth/${worthAccount.id}/history`)}
           />
         </S.ContentGrid>
@@ -294,8 +393,8 @@ const AccountDetailPage = () => {
           isOpen={isWalletSettingsOpen}
           walletName={walletName}
           walletThreshold={walletThreshold}
-          onClose={() => setIsWalletSettingsOpen(false)}
-          onSave={handleSaveWalletSettings}
+          onClose={closeWalletSettingsModal}
+          onSave={() => void handleSaveWalletSettings()}
           onWalletNameChange={(value) => setWalletNameDraft(value)}
           onWalletThresholdChange={handleWalletThresholdChange}
         />
@@ -308,7 +407,7 @@ const AccountDetailPage = () => {
           groupMembers={groupMembers}
           filteredGroupMembers={filteredGroupMembers}
           onClose={() => setIsMemberInviteOpen(false)}
-          onApply={handleApplyMemberSelection}
+          onApply={() => void handleApplyMemberSelection()}
           onMemberQueryChange={setMemberQuery}
           onToggleMember={handleTogglePendingMember}
         />
@@ -346,12 +445,22 @@ const AccountDetailPage = () => {
 
         <TerminateConfirmModal
           isOpen={isTerminateConfirmOpen}
-          balanceText={worthAccount.balance.toLocaleString('ko-KR', { style: 'currency', currency: 'KRW' })}
+          balanceText={worthAccount.balance.toLocaleString('ko-KR', {
+            style: 'currency',
+            currency: 'KRW',
+          })}
           ownerName={members.find((member) => member.isMe)?.name ?? '관리자'}
           onClose={() => setIsTerminateConfirmOpen(false)}
           onConfirm={() => {
-            setIsTerminateConfirmOpen(false);
-            toast.info('중도 해지 API가 아직 없어 모달만 구현되어 있습니다.');
+            void updateVaultStatusMutation
+              .mutateAsync({ status: 'CLOSED' })
+              .then(() => {
+                setIsTerminateConfirmOpen(false);
+                setIsTerminateModalOpen(false);
+              })
+              .catch(() => {
+                // Error toast is handled in the mutation.
+              });
           }}
         />
 
@@ -378,7 +487,7 @@ const AccountDetailPage = () => {
           onClose={() => setIsLeaveModalOpen(false)}
           onConfirm={() => {
             setIsLeaveModalOpen(false);
-            toast.info('계좌 나가기 API가 아직 없어 모달만 구현되어 있습니다.');
+            toast.info('계좌 나가기 API는 아직 연결되지 않았습니다.');
           }}
         />
       </S.Container>

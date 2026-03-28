@@ -253,7 +253,6 @@ export const StoryMain = styled.div`
 export const StoryMetaRow = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
 `;
 
@@ -308,7 +307,6 @@ export const StoryTitle = styled.h2`
   font-size: 1.25rem;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
 `;
 
@@ -348,10 +346,24 @@ export const StorySide = styled.div`
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
+  min-width: 136px;
 
   @media (max-width: 900px) {
     align-items: flex-start;
     gap: 1rem;
+    min-width: 0;
+  }
+`;
+
+export const StorySideTop = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+  width: 100%;
+
+  @media (max-width: 900px) {
+    align-items: flex-start;
   }
 `;
 
@@ -361,6 +373,16 @@ export const StarButton = styled.button<{ $filled?: boolean }>`
   color: ${({ $filled }) => ($filled ? '#fbbf24' : '#c7ccd5')};
   cursor: pointer;
   padding: 0.15rem;
+`;
+
+export const ThumbnailSlot = styled.div`
+  width: 120px;
+  min-height: 104px;
+
+  @media (max-width: 900px) {
+    width: 100%;
+    min-height: 0;
+  }
 `;
 
 export const Thumbnail = styled.div`

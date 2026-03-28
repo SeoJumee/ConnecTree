@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Suspense, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { isAxiosError } from 'axios';
@@ -37,7 +37,14 @@ import {
 import { renderMarkdown } from '@/lib/markdown';
 import { contentService } from '@/services/content.service';
 import type { ConnectionMember } from '@/types/connection';
-import type { ContentDetail, ContentPermission, ContentRole, ContentType, ContentVisibility } from '@/types/content';
+import type {
+  ContentDetail,
+  ContentPermission,
+  ContentRole,
+  ContentType,
+  ContentVisibility,
+  CreateContentPayload,
+} from '@/types/content';
 import { writeOptionMap, type WriteMode } from '../writeOptions';
 import * as S from './write.style';
 
@@ -63,6 +70,7 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp
 const IMAGE_FILE_ACCEPT = ALLOWED_IMAGE_TYPES.join(',');
 const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_UPLOAD_SIZE = 25 * 1024 * 1024;
+const todayDate = new Date().toISOString().slice(0, 10);
 
 const visibilityOptions: Array<{ key: VisibilityMode; label: string }> = [
   { key: 'all', label: '전체공개' },
@@ -75,8 +83,8 @@ const toolbarActions = [
   { label: 'H2', syntax: '## ', icon: Heading2 },
   { label: 'H3', syntax: '### ', icon: Heading3 },
   { label: 'H4', syntax: '#### ', icon: Heading4 },
-  { label: 'Bold', syntax: '**굵은 텍스트**', icon: Bold },
-  { label: 'Italic', syntax: '_기울인 텍스트_', icon: Italic },
+  { label: 'Bold', syntax: '**강조 텍스트**', icon: Bold },
+  { label: 'Italic', syntax: '_기울임 텍스트_', icon: Italic },
   { label: 'Strike', syntax: '~~취소선 텍스트~~', icon: Strikethrough },
   { label: 'List', syntax: '- 목록 항목', icon: List },
   { label: 'Quote', syntax: '> 인용문', icon: Quote },
@@ -93,7 +101,7 @@ const toolbarActions = [
 const toolbarGroupBreaks = new Set([4, 7, 9, 11]);
 
 const buildImageMeta = (alt: string, width: string, height: string) => {
-  const metaParts = [alt.trim() || '이미지'];
+  const metaParts = [alt.trim() || '?대?吏'];
 
   if (width.trim() && height.trim()) {
     metaParts.push(`${width.trim()}x${height.trim()}`);
@@ -158,10 +166,10 @@ const getSubmitErrorMessage = (error: unknown, stage: 'create' | 'upload' | 'fin
       }
 
       if (stage === 'upload') {
-        return '이미지 업로드 단계에서 시간이 초과됐습니다. 이미지 용량을 줄여서 다시 시도해 주세요.';
+        return '이미지 업로드 단계에서 시간이 초과됐습니다. 이미지 용량을 줄여 다시 시도해 주세요.';
       }
 
-      return '글은 생성됐지만 후속 저장 중 시간이 초과됐습니다.';
+      return '글 생성은 됐지만 후속 저장 중 시간이 초과됐습니다.';
     }
 
     if (status) {
@@ -317,7 +325,7 @@ const StoryWriteContent = () => {
   const [content, setContent] = useState('');
   const [memberQuery, setMemberQuery] = useState('');
   const [isMemberSearchOpen, setIsMemberSearchOpen] = useState(false);
-  const [releaseDate, setReleaseDate] = useState('2026-01-01');
+  const [releaseDate, setReleaseDate] = useState(todayDate);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [isImageDialogOpen, setIsImageDialogOpen] = useState(false);
@@ -376,6 +384,9 @@ const StoryWriteContent = () => {
     () => availableMembers.filter((member) => selectedMemberIds.includes(member.userId)),
     [availableMembers, selectedMemberIds],
   );
+  const originalReleaseDate = editingStory?.open_at?.slice(0, 10) ?? null;
+  const minimumReleaseDate =
+    originalReleaseDate && originalReleaseDate < todayDate ? originalReleaseDate : todayDate;
 
   const lineCount = Math.max(content.split('\n').length, 1);
   const lineNumbers = useMemo(
@@ -537,7 +548,7 @@ const StoryWriteContent = () => {
 
   const confirmImageInsert = () => {
     if (!selectedImageFile || !selectedImagePreviewUrl) {
-      toast.error('업로드할 이미지를 선택해 주세요.');
+      toast.error('업로드할 이미지를 선택해 주세요');
       return;
     }
 
@@ -600,6 +611,16 @@ const StoryWriteContent = () => {
       return;
     }
 
+    if (isCapsuleMode && !releaseDate) {
+      toast.error('공개 날짜를 선택해 주세요.');
+      return;
+    }
+
+    if (isCapsuleMode && releaseDate < todayDate && releaseDate !== originalReleaseDate) {
+      toast.error('타임캡슐 공개 날짜는 오늘보다 이전으로 설정할 수 없습니다.');
+      return;
+    }
+
     const role: ContentRole = isMessageMode || isCapsuleMode ? 'RECEIVER' : 'VIEWER';
     const permissions =
       isMessageMode || isCapsuleMode || visibilityMode === 'partial'
@@ -640,23 +661,40 @@ const StoryWriteContent = () => {
     let failedStage: 'create' | 'upload' | 'finalize' = 'create';
 
     try {
-      const contentId = isEditMode && editContentId
-        ? editContentId
-        : String(
-            (
-              await createContentMutation.mutateAsync({
-                type: toContentType(selectedMode),
+      const contentType = toContentType(selectedMode);
+      const nextVisibility = toVisibility(selectedMode, visibilityMode);
+      const nextOpenAt = isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null;
+      const createPayload: CreateContentPayload =
+        contentType === 'MESSAGE'
+          ? {
+              type: 'MESSAGE',
+              title: trimmedTitle,
+              body_md: content,
+              receiver_ids: selectedMemberIds,
+            }
+          : contentType === 'CAPSULE'
+            ? {
+                type: 'CAPSULE',
                 title: trimmedTitle,
-                body_md: '',
-                visibility: toVisibility(selectedMode, visibilityMode),
-                connection_id:
-                  !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
-                    ? effectiveConnectionId
-                    : null,
-                open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
-              })
-            ).id,
-          );
+                body_md: content,
+                open_at: nextOpenAt,
+              }
+            : {
+                type: 'RECORD',
+                title: trimmedTitle,
+                body_md: content,
+                visibility: nextVisibility,
+                connection_id: visibilityMode === 'partial' ? effectiveConnectionId : null,
+              };
+
+      const contentId =
+        isEditMode && editContentId
+          ? editContentId
+          : String(
+              (
+                await createContentMutation.mutateAsync(createPayload)
+              ).id,
+            );
 
       if (!isEditMode) {
         createdId = contentId;
@@ -687,8 +725,8 @@ const StoryWriteContent = () => {
             contentService.update(contentId, {
               title: trimmedTitle,
               body_md: finalBody,
-              visibility: toVisibility(selectedMode, visibilityMode),
-              open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+              visibility: nextVisibility,
+              open_at: nextOpenAt,
             }),
           2,
           900,
@@ -697,11 +735,13 @@ const StoryWriteContent = () => {
       ]);
 
       toast.success(isEditMode ? '게시글을 수정했습니다.' : '이야기가 등록되었습니다.');
-      router.replace('/story');
+      router.replace(isEditMode ? `/story/${contentId}` : '/story');
       router.refresh();
     } catch (error) {
       if (createdId && failedStage !== 'create') {
-        toast.warn('글은 생성됐지만 일부 후속 저장이 완료되지 않았습니다. 목록으로 이동합니다.');
+        toast.warn(
+          '글은 생성되었지만 일부 이미지 전송이 완료되지 않았습니다. 목록으로 이동합니다.',
+        );
         router.replace('/story');
         router.refresh();
         return;
@@ -799,9 +839,11 @@ const StoryWriteContent = () => {
                 <S.CapsuleMetaLabel>공개 날짜</S.CapsuleMetaLabel>
                 <S.DateField>
                   <CalendarDays size={18} strokeWidth={2} />
+                  <S.DateFieldValue>{releaseDate}</S.DateFieldValue>
                   <S.DateInput
                     type="date"
                     value={releaseDate}
+                    min={minimumReleaseDate}
                     onChange={(event) => setReleaseDate(event.target.value)}
                     aria-label="공개 날짜"
                   />
@@ -909,7 +951,7 @@ const StoryWriteContent = () => {
                   <S.TitleInput
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
-                    placeholder="제목을 입력해 주세요"
+                    placeholder="제목을 입력해 주세요."
                     aria-label="제목"
                   />
                 </S.TitleRow>
@@ -1001,7 +1043,7 @@ const StoryWriteContent = () => {
                   ) : (
                     <>
                       <ImageIcon size={28} strokeWidth={1.8} />
-                      <strong>이미지를 올려놓거나 선택하세요.</strong>
+                      <strong>이미지를 올려놓거나 선택해 주세요.</strong>
                       <span>클릭해서 파일을 고르거나 드래그 앤 드롭할 수 있습니다.</span>
                     </>
                   )}
@@ -1009,7 +1051,7 @@ const StoryWriteContent = () => {
 
                 <S.ImageFieldGrid>
                   <S.ImageField>
-                    <S.ImageFieldLabel>설명</S.ImageFieldLabel>
+                    <S.ImageFieldLabel>?ㅻ챸</S.ImageFieldLabel>
                     <S.ImageFieldInput
                       value={imageAlt}
                       onChange={(event) => setImageAlt(event.target.value)}
@@ -1040,7 +1082,7 @@ const StoryWriteContent = () => {
                   본문에는 `![설명|320x180](이미지URL)` 형식으로 들어가고 저장 시 업로드 URL로
                   교체됩니다.
                 </S.ImageDialogHint>
-                <S.ImageDialogHint>지원 포맷: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
+                <S.ImageDialogHint>지원 형식: JPG, JPEG, PNG, GIF, WebP</S.ImageDialogHint>
 
                 <S.ImageDialogActions>
                   <S.ImageDialogSecondary type="button" onClick={closeImageDialog}>
@@ -1056,12 +1098,17 @@ const StoryWriteContent = () => {
 
           {activeTab === 'edit' ? (
             <S.Hint>
-              <span>*</span> 엔터키 / 스페이스바를 두 번 작성해야 줄바꿈이 됩니다.
+              <span>*</span> 엔터나 스페이스바를 두 번 입력해야 줄바꿈이 됩니다.
             </S.Hint>
           ) : null}
 
           <S.Footer>
-            <S.CancelButton type="button" onClick={() => router.push('/story')}>
+            <S.CancelButton
+              type="button"
+              onClick={() =>
+                router.push(isEditMode && editContentId ? `/story/${editContentId}` : '/story')
+              }
+            >
               취소하기
             </S.CancelButton>
             <S.SubmitButton

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import * as THREE from 'three';
 import {
   Search,
@@ -25,9 +25,11 @@ import AddGroupModal from './Modals/AddGroupModal';
 import AddFriendModal from './Modals/AddFriendModal';
 import { useAllConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
+import { useVaultListQuery } from '@/hooks/queries/vault';
 import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
 import type { ConnectionSearchUser } from '@/types/connection';
 import type { ConnectionNode, GardenUser } from '@/types/garden';
+import { mapVaultToWorthAccount } from '@/types/vault';
 
 export const TREE_COLORS = {
   green: '#5EBA7D',
@@ -56,10 +58,6 @@ const ForestScene = dynamic(() => import('@/components/3D/ForestScene'), {
   loading: () => null,
 });
 
-const MOCK_WALLETS = [
-  { id: 1, title: '우리 가족 첫 해외여행', date: '2026-12-25' },
-  { id: 2, title: '제주도 한 달 살기', date: '2026-08-15' },
-];
 const GUEST_USER_ID = 'guest-tree';
 const GUEST_FOREST_RADIUS = 500;
 
@@ -111,11 +109,16 @@ const generateSafeForestLayout = (ids: string[], rootId: string): ConnectionNode
 
 export default function App() {
   const pathname = usePathname();
+  const router = useRouter();
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
-  const updateMyProfileMutation = useUpdateMyProfileMutation();
+  const updateMyProfileMutation = useUpdateMyProfileMutation({
+    showSuccessToast: false,
+    showErrorToast: false,
+  });
   const { data: connections = [] } = useConnectionsQuery(isMounted && isLoggedIn);
+  const { data: vaults = [] } = useVaultListQuery();
   const { itemsByConnection } = useAllConnectionMembersQuery(
     connections.map((connection) => connection.id),
     isMounted && isLoggedIn,
@@ -135,7 +138,6 @@ export default function App() {
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
   const [isFriendModalOpen, setIsFriendModalOpen] = useState(false);
   const [currentWalletIdx, setCurrentWalletIdx] = useState(0);
-  const totalWalletPages = MOCK_WALLETS.length + 1;
   const hasAuthenticatedSession = isMounted && isLoggedIn;
 
   const syncLoginState = useEffectEvent(() => {
@@ -220,35 +222,35 @@ export default function App() {
 
     if (connections.length) {
       return connections.reduce<Record<string, GardenUser>>((acc, connection) => {
-            const members = itemsByConnection[connection.id]?.items ?? [];
+        const members = itemsByConnection[connection.id]?.items ?? [];
 
-            if (!acc[myUserId]) {
-              acc[myUserId] = {
-                id: myUserId,
-                name: profile?.nickname || profile?.username || '나의 나무',
-                color: resolveTreeColor(myConnectionMember?.tree_color),
-                type: resolveTreeType(myConnectionMember?.tree_type),
-              };
-            }
+        if (!acc[myUserId]) {
+          acc[myUserId] = {
+            id: myUserId,
+            name: profile?.nickname || profile?.username || '나의 나무',
+            color: resolveTreeColor(myConnectionMember?.tree_color),
+            type: resolveTreeType(myConnectionMember?.tree_type),
+          };
+        }
 
-            members.forEach((member, index) => {
-              if (member.user_id === myUserId) {
-                return;
-              }
+        members.forEach((member, index) => {
+          if (member.user_id === myUserId) {
+            return;
+          }
 
-              const palette = Object.values(TREE_COLORS);
-              acc[member.user_id] = {
-                id: member.user_id,
-                name: member.nickname,
-                color: member.tree_color
-                  ? resolveTreeColor(member.tree_color)
-                  : palette[index % palette.length],
-                type: resolveTreeType(member.tree_type),
-              };
-            });
+          const palette = Object.values(TREE_COLORS);
+          acc[member.user_id] = {
+            id: member.user_id,
+            name: member.nickname,
+            color: member.tree_color
+              ? resolveTreeColor(member.tree_color)
+              : palette[index % palette.length],
+            type: resolveTreeType(member.tree_type),
+          };
+        });
 
-            return acc;
-          }, {});
+        return acc;
+      }, {});
     }
 
     return {
@@ -288,7 +290,14 @@ export default function App() {
       }),
       ...myTreeOverride,
     };
-  }, [hasAuthenticatedSession, myTreeOverride, myUserId, profile?.nickname, profile?.username, users]);
+  }, [
+    hasAuthenticatedSession,
+    myTreeOverride,
+    myUserId,
+    profile?.nickname,
+    profile?.username,
+    users,
+  ]);
 
   const mergedUsers = useMemo(
     () => ({
@@ -300,6 +309,17 @@ export default function App() {
 
   const myFriendId = profile?.id ?? '로그인 정보 없음';
   const activeSubTab = categories[subTab] ? subTab : (Object.keys(categories)[0] ?? '');
+  const activeGroupLabel = categoryLabels[activeSubTab] ?? activeSubTab;
+  const groupWallets = useMemo(() => {
+    if (!hasAuthenticatedSession || !activeSubTab) {
+      return [];
+    }
+
+    return vaults
+      .map(mapVaultToWorthAccount)
+      .filter((vault) => vault.groupName === activeGroupLabel);
+  }, [activeGroupLabel, activeSubTab, hasAuthenticatedSession, vaults]);
+  const totalWalletPages = groupWallets.length + 1;
   const activeCategoryUserIds = useMemo(
     () => categories[activeSubTab] ?? [],
     [activeSubTab, categories],
@@ -517,9 +537,7 @@ export default function App() {
             </S.HeaderBar>
 
             <S.FloatingCard>
-              <S.WalletHeader>
-                {categoryLabels[activeSubTab] ?? activeSubTab} 그룹의 공동 지갑
-              </S.WalletHeader>
+              <S.WalletHeader>{activeGroupLabel} 그룹의 공동 금고</S.WalletHeader>
               <S.WalletContent>
                 <ChevronLeft
                   size={24}
@@ -529,16 +547,22 @@ export default function App() {
                 />
 
                 <S.CarouselView>
-                  {currentWalletIdx < MOCK_WALLETS.length ? (
+                  {currentWalletIdx < groupWallets.length ? (
                     <S.WalletInfo>
-                      <S.WalletTitle>{MOCK_WALLETS[currentWalletIdx].title}</S.WalletTitle>
-                      <S.WalletDate>목표일: {MOCK_WALLETS[currentWalletIdx].date}</S.WalletDate>
+                      <S.WalletTitle
+                        onClick={() => router.push(`/worth/${groupWallets[currentWalletIdx].id}`)}
+                      >
+                        {groupWallets[currentWalletIdx].title}
+                      </S.WalletTitle>
+                      <S.WalletDate>
+                        {groupWallets[currentWalletIdx].targetDate
+                          ? `목표일: ${groupWallets[currentWalletIdx].targetDate}`
+                          : `진행률 ${Math.round(groupWallets[currentWalletIdx].progressRate)}%`}
+                      </S.WalletDate>
                     </S.WalletInfo>
                   ) : (
-                    <S.AddWalletView>
-                      <S.AddWalletText>
-                        {categoryLabels[activeSubTab] ?? activeSubTab} 그룹의 공동 지갑 만들기
-                      </S.AddWalletText>
+                    <S.AddWalletView onClick={() => router.push('/worth')}>
+                      <S.AddWalletText>{activeGroupLabel} 그룹의 공동 금고 만들기</S.AddWalletText>
                       <S.AddWalletIconWrapper>
                         <Plus size={16} color="#cbd5e1" strokeWidth={3} />
                       </S.AddWalletIconWrapper>
@@ -555,8 +579,11 @@ export default function App() {
               </S.WalletContent>
 
               <S.PaginationDots>
-                {MOCK_WALLETS.map((_, idx) => (
-                  <S.Dot key={idx} $active={idx === currentWalletIdx} />
+                {groupWallets.map((wallet) => (
+                  <S.Dot
+                    key={wallet.id}
+                    $active={groupWallets[currentWalletIdx]?.id === wallet.id}
+                  />
                 ))}
                 <S.PlusDot $active={currentWalletIdx === totalWalletPages - 1}>+</S.PlusDot>
               </S.PaginationDots>
