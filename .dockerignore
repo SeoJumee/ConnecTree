@@ -8,3 +8,7 @@ node_modules/
 **/*_data/
 jenkins/
 **/node_modules/
+
+**/blockchain/artifacts
+**/blockchain/cache
+.env
