@@ -29,7 +29,7 @@ def is_vault_admin(*, vault, user) -> bool:
     """사용자가 금고의 관리자인지 확인"""
     return VaultMember.objects.filter(vault=vault, user=user, role='ADMIN').exists()
 
-def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
+def get_vault_filter(*, user, reverse=False, connection_id=None) -> QuerySet:
     vaults = get_vault_list(user=user)
     if reverse:
         vaults = vaults.order_by('-asset__created_at')
@@ -37,9 +37,10 @@ def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
         vaults = vaults.order_by('asset__created_at')
 
     if connection_id:
-        return vaults.filter(connection=connection_id)
-    
+        vaults = vaults.filter(connection_id=connection_id)
+
     return vaults
+
     
 def get_sorted_member(*, user, members):
     return members.annotate(
