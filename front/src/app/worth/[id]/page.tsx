@@ -419,12 +419,7 @@ const AccountDetailPage = () => {
   const isAdmin = currentUserRole === 'ADMIN';
   const showNftBanner =
     isAdmin && worthAccount
-      ? canIssueNft(
-          worthAccount.type,
-          worthAccount.status,
-          worthAccount.progressRate,
-          isNftIssued,
-        )
+      ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate, isNftIssued)
       : false;
   const pendingApprovalCount = transactions.filter(
     (transaction) => transaction.status === 'PENDING',
