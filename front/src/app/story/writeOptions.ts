@@ -17,7 +17,7 @@ export type WriteOption = {
 export const writeOptions: WriteOption[] = [
   {
     key: 'diary',
-    title: '기록 남기기',
+    title: '기록',
     description: '자유롭게 일상을 기록해 보세요.',
     icon: Pencil,
     tone: 'violet',

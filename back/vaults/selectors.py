@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.db.models import QuerySet
-from .models import Vault, AssetTransaction, VaultMember
+from .models import Vault, AssetTransaction, VaultMember, VaultRole
+from django.db.models import Case, When, Value, IntegerField, Prefetch
 
 def get_vault_list(*, user) -> QuerySet:
     """사용자가 멤버로 참여 중인 금고 목록 조회"""
@@ -8,7 +9,11 @@ def get_vault_list(*, user) -> QuerySet:
 
 def get_vault_detail(*, vault_id, user) -> Vault:
     """금고 상세 정보 조회 (권한 확인 포함)"""
-    return get_object_or_404(Vault, id=vault_id, members__user=user)
+    sorted_members_qs = get_sorted_member(user=user, members=VaultMember.objects.all())
+    vault_base_qs = Vault.objects.prefetch_related(
+        Prefetch('members', queryset=sorted_members_qs)
+    )
+    return get_object_or_404(vault_base_qs, id=vault_id, members__user=user)
 
 def get_transaction_list(*, vault_id, user) -> QuerySet:
     """특정 금고의 트랜잭션 내역 조회"""
@@ -35,3 +40,13 @@ def get_vault_filter(*, user, reverse=False, connection_id) -> QuerySet:
         return vaults.filter(connection = connection_id)
     
     return vaults
+    
+def get_sorted_member(*, user, members):
+    return members.annotate(
+        sort_order=Case(
+            When(role=VaultRole.ADMIN, then=Value(1)),
+            When(user=user, then=Value(2)),
+            default=Value(3),
+            output_field=IntegerField(),
+        )
+    ).order_by('sort_order', '-joined_at')

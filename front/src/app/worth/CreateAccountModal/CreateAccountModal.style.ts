@@ -228,6 +228,56 @@ export const InputWrapper = styled.div`
   }
 `;
 
+export const DateField = styled.label`
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+
+  &:focus-within {
+    border-color: #166534;
+  }
+
+  svg {
+    color: #9ca3af;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+`;
+
+export const DateValue = styled.span<{ $placeholder?: boolean }>`
+  color: ${({ $placeholder }) => ($placeholder ? '#9ca3af' : '#111827')};
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+`;
+
+export const DateInput = styled.input`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+
+  &::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+`;
+
 export const SearchBox = styled.div`
   display: flex;
   align-items: center;
