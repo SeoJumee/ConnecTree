@@ -3,6 +3,7 @@
 import React from 'react';
 
 import {
+  canIssueNft,
   formatCurrency,
   getVaultProgressMeta,
   getVaultStatusBadge,
@@ -32,7 +33,16 @@ interface WorthCardProps {
 const WorthCard = ({ account, onClick }: WorthCardProps) => {
   const { type, status, title, balance, participantCount, groupName } = account;
   const tone = VAULT_THEME[type];
-  const statusBadge = getVaultStatusBadge(type, status as 'ACTIVE' | 'FROZEN' | 'CLOSED');
+  const canShowNftButton = canIssueNft(
+    type,
+    status as 'ACTIVE' | 'FROZEN' | 'CLOSED',
+    account.progressRate,
+  );
+  const statusBadge = getVaultStatusBadge(
+    type,
+    status as 'ACTIVE' | 'FROZEN' | 'CLOSED',
+    account.progressRate,
+  );
   const isClosed = status === 'CLOSED';
   const progressMeta = getVaultProgressMeta(account);
   const showProgressBar = shouldShowProgressBar(type);
@@ -46,7 +56,17 @@ const WorthCard = ({ account, onClick }: WorthCardProps) => {
           </S.TypeBadge>
           <S.GroupBadge>{groupName}</S.GroupBadge>
         </S.BadgeGroup>
-        {statusBadge ? (
+        {canShowNftButton ? (
+          <S.NftActionButton
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onClick?.();
+            }}
+          >
+            NFT 발급 가능
+          </S.NftActionButton>
+        ) : statusBadge ? (
           <S.StatusText $color={statusBadge.color}>{statusBadge.label}</S.StatusText>
         ) : null}
       </S.CardHeader>

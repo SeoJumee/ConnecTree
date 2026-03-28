@@ -279,7 +279,9 @@ const AccountDetailPage = () => {
   };
 
   const completedMemberCount = Math.max(members.length - 1, 1);
-  const showNftBanner = worthAccount ? canIssueNft(worthAccount.type, worthAccount.status) : false;
+  const showNftBanner = worthAccount
+    ? canIssueNft(worthAccount.type, worthAccount.status, worthAccount.progressRate)
+    : false;
   const isAdmin = matchedConnection?.role === 'ADMIN';
   const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
