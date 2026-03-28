@@ -49,4 +49,4 @@ def get_sorted_member(*, user, members):
             default=Value(3),
             output_field=IntegerField(),
         )
-    ).order_by('sort_order', '-created_at')
+    ).order_by('sort_order', '-joined_at')
