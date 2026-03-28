@@ -4,6 +4,7 @@ import StyledComponentsRegistry from '@/providers/registry';
 import QueryProvider from '@/providers/QueryProvider';
 import ToastProvider from '@/providers/ToastProvider';
 import Header from '@/components/common/Header/Header';
+import AuthGuard from '@/components/common/AuthGuard/AuthGuard';
 
 const pretendard = localFont({
   src: '../../public/fonts/PretendardVariable.ttf',
@@ -27,7 +28,7 @@ export default function RootLayout({
         <QueryProvider>
           <StyledComponentsRegistry>
             <Header />
-            {children}
+            <AuthGuard>{children}</AuthGuard>
           </StyledComponentsRegistry>
           <ToastProvider />
         </QueryProvider>

@@ -12,10 +12,11 @@ import type {
 
 export const VAULTS_QUERY_KEY = ['vaults'];
 
-export const useVaultListQuery = () =>
+export const useVaultListQuery = (enabled = true) =>
   useQuery({
     queryKey: VAULTS_QUERY_KEY,
     queryFn: () => vaultService.list(),
+    enabled,
   });
 
 export const useVaultDetailQuery = (vaultId: string | null) =>
