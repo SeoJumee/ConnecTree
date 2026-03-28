@@ -241,7 +241,7 @@ def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: 
         title=title,
         body_md=description,
         cid="",
-        visibility="PRIVATE",
+        visibility="RELATIONSHIP",
         status=ContentStatus.ACTIVE,
         onchain_sync_status=SyncStatus.PENDING,
     )

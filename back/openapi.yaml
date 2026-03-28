@@ -1671,53 +1671,6 @@ paths:
                   last_read_at: "2026-03-18T00:00:00Z"
                 message: 읽음 기록 완료
 
-  /contents/{id}/nft/:
-    post:
-      tags: [Contents]
-      summary: NFT 발행 요청
-      description: |
-        작성자만 가능. ValueToken(Draft)을 생성하고 AI 요약을 비동기로 채웁니다.
-        실제 온체인 민팅은 별도로 처리됩니다.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '201':
-          description: NFT 발행 요청 완료
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuccessResponse'
-              example:
-                status: success
-                data:
-                  value_token_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-                  nft_token_id: null
-                  contract_address: null
-                  ai_summary: null
-                  status: DRAFT
-                message: NFT 발행 요청 완료
-        '400':
-          description: 이미 NFT 발행 요청 중
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                status: error
-                error_code: VALIDATION_ERROR
-                message: 이미 NFT 발행 요청 중인 콘텐츠입니다.
-        '403':
-          description: 작성자 아님
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
   /contents/{id}/favorite/:
     post:
       tags: [Contents]
@@ -1877,9 +1830,10 @@ paths:
       tags: [Contents]
       summary: NFT 생성 Step 2 — 온체인 민팅 및 Content 저장
       description: |
-        Step 1에서 생성된 AI 결과물을 바탕으로 NFT 메타데이터를 IPFS에 업로드하고 온체인 민팅을 수행합니다.
+        Step 1에서 생성된 AI 결과물을 바탕으로 NFT 메타데이터를 IPFS에 업로드하고 온체인 민팅을 큐에 등록합니다.
         - NFT 타입의 `Content` 레코드와 `ValueToken` 레코드가 함께 생성됩니다.
-        - `nft_token_id`와 `contract_address`는 민팅 성공 시에만 채워집니다.
+        - 생성된 Content의 공개 범위는 금고 멤버 공개(`RELATIONSHIP`)로 설정됩니다.
+        - 실제 온체인 민팅은 최대 60초 내 배치로 처리되며, 완료 전까지 `status`는 `READY`, `nft_token_id`·`contract_address`는 빈 값입니다.
       requestBody:
         required: true
         content:
@@ -1912,8 +1866,8 @@ paths:
               image_url: "https://storage.example.com/nft/ai_generated_abc123.png"
               description: "2026년 봄, 가족과 함께한 소중한 순간을 담은 NFT입니다."
       responses:
-        '200':
-          description: 온체인 민팅 완료
+        '201':
+          description: NFT 발급 요청 완료 (온체인 민팅 대기 중)
           content:
             application/json:
               schema:
@@ -1926,17 +1880,17 @@ paths:
                     $ref: '#/components/schemas/NFTMintResponse'
                   message:
                     type: string
-                    example: NFT 민팅 완료
+                    example: NFT 발급 요청 완료 (온체인 민팅은 최대 60초 내 처리됩니다)
               example:
                 status: success
                 data:
                   content_id: "550e8400-e29b-41d4-a716-446655440000"
                   value_token_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-                  nft_token_id: "42"
-                  contract_address: "0xAbC1234567890AbC1234567890AbC1234567890"
+                  nft_token_id: ""
+                  contract_address: ""
                   cid: "QmXyz1234567890abcdef"
-                  status: "MINTED"
-                message: NFT 민팅 완료
+                  status: "READY"
+                message: NFT 발급 요청 완료 (온체인 민팅은 최대 60초 내 처리됩니다)
         '400':
           description: 유효성 검사 실패
           content:
