@@ -7,7 +7,7 @@ from connections.models import Connection
 from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
-from contents.models import ValueToken, TokenStatus
+from contents.models import ValueToken
 
 User = get_user_model()
 
@@ -23,12 +23,6 @@ class VaultListView(APIView):
     def get(self, request):
         """참여 중인 금고 목록 조회"""
         vaults = selectors.get_vault_list(user=request.user)
-        for vault in vaults:
-            nft = vault.value_tokens.first()
-            if nft and nft.status == TokenStatus.MINTED:
-                vault = services.update_vault_status_service(
-                    vault_id=vault.id, user=request.user, new_status=VaultStatus.CLOSED
-                )
         serializer = serializers.VaultSerializer(vaults, many=True)
         return _success(data=serializer.data, message="금고 목록 조회 성공")
 
@@ -67,12 +61,7 @@ class VaultDetailView(APIView):
     def get(self, request, vault_id):
         """금고 상세 조회"""
         try:
-            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)
-            nft = vault.value_tokens.first()
-            if nft and nft.status == TokenStatus.MINTED:
-                vault = services.update_vault_status_service(
-                    vault_id=vault_id, user=request.user, new_status=VaultStatus.CLOSED
-                )  
+            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)  
             serializer = serializers.VaultSerializer(vault)
             return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:

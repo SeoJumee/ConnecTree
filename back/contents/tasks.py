@@ -14,6 +14,7 @@ def process_nft_mint_queue():
     Celery Beat에서 60초마다 호출.
     """
     from .models import ValueToken, ValueTokenStatus, SyncStatus
+    from vaults.models import VaultStatus
 
     with transaction.atomic():
         pending_tokens = list(
@@ -36,6 +37,13 @@ def process_nft_mint_queue():
             token.contract_address = result["contract_address"]
             token.status = ValueTokenStatus.MINTED
             token.save(update_fields=["nft_token_id", "contract_address", "status"])
+            
+            # NFT 발행 성공 시 금고 상태를 CLOSED로 변경
+            if token.vault:
+                token.vault.vault_status = VaultStatus.CLOSED
+                token.vault.save(update_fields=["vault_status"])
+                logger.info("금고 상태 폐쇄 완료: vault=%s", token.vault.id)
+
             if token.content:
                 token.content.onchain_sync_status = SyncStatus.SYNCED
                 token.content.save(update_fields=["onchain_sync_status"])
