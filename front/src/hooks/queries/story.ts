@@ -107,11 +107,11 @@ export const useDeleteContentMediaMutation = (id: string) => {
   });
 };
 
-export const useContentPermissionsQuery = (id: string) =>
+export const useContentPermissionsQuery = (id: string, enabled = true) =>
   useQuery({
     queryKey: ['content', id, 'permissions'],
     queryFn: () => contentService.getPermissions(id),
-    enabled: Boolean(id),
+    enabled: enabled && Boolean(id),
   });
 
 export const useUpsertContentPermissionsMutation = (id: string) => {

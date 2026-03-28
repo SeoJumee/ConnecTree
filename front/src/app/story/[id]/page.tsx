@@ -1,18 +1,25 @@
 'use client';
 
 import { ArrowLeft, Mic, MoreVertical, Star, User } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useParams } from 'next/navigation';
 import { toast } from 'react-toastify';
+import { VisibilityModal } from '@/components/common';
+import type { GroupInfo, PersonInfo, VisibilitySettings, VisibilityType } from '@/components/common';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
-import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
 import {
-  useDeleteContentMutation,
+  useAllConnectionMembersQuery,
+  useConnectionsQuery,
+  useContentPermissionsQuery,
   useStoryDetailQuery,
   useToggleFavoriteMutation,
+  useUpdateContentMutation,
 } from '@/hooks/queries/story';
+import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
 import { renderMarkdown } from '@/lib/markdown';
-import type { ContentType } from '@/types/content';
+import { contentService } from '@/services/content.service';
+import type { ContentPermission, ContentRole, ContentVisibility } from '@/types/content';
+import { storyTypeMeta, storyVisibilityLabelMap } from '../meta';
 import * as S from './styles';
 
 const formatDate = (value: string) =>
@@ -22,26 +29,68 @@ const formatDate = (value: string) =>
     day: '2-digit',
   }).format(new Date(value));
 
-const typeLabelMap: Record<ContentType, string> = {
-  RECORD: '기록',
-  MESSAGE: '마음 전하기',
-  CAPSULE: '타임캡슐',
-  NFT: 'NFT',
+const toVisibilityType = (visibility: ContentVisibility): VisibilityType => {
+  if (visibility === 'PRIVATE') {
+    return 'private';
+  }
+
+  if (visibility === 'PUBLIC') {
+    return 'public';
+  }
+
+  return 'partial';
+};
+
+const toContentVisibility = (visibilityType: VisibilityType): ContentVisibility => {
+  switch (visibilityType) {
+    case 'private':
+      return 'PRIVATE';
+    case 'partial':
+      return 'SPECIFIC';
+    default:
+      return 'PUBLIC';
+  }
+};
+
+const syncPermissions = async (
+  contentId: string,
+  nextPermissions: Array<{ user_id: string; role: ContentRole }>,
+  currentPermissions: ContentPermission[],
+) => {
+  const nextUserIds = new Set(nextPermissions.map((permission) => permission.user_id));
+  const removablePermissions = currentPermissions.filter(
+    (permission) => permission.user_id && !nextUserIds.has(permission.user_id),
+  );
+
+  await Promise.all([
+    ...removablePermissions.map((permission) =>
+      contentService.removePermission(contentId, permission.user_id),
+    ),
+    ...(nextPermissions.length > 0
+      ? [contentService.upsertPermissions(contentId, nextPermissions)]
+      : []),
+  ]);
 };
 
 const StoryDetailPage = () => {
-  const router = useRouter();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
+  const [isVisibilityModalOpen, setIsVisibilityModalOpen] = useState(false);
   const actionMenuRef = useRef<HTMLDivElement | null>(null);
   const params = useParams<{ id: string }>();
   const storyId = params?.id ?? '';
   const { data: story, isLoading, isError } = useStoryDetailQuery(storyId);
   const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
+  const { data: connections = [] } = useConnectionsQuery(isMounted && isLoggedIn);
+  const { itemsByConnection } = useAllConnectionMembersQuery(
+    connections.map((connection) => connection.id),
+    isMounted && isLoggedIn,
+  );
+  const { data: permissions = [] } = useContentPermissionsQuery(storyId, isMounted && isLoggedIn);
   const toggleFavoriteMutation = useToggleFavoriteMutation();
-  const deleteContentMutation = useDeleteContentMutation();
+  const updateContentMutation = useUpdateContentMutation(storyId);
 
   const syncLoginState = useEffectEvent(() => {
     const token = localStorage.getItem('accessToken');
@@ -93,6 +142,62 @@ const StoryDetailPage = () => {
     return () => window.removeEventListener('mousedown', handlePointerDown);
   }, [isActionMenuOpen]);
 
+  const currentPermissions = useMemo(
+    () => (permissions.length > 0 ? permissions : story?.permissions ?? []),
+    [permissions, story?.permissions],
+  );
+
+  const people = useMemo<PersonInfo[]>(() => {
+    const peopleMap = new Map<string, PersonInfo>();
+
+    Object.values(itemsByConnection).forEach((group) => {
+      group?.items.forEach((member) => {
+        if (member.user_id === profile?.id) {
+          return;
+        }
+
+        peopleMap.set(member.user_id, {
+          id: member.user_id,
+          name: member.nickname,
+        });
+      });
+    });
+
+    return Array.from(peopleMap.values());
+  }, [itemsByConnection, profile?.id]);
+
+  const groups = useMemo<GroupInfo[]>(
+    () =>
+      connections.map((connection) => ({
+        id: connection.id,
+        name: connection.name,
+        members:
+          itemsByConnection[connection.id]?.items
+            .filter((member) => member.user_id !== profile?.id)
+            .map((member) => ({
+              id: member.user_id,
+              name: member.nickname,
+            })) ?? [],
+      })),
+    [connections, itemsByConnection, profile?.id],
+  );
+
+  const visibilitySettings = useMemo<VisibilitySettings>(() => {
+    if (!story) {
+      return {
+        type: 'public',
+        selectedPersonIds: [],
+      };
+    }
+
+    return {
+      type: toVisibilityType(story.visibility),
+      selectedPersonIds: currentPermissions
+        .map((permission) => permission.user_id)
+        .filter((userId) => userId && userId !== profile?.id),
+    };
+  }, [currentPermissions, profile?.id, story]);
+
   if (isLoading) {
     return (
       <S.Page>
@@ -119,6 +224,7 @@ const StoryDetailPage = () => {
 
   const unreferencedMedia = story.media.filter((item) => !story.body_md?.includes(item.file_url));
   const isAuthor = profile?.id === story.author.id;
+  const typeTag = storyTypeMeta[story.type];
 
   const handlePlayVoice = async () => {
     if (!story.voice_url || typeof window === 'undefined') {
@@ -135,27 +241,35 @@ const StoryDetailPage = () => {
     }
   };
 
-  const handleEdit = () => {
-    const mode =
-      story.type === 'MESSAGE' ? 'message' : story.type === 'CAPSULE' ? 'capsule' : 'diary';
-    setIsActionMenuOpen(false);
-    router.push(`/story/write?mode=${mode}&contentId=${story.id}`);
-  };
-
-  const handleDelete = async () => {
-    setIsActionMenuOpen(false);
-
-    if (!window.confirm('이 글을 삭제하시겠습니까?')) {
-      return;
-    }
+  const handleSaveVisibility = async (settings: VisibilitySettings) => {
+    const role: ContentRole = 'VIEWER';
+    const nextPermissions =
+      settings.type === 'partial'
+        ? Array.from(
+            new Map(
+              settings.selectedPersonIds.map((userId) => [
+                userId,
+                {
+                  user_id: userId,
+                  role,
+                },
+              ]),
+            ).values(),
+          )
+        : [];
 
     try {
-      await deleteContentMutation.mutateAsync(story.id);
-      toast.success('게시글을 삭제했습니다.');
-      router.replace('/story');
-      router.refresh();
+      await Promise.all([
+        updateContentMutation.mutateAsync({
+          visibility: toContentVisibility(settings.type),
+        }),
+        syncPermissions(story.id, nextPermissions, currentPermissions),
+      ]);
+
+      toast.success('공개 설정을 반영했습니다.');
+      setIsVisibilityModalOpen(false);
     } catch {
-      toast.error('게시글 삭제에 실패했습니다.');
+      toast.error('공개 설정 저장에 실패했습니다.');
     }
   };
 
@@ -175,8 +289,8 @@ const StoryDetailPage = () => {
                   <User size={18} />
                 </S.Avatar>
                 <S.AuthorName>{story.author.nickname}</S.AuthorName>
-                <S.Role>{story.connection_name ?? '개인 기록'}</S.Role>
-                <S.Category>{typeLabelMap[story.type]}</S.Category>
+                <S.Category $tone={typeTag.tone}>{typeTag.label}</S.Category>
+                <S.Category $tone="gray">{storyVisibilityLabelMap[story.visibility]}</S.Category>
               </S.AuthorRow>
               <S.Date>{formatDate(story.created_at)}</S.Date>
             </S.AuthorSection>
@@ -200,14 +314,15 @@ const StoryDetailPage = () => {
                     <MoreVertical size={16} />
                   </S.IconButton>
                   {isActionMenuOpen ? (
-                    <S.ActionMenu>
-                      <S.ActionMenuItem type="button" onClick={handleEdit}>
-                        수정
-                      </S.ActionMenuItem>
-                      <S.ActionMenuItem type="button" $danger onClick={handleDelete}>
-                        삭제
-                      </S.ActionMenuItem>
-                    </S.ActionMenu>
+                    <S.VisibilityPill
+                      type="button"
+                      onClick={() => {
+                        setIsActionMenuOpen(false);
+                        setIsVisibilityModalOpen(true);
+                      }}
+                    >
+                      공개 설정
+                    </S.VisibilityPill>
                   ) : null}
                 </div>
               ) : (
@@ -243,6 +358,15 @@ const StoryDetailPage = () => {
           </S.VoiceBanner>
         </S.Card>
       </S.Inner>
+
+      <VisibilityModal
+        isOpen={isVisibilityModalOpen}
+        onClose={() => setIsVisibilityModalOpen(false)}
+        onSave={handleSaveVisibility}
+        initialSettings={visibilitySettings}
+        groups={groups}
+        people={people}
+      />
     </S.Page>
   );
 };

@@ -23,8 +23,9 @@ import {
   useToggleFavoriteMutation,
 } from '@/hooks/queries/story';
 import { stripMarkdownToText } from '@/lib/markdown';
-import type { ContentListItem, ContentType, ContentVisibility } from '@/types/content';
+import type { ContentListItem, ContentType } from '@/types/content';
 
+import { storyTypeMeta, storyVisibilityLabelMap } from './meta';
 import * as S from './story.style';
 import { writeOptions } from './writeOptions';
 
@@ -46,10 +47,10 @@ const filterOptions: Array<{ key: FilterKey; label: string }> = [
 ];
 
 const storyTypeFilterOptions: Array<{ key: ContentType | 'FAVORITE'; label: string }> = [
-  { key: 'RECORD', label: '기록 & 일기' },
-  { key: 'MESSAGE', label: '마음 나누기' },
+  { key: 'RECORD', label: '기록' },
+  { key: 'MESSAGE', label: '마음 전하기' },
   { key: 'CAPSULE', label: '타임캡슐' },
-  { key: 'NFT', label: '가치 증표 (NFT)' },
+  { key: 'NFT', label: '가치증표 (NFT)' },
   { key: 'FAVORITE', label: '즐겨찾기' },
 ];
 
@@ -67,23 +68,6 @@ const formatDate = (value: string) =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date(value));
-
-const typeLabelMap: Record<
-  ContentType,
-  { label: string; tone: 'violet' | 'pink' | 'blue' | 'coral' | 'gray' }
-> = {
-  RECORD: { label: '기록', tone: 'violet' },
-  MESSAGE: { label: '마음 나누기', tone: 'pink' },
-  CAPSULE: { label: '타임캡슐', tone: 'blue' },
-  NFT: { label: 'NFT', tone: 'coral' },
-};
-
-const visibilityLabelMap: Record<ContentVisibility, string> = {
-  PUBLIC: '전체공개',
-  PRIVATE: '비공개',
-  RELATIONSHIP: '모임공개',
-  SPECIFIC: '일부공개',
-};
 
 const getStoryExcerpt = (story: ContentListItem, bodyMd?: string | null) => {
   const previewText = stripMarkdownToText(bodyMd ?? '');
@@ -307,27 +291,19 @@ export default function StoryPage() {
           ) : null}
 
           {filteredStories.map((story) => {
-            const typeTag = typeLabelMap[story.type];
+            const typeTag = storyTypeMeta[story.type];
             const previewBody = previewDetailsById[story.id]?.body_md;
 
             return (
-              <S.StoryCard
-                key={story.id}
-                $hasThumbnail={Boolean(story.thumbnail_url)}
-                onClick={() => router.push(`/story/${story.id}`)}
-              >
+              <S.StoryCard key={story.id} onClick={() => router.push(`/story/${story.id}`)}>
                 <S.StoryMain>
                   <S.StoryMetaRow>
                     <S.AuthorRow>
                       <User size={17} color="#9ca3af" />
                       <S.AuthorName>{story.author.nickname}</S.AuthorName>
                       <S.Tag $tone={typeTag.tone}>{typeTag.label}</S.Tag>
-                      <S.Tag $tone="gray">{visibilityLabelMap[story.visibility]}</S.Tag>
+                      <S.Tag $tone="gray">{storyVisibilityLabelMap[story.visibility]}</S.Tag>
                     </S.AuthorRow>
-
-                    <S.DateRow>
-                      <span>{formatDate(story.created_at)}</span>
-                    </S.DateRow>
                   </S.StoryMetaRow>
 
                   <S.StoryTitle>{story.title}</S.StoryTitle>
@@ -340,27 +316,32 @@ export default function StoryPage() {
                 </S.StoryMain>
 
                 <S.StorySide>
-                  <S.StarButton
-                    type="button"
-                    $filled={story.is_favorited}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggleFavoriteMutation.mutate(story.id);
-                    }}
-                  >
-                    <Star size={18} fill={story.is_favorited ? 'currentColor' : 'none'} />
-                  </S.StarButton>
+                  <S.StorySideTop>
+                    <S.DateRow>
+                      <span>{formatDate(story.created_at)}</span>
+                    </S.DateRow>
+                    <S.StarButton
+                      type="button"
+                      $filled={story.is_favorited}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleFavoriteMutation.mutate(story.id);
+                      }}
+                    >
+                      <Star size={18} fill={story.is_favorited ? 'currentColor' : 'none'} />
+                    </S.StarButton>
+                  </S.StorySideTop>
 
-                  {story.thumbnail_url ? (
-                    <div>
+                  <S.ThumbnailSlot>
+                    {story.thumbnail_url ? (
                       <S.Thumbnail>
                         <S.ThumbnailImage src={story.thumbnail_url} alt={story.title} />
                         <S.ThumbnailBadge>
                           <Camera size={14} />
                         </S.ThumbnailBadge>
                       </S.Thumbnail>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </S.ThumbnailSlot>
                 </S.StorySide>
               </S.StoryCard>
             );

@@ -25,7 +25,7 @@ const VisibilityModalContent = ({
   );
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
+  const [showSearch, setShowSearch] = useState(initialSettings?.type === 'partial');
 
   const selectedPeople = useMemo(
     () => people.filter((person) => selectedPersonIds.has(person.id)),
@@ -33,8 +33,9 @@ const VisibilityModalContent = ({
   );
 
   const filteredPeople = useMemo(() => {
-    if (!searchQuery.trim()) return people;
-    return people.filter((person) => person.name.includes(searchQuery.trim()));
+    const keyword = searchQuery.trim();
+    if (!keyword) return people;
+    return people.filter((person) => person.name.includes(keyword));
   }, [people, searchQuery]);
 
   const handleTogglePerson = useCallback((personId: string) => {
@@ -86,7 +87,6 @@ const VisibilityModalContent = ({
       type: visibilityType,
       selectedPersonIds: Array.from(selectedPersonIds),
     });
-    onClose();
   };
 
   const handleOverlayClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -110,7 +110,7 @@ const VisibilityModalContent = ({
             $isSelected={visibilityType === 'public'}
             onClick={() => setVisibilityType('public')}
           >
-            전체 공개
+            전체공개
           </S.OptionButton>
           <S.OptionButton
             $isSelected={visibilityType === 'private'}
@@ -120,96 +120,97 @@ const VisibilityModalContent = ({
           </S.OptionButton>
           <S.OptionButton
             $isSelected={visibilityType === 'partial'}
-            onClick={() => setVisibilityType('partial')}
+            onClick={() => {
+              setVisibilityType('partial');
+              setShowSearch(true);
+            }}
           >
-            일부 공개
+            일부공개
           </S.OptionButton>
         </S.OptionRow>
 
-        {visibilityType === 'partial' && (
-          <S.PartialContent>
-            {selectedPeople.length > 0 && (
-              <>
-                <S.SectionLabel>선택된 대상</S.SectionLabel>
-                <S.TagList>
-                  {selectedPeople.map((person) => (
-                    <S.Tag key={person.id}>
-                      {person.name}
-                      <S.TagRemoveButton onClick={() => handleRemovePerson(person.id)}>
-                        <X size={12} />
-                      </S.TagRemoveButton>
-                    </S.Tag>
-                  ))}
-                </S.TagList>
-              </>
-            )}
+        <S.PartialContent>
+          <S.SectionLabel>현재 선택된 대상</S.SectionLabel>
+          {selectedPeople.length > 0 ? (
+            <S.TagList>
+              {selectedPeople.map((person) => (
+                <S.Tag key={person.id}>
+                  {person.name}
+                  <S.TagRemoveButton onClick={() => handleRemovePerson(person.id)}>
+                    <X size={12} />
+                  </S.TagRemoveButton>
+                </S.Tag>
+              ))}
+            </S.TagList>
+          ) : (
+            <S.EmptyMessage>아직 선택한 대상이 없습니다.</S.EmptyMessage>
+          )}
 
-            {!showSearch ? (
-              <S.AddButton onClick={() => setShowSearch(true)}>+ 대상 추가</S.AddButton>
-            ) : (
-              <>
-                {groups.length > 0 && (
-                  <>
-                    <S.SectionLabel>그룹으로 선택</S.SectionLabel>
-                    <S.GroupRow>
-                      {groups.map((group) => (
-                        <S.GroupChip
-                          key={group.id}
-                          $isSelected={selectedGroupIds.has(group.id)}
-                          onClick={() => handleToggleGroup(group)}
-                        >
-                          {group.name}
-                        </S.GroupChip>
-                      ))}
-                    </S.GroupRow>
-                  </>
+          {!showSearch ? (
+            <S.AddButton onClick={() => setShowSearch(true)}>+ 추가하기</S.AddButton>
+          ) : (
+            <>
+              {groups.length > 0 && (
+                <>
+                  <S.SectionLabel>그룹으로 선택</S.SectionLabel>
+                  <S.GroupRow>
+                    {groups.map((group) => (
+                      <S.GroupChip
+                        key={group.id}
+                        $isSelected={selectedGroupIds.has(group.id)}
+                        onClick={() => handleToggleGroup(group)}
+                      >
+                        {group.name}
+                      </S.GroupChip>
+                    ))}
+                  </S.GroupRow>
+                </>
+              )}
+
+              <S.SectionLabel>이름으로 검색</S.SectionLabel>
+              <S.SearchWrapper>
+                <S.SearchIconWrapper>
+                  <Search size={14} />
+                </S.SearchIconWrapper>
+                <S.SearchInput
+                  type="text"
+                  placeholder="이름 검색"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                />
+              </S.SearchWrapper>
+
+              <S.UserListContainer>
+                {filteredPeople.length > 0 ? (
+                  filteredPeople.map((person) => {
+                    const isSelected = selectedPersonIds.has(person.id);
+                    return (
+                      <S.UserRow
+                        key={person.id}
+                        $isSelected={isSelected}
+                        onClick={() => handleTogglePerson(person.id)}
+                      >
+                        <S.Checkbox $checked={isSelected}>
+                          {isSelected ? <Check size={14} /> : null}
+                        </S.Checkbox>
+                        <S.UserAvatar>
+                          <User size={16} />
+                        </S.UserAvatar>
+                        <S.UserName $isSelected={isSelected}>{person.name}</S.UserName>
+                      </S.UserRow>
+                    );
+                  })
+                ) : (
+                  <S.EmptyMessage>검색 결과가 없습니다.</S.EmptyMessage>
                 )}
-
-                <S.SectionLabel>이름으로 검색</S.SectionLabel>
-                <S.SearchWrapper>
-                  <S.SearchIconWrapper>
-                    <Search size={14} />
-                  </S.SearchIconWrapper>
-                  <S.SearchInput
-                    type="text"
-                    placeholder="이름 검색"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                  />
-                </S.SearchWrapper>
-
-                <S.UserListContainer>
-                  {filteredPeople.length > 0 ? (
-                    filteredPeople.map((person) => {
-                      const isSelected = selectedPersonIds.has(person.id);
-                      return (
-                        <S.UserRow
-                          key={person.id}
-                          $isSelected={isSelected}
-                          onClick={() => handleTogglePerson(person.id)}
-                        >
-                          <S.Checkbox $checked={isSelected}>
-                            {isSelected && <Check size={14} />}
-                          </S.Checkbox>
-                          <S.UserAvatar>
-                            <User size={16} />
-                          </S.UserAvatar>
-                          <S.UserName $isSelected={isSelected}>{person.name}</S.UserName>
-                        </S.UserRow>
-                      );
-                    })
-                  ) : (
-                    <S.EmptyMessage>검색 결과가 없습니다.</S.EmptyMessage>
-                  )}
-                </S.UserListContainer>
-              </>
-            )}
-          </S.PartialContent>
-        )}
+              </S.UserListContainer>
+            </>
+          )}
+        </S.PartialContent>
 
         <S.FooterButtons>
           <S.CancelButton onClick={onClose}>취소</S.CancelButton>
-          <S.SaveButton onClick={handleSave}>설정 저장</S.SaveButton>
+          <S.SaveButton onClick={handleSave}>변경 저장</S.SaveButton>
         </S.FooterButtons>
       </S.ModalContainer>
     </S.Overlay>

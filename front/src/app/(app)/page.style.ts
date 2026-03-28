@@ -249,6 +249,12 @@ export const WalletTitle = styled.div`
   font-weight: 800;
   color: #1e293b;
   margin-bottom: 0.4rem;
+  cursor: pointer;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #16a34a;
+  }
 `;
 
 export const WalletDate = styled.div`

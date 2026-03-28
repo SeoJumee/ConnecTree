@@ -43,6 +43,7 @@ import type {
   ContentRole,
   ContentType,
   ContentVisibility,
+  CreateContentPayload,
 } from '@/types/content';
 import { writeOptionMap, type WriteMode } from '../writeOptions';
 import * as S from './write.style';
@@ -69,6 +70,7 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp
 const IMAGE_FILE_ACCEPT = ALLOWED_IMAGE_TYPES.join(',');
 const MAX_IMAGE_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_UPLOAD_SIZE = 25 * 1024 * 1024;
+const todayDate = new Date().toISOString().slice(0, 10);
 
 const visibilityOptions: Array<{ key: VisibilityMode; label: string }> = [
   { key: 'all', label: '전체공개' },
@@ -323,7 +325,7 @@ const StoryWriteContent = () => {
   const [content, setContent] = useState('');
   const [memberQuery, setMemberQuery] = useState('');
   const [isMemberSearchOpen, setIsMemberSearchOpen] = useState(false);
-  const [releaseDate, setReleaseDate] = useState('2026-01-01');
+  const [releaseDate, setReleaseDate] = useState(todayDate);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [isImageDialogOpen, setIsImageDialogOpen] = useState(false);
@@ -382,6 +384,9 @@ const StoryWriteContent = () => {
     () => availableMembers.filter((member) => selectedMemberIds.includes(member.userId)),
     [availableMembers, selectedMemberIds],
   );
+  const originalReleaseDate = editingStory?.open_at?.slice(0, 10) ?? null;
+  const minimumReleaseDate =
+    originalReleaseDate && originalReleaseDate < todayDate ? originalReleaseDate : todayDate;
 
   const lineCount = Math.max(content.split('\n').length, 1);
   const lineNumbers = useMemo(
@@ -606,6 +611,16 @@ const StoryWriteContent = () => {
       return;
     }
 
+    if (isCapsuleMode && !releaseDate) {
+      toast.error('공개 날짜를 선택해 주세요.');
+      return;
+    }
+
+    if (isCapsuleMode && releaseDate < todayDate && releaseDate !== originalReleaseDate) {
+      toast.error('타임캡슐 공개 날짜는 오늘보다 이전으로 설정할 수 없습니다.');
+      return;
+    }
+
     const role: ContentRole = isMessageMode || isCapsuleMode ? 'RECEIVER' : 'VIEWER';
     const permissions =
       isMessageMode || isCapsuleMode || visibilityMode === 'partial'
@@ -646,22 +661,38 @@ const StoryWriteContent = () => {
     let failedStage: 'create' | 'upload' | 'finalize' = 'create';
 
     try {
+      const contentType = toContentType(selectedMode);
+      const nextVisibility = toVisibility(selectedMode, visibilityMode);
+      const nextOpenAt = isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null;
+      const createPayload: CreateContentPayload =
+        contentType === 'MESSAGE'
+          ? {
+              type: 'MESSAGE',
+              title: trimmedTitle,
+              body_md: content,
+              receiver_ids: selectedMemberIds,
+            }
+          : contentType === 'CAPSULE'
+            ? {
+                type: 'CAPSULE',
+                title: trimmedTitle,
+                body_md: content,
+                open_at: nextOpenAt,
+              }
+            : {
+                type: 'RECORD',
+                title: trimmedTitle,
+                body_md: content,
+                visibility: nextVisibility,
+                connection_id: visibilityMode === 'partial' ? effectiveConnectionId : null,
+              };
+
       const contentId =
         isEditMode && editContentId
           ? editContentId
           : String(
               (
-                await createContentMutation.mutateAsync({
-                  type: toContentType(selectedMode),
-                  title: trimmedTitle,
-                  body_md: '',
-                  visibility: toVisibility(selectedMode, visibilityMode),
-                  connection_id:
-                    !isMessageMode && !isCapsuleMode && visibilityMode === 'partial'
-                      ? effectiveConnectionId
-                      : null,
-                  open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
-                })
+                await createContentMutation.mutateAsync(createPayload)
               ).id,
             );
 
@@ -694,8 +725,8 @@ const StoryWriteContent = () => {
             contentService.update(contentId, {
               title: trimmedTitle,
               body_md: finalBody,
-              visibility: toVisibility(selectedMode, visibilityMode),
-              open_at: isCapsuleMode ? `${releaseDate}T00:00:00+09:00` : null,
+              visibility: nextVisibility,
+              open_at: nextOpenAt,
             }),
           2,
           900,
@@ -808,9 +839,11 @@ const StoryWriteContent = () => {
                 <S.CapsuleMetaLabel>공개 날짜</S.CapsuleMetaLabel>
                 <S.DateField>
                   <CalendarDays size={18} strokeWidth={2} />
+                  <S.DateFieldValue>{releaseDate}</S.DateFieldValue>
                   <S.DateInput
                     type="date"
                     value={releaseDate}
+                    min={minimumReleaseDate}
                     onChange={(event) => setReleaseDate(event.target.value)}
                     aria-label="공개 날짜"
                   />
