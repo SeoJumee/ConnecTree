@@ -2,6 +2,7 @@ import api from '@/api/instance';
 import type { ApiResponse } from '@/types/common';
 import type {
   ContentDetail,
+  ContentDetailResponse,
   ContentListResponse,
   ContentPermission,
   ContentReadLog,
@@ -13,13 +14,6 @@ import type {
   UpdateContentPayload,
   ValueTokenResponse,
 } from '@/types/content';
-
-type ContentDetailResponse = Partial<ContentDetail> & {
-  id: string;
-  type: ContentDetail['type'];
-  title: string;
-  author?: Partial<ContentDetail['author']> | null;
-};
 
 const toAbsoluteUrl = (value: string | null) => {
   if (!value) {

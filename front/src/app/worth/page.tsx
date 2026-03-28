@@ -6,6 +6,7 @@ import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 
 import WorthCard from '@/components/WorthCard/WorthCard';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useVaultListQuery } from '@/hooks/queries/vault';
 import { mapVaultToWorthAccount } from '@/types/vault';
 
@@ -17,6 +18,7 @@ const filterOptions = ['전체 상태', '진행 중', '종료'];
 
 const WorthPage = () => {
   const router = useRouter();
+  const { data: myProfile } = useMyProfileQuery();
   const { data: vaults = [], isLoading } = useVaultListQuery();
 
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -116,6 +118,12 @@ const WorthPage = () => {
               <WorthCard
                 key={account.id}
                 account={account}
+                isAdmin={Boolean(
+                  myProfile?.id &&
+                    vaults.find((vault) => vault.id === account.id)?.members?.some(
+                      (member) => member.user === myProfile.id && member.role === 'ADMIN',
+                    ),
+                )}
                 onClick={() => router.push(`/worth/${account.id}`)}
               />
             ))}

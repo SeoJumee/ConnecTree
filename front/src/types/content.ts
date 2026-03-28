@@ -15,9 +15,21 @@ export interface ContentMedia {
   sort_order: number;
 }
 
+export interface ContentMediaResponse {
+  id: string;
+  file_url: string;
+  sort_order: number;
+}
+
 export interface ContentPermission {
   user_id: string;
   nickname?: string;
+  role?: ContentRole;
+}
+
+export interface ContentPermissionResponse {
+  user_id: string;
+  nickname?: string | null;
   role?: ContentRole;
 }
 
@@ -44,6 +56,30 @@ export interface ContentDetail extends ContentListItem {
   permissions: ContentPermission[];
   voice_url: string | null;
   has_tts: boolean;
+}
+
+export interface ContentDetailResponse {
+  id: string;
+  type: ContentType;
+  title: string;
+  body_md: string | null;
+  cid: string | null;
+  status: ContentStatus;
+  visibility: ContentVisibility;
+  merkle_root: string | null;
+  onchain_sync_status: SyncStatus;
+  open_at: string | null;
+  author: {
+    id: string;
+    nickname: string;
+  } | null;
+  connection_name: string | null;
+  media: ContentMediaResponse[];
+  permissions: ContentPermissionResponse[];
+  voice_url: string | null;
+  has_tts: boolean;
+  is_favorited: boolean;
+  created_at: string;
 }
 
 export interface ContentListResponse {

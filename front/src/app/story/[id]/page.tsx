@@ -224,6 +224,7 @@ const StoryDetailPage = () => {
 
   const unreferencedMedia = story.media.filter((item) => !story.body_md?.includes(item.file_url));
   const isAuthor = profile?.id === story.author.id;
+  const isVisibilityEditable = story.type !== 'NFT';
   const typeTag = storyTypeMeta[story.type];
 
   const handlePlayVoice = async () => {
@@ -242,6 +243,12 @@ const StoryDetailPage = () => {
   };
 
   const handleSaveVisibility = async (settings: VisibilitySettings) => {
+    if (!isVisibilityEditable) {
+      setIsVisibilityModalOpen(false);
+      toast.info('가치 증표(NFT)는 공개 범위를 변경할 수 없습니다.');
+      return;
+    }
+
     const role: ContentRole = 'VIEWER';
     const nextPermissions =
       settings.type === 'partial'
@@ -304,7 +311,7 @@ const StoryDetailPage = () => {
               >
                 <Star size={16} fill={story.is_favorited ? 'currentColor' : 'none'} />
               </S.IconButton>
-              {isAuthor ? (
+              {isAuthor && isVisibilityEditable ? (
                 <div ref={actionMenuRef}>
                   <S.IconButton
                     type="button"
