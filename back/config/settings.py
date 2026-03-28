@@ -267,7 +267,7 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     if not MERKLE_CONTRACT_ADDRESS:
         MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
     if not NFT_CONTRACT_ADDRESS:
-        NFT_CONTRACT_ADDRESS = CONTRACTS.get('ConnecTreeNFT', '')
+        NFT_CONTRACT_ADDRESS = CONTRACTS.get('ConnectreeNFT', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None

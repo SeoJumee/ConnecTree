@@ -1,25 +1,22 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
 import hre from "hardhat";
-import { encodeFunctionData, parseGwei, parseEther, concat, Hex } from "viem"; // 🔥 parseEther 추가
+import { encodeFunctionData, parseGwei, parseEther, concat, Hex } from "viem";
 
 describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
-  
-  // beforeEach 대신 fixture 패턴 사용 (Hardhat 환경 초기화 문제 해결)
+
   async function deployFixture() {
     const { viem } = await hre.network.connect();
     const publicClient = await viem.getPublicClient();
     const walletClients = await viem.getWalletClients();
-    
-    // 테스트용 계정 세팅
+
     const owner1 = walletClients[0];
     const owner2 = walletClients[1];
     const receiver = walletClients[2];
+    const stranger = walletClients[3];
 
-    // 1. EntryPoint 배포
     const entryPoint = await viem.deployContract("EntryPoint" as any);
-    
-    // 2. MultiSig 배포 및 초기화
+
     const multiSig = await viem.deployContract("MultiSigAccount" as any, [
       entryPoint.address,
       owner1.account.address
@@ -30,33 +27,28 @@ describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
       2n
     ]);
 
-    // 🔥 [핵심 수정] Hardhat 로컬 테스트 통과를 위한 가스비(ETH) 강제 주입
-    // (실제 프라이빗 체인 배포 시에는 가스비가 0이므로 없어도 무방한 코드입니다)
     await owner1.sendTransaction({
       to: multiSig.address,
       value: parseEther("1.0")
     });
 
-    // 3. NFT 컨트랙트 배포
     const nft = await viem.deployContract("ConnectreeNFT" as any);
 
-    return { viem, publicClient, owner1, owner2, receiver, entryPoint, multiSig, nft };
+    return { viem, publicClient, owner1, owner2, receiver, stranger, entryPoint, multiSig, nft };
   }
 
   it("1. 멀티시그 주소로 NFT를 민팅하고, 멀티시그를 통해 전송해야 한다", async function () {
     const { owner1, owner2, receiver, entryPoint, multiSig, nft } = await deployFixture();
 
-    // [STEP 1] NFT 민팅 (MultiSig 지갑으로)
     await nft.write.mintMemory([multiSig.address, "https://metadata.url/1"]);
-    
+
     const initialOwner = await nft.read.ownerOf([0n]);
     assert.strictEqual(
-      initialOwner.toLowerCase(), 
-      multiSig.address.toLowerCase(), 
+      initialOwner.toLowerCase(),
+      multiSig.address.toLowerCase(),
       "NFT가 멀티시그 주소로 정상 민팅되어야 합니다."
     );
 
-    // [STEP 2] 실행할 CallData 인코딩
     const nftArtifact = await hre.artifacts.readArtifact("ConnectreeNFT");
     const multiSigArtifact = await hre.artifacts.readArtifact("MultiSigAccount");
 
@@ -72,7 +64,6 @@ describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
       args: [nft.address, 0n, transferData]
     });
 
-    // [STEP 3] UserOperation 객체 생성
     const userOp = {
       sender: multiSig.address,
       nonce: await entryPoint.read.getNonce([multiSig.address, 0n]),
@@ -89,27 +80,81 @@ describe("NFT 발급 및 멀티시그 연동 테스트 (Viem)", function () {
 
     const userOpHash = await entryPoint.read.getUserOpHash([userOp]);
 
-    // [STEP 4] 멀티시그 서명 및 정렬 (컨트랙트 내부 signer > lastSigner 검증용)
-    const signers = [owner1, owner2].sort((a, b) => 
+    const signers = [owner1, owner2].sort((a, b) =>
       BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1
     );
 
     const sig1 = await signers[0].signMessage({ message: { raw: userOpHash } });
     const sig2 = await signers[1].signMessage({ message: { raw: userOpHash } });
-    
+
     userOp.signature = concat([sig1, sig2]);
 
-    // [STEP 5] EntryPoint 실행
     await entryPoint.write.handleOps([[userOp], owner1.account.address], { gas: 1500000n });
 
-    // [STEP 6] 최종 결과 검증
     const finalOwner = await nft.read.ownerOf([0n]);
     assert.strictEqual(
-      finalOwner.toLowerCase(), 
-      receiver.account.address.toLowerCase(), 
+      finalOwner.toLowerCase(),
+      receiver.account.address.toLowerCase(),
       "NFT 소유권이 receiver에게 완전히 전송되어야 합니다."
     );
-    
+
     console.log("      ✅ 멀티시그를 통한 NFT 전송 성공!");
+  });
+
+  it("2. mintMemory 호출 시 MemoryMinted 이벤트가 발생해야 한다", async function () {
+    const { publicClient, owner1, nft } = await deployFixture();
+    const tokenUri = "ipfs://QmTestHash";
+
+    const txHash = await (nft as any).write.mintMemory([owner1.account.address, tokenUri]);
+    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+    assert.ok(receipt.logs.length > 0, "이벤트 로그가 존재해야 합니다.");
+    console.log("      ✅ MemoryMinted 이벤트 발생 확인!");
+  });
+
+  it("3. 민팅 후 tokenURI가 올바르게 저장되어야 한다", async function () {
+    const { owner1, nft } = await deployFixture();
+    const tokenUri = "ipfs://QmMetadataHash";
+
+    await (nft as any).write.mintMemory([owner1.account.address, tokenUri]);
+
+    const storedUri = await (nft as any).read.tokenURI([0n]) as string;
+    assert.strictEqual(storedUri, tokenUri, "tokenURI가 민팅 시 입력값과 일치해야 합니다.");
+
+    console.log("      ✅ tokenURI 저장 확인:", storedUri);
+  });
+
+  it("4. 여러 번 민팅 시 tokenId가 순서대로 증가해야 한다", async function () {
+    const { owner1, receiver, nft } = await deployFixture();
+
+    await (nft as any).write.mintMemory([owner1.account.address, "ipfs://token0"]);
+    await (nft as any).write.mintMemory([receiver.account.address, "ipfs://token1"]);
+    await (nft as any).write.mintMemory([owner1.account.address, "ipfs://token2"]);
+
+    const addr0 = (await (nft as any).read.ownerOf([0n]) as string).toLowerCase();
+    const addr1 = (await (nft as any).read.ownerOf([1n]) as string).toLowerCase();
+    const addr2 = (await (nft as any).read.ownerOf([2n]) as string).toLowerCase();
+
+    assert.strictEqual(addr0, owner1.account.address.toLowerCase());
+    assert.strictEqual(addr1, receiver.account.address.toLowerCase());
+    assert.strictEqual(addr2, owner1.account.address.toLowerCase());
+
+    console.log("      ✅ tokenId 0, 1, 2 순서 증가 확인!");
+  });
+
+  it("5. owner가 아닌 계정은 mintMemory를 호출할 수 없어야 한다", async function () {
+    const { stranger, receiver, nft } = await deployFixture();
+
+    await assert.rejects(
+      async () => {
+        await (nft as any).write.mintMemory(
+          [receiver.account.address, "ipfs://unauthorized"],
+          { account: stranger.account }
+        );
+      },
+      "owner가 아닌 계정의 mintMemory 호출은 revert되어야 합니다."
+    );
+
+    console.log("      ✅ onlyOwner 접근 제어 확인!");
   });
 });

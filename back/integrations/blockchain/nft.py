@@ -1,5 +1,5 @@
 """
-ConnecTreeNFT 온체인 민팅
+ConnectreeNFT 온체인 민팅
 - NFT_CONTRACT_ADDRESS 또는 RELAYER_PRIVATE_KEY 미설정 시 NFTMintError raise
 """
 import json
@@ -21,7 +21,7 @@ def _load_abi() -> list:
     artifact_path = (
         Path(settings.BASE_DIR).parent
         / "blockchain" / "artifacts" / "contracts"
-        / "ConnecTreeNFT.sol" / "ConnecTreeNFT.json"
+        / "ConnectreeNFT.sol" / "ConnectreeNFT.json"
     )
     with open(artifact_path) as f:
         return json.load(f)["abi"]
@@ -29,7 +29,7 @@ def _load_abi() -> list:
 
 def mint_nft(*, to_address: str, token_uri: str) -> dict:
     """
-    ConnecTreeNFT.mint(to, tokenURI) 온체인 호출.
+    ConnectreeNFT.mintMemory(to, uri) 온체인 호출.
 
     Returns:
         {"token_id": str, "tx_hash": str, "contract_address": str}
@@ -53,7 +53,7 @@ def mint_nft(*, to_address: str, token_uri: str) -> dict:
     )
     account = w3.eth.account.from_key(private_key)
 
-    tx = contract.functions.mint(
+    tx = contract.functions.mintMemory(
         w3.to_checksum_address(to_address),
         token_uri,
     ).build_transaction({
@@ -64,13 +64,12 @@ def mint_nft(*, to_address: str, token_uri: str) -> dict:
     })
     signed = account.sign_transaction(tx)
     tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
-    receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
+    w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
 
-    # NFTMinted 이벤트에서 tokenId 파싱
-    logs = contract.events.NFTMinted().process_receipt(receipt)
-    token_id = str(logs[0]["args"]["tokenId"]) if logs else ""
+    # mintMemory는 반환값/이벤트 없으므로 tokenId 파싱 불가 → tx_hash로 대체
+    token_id = tx_hash.hex()
 
-    logger.info("NFT 민팅 완료: tokenId=%s tx=%s", token_id, tx_hash.hex())
+    logger.info("NFT 민팅 완료: tx=%s", tx_hash.hex())
     return {
         "token_id": token_id,
         "tx_hash": tx_hash.hex(),
