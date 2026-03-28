@@ -131,7 +131,7 @@ class VaultDetailView(APIView):
         try:
             # member = get_object_or_404(User, id=member_id)
             vault = services.delete_vault_member_service(
-                vault_id=vault_id, user=request.user, member=member
+                vault_id=vault_id, user=request.user, member=member_id
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data, 
@@ -139,6 +139,18 @@ class VaultDetailView(APIView):
             )
         except Exception as e:
             return _error(str(e))
+
+class VaultFilteredListView(APIView):
+    def get(self, request):
+        user = request.user
+        connection_id = request.query_params.get('connection_id')
+        sort_param = request.query_params.get('sort', 'newest')
+        
+        is_reverse = True if sort_param == 'newest' else False
+        ordered_vaults = selectors.get_vault_sort(user=user, reverse=is_reverse, connection_id=connection_id)
+  
+        serializer = serializer.VaultSerializer(ordered_vaults, many=True)
+        return _success(data=serializer.data, message="필터가 적용되었습니다.", status=status.HTTP_200_OK)
 
 class TransactionProposeView(APIView):
     permission_classes = [permissions.IsAuthenticated]

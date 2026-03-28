@@ -1,7 +1,4 @@
-from datetime import timedelta
-
 from django.db.models import Q, QuerySet
-from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from .models import Content, ContentPermission, ContentReadLog, ContentStatus, ContentType, ContentVisibility
@@ -27,9 +24,8 @@ def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
 
     qs = (
         Content.objects.filter(
+            Q(author=user) |
             Q(visibility=ContentVisibility.PUBLIC, author_id__in=connected_user_ids) |
-            Q(visibility=ContentVisibility.PUBLIC, author=user) |
-            Q(visibility=ContentVisibility.PRIVATE, author=user) |
             Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
             Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids)
         )
@@ -63,6 +59,11 @@ def get_accessible_contents(*, user, filters: dict | None = None) -> QuerySet:
             .values_list("content_id", flat=True)
         )
         qs = qs.filter(id__in=favorited_ids)
+    # 캡슐 공개 여부 필터: is_opened=true → 공개된 캡슐, is_opened=false → 미공개 캡슐
+    if filters.get("is_opened") in ("true", "1"):
+        qs = qs.filter(type=ContentType.CAPSULE, status=ContentStatus.ACTIVE)
+    elif filters.get("is_opened") in ("false", "0"):
+        qs = qs.filter(type=ContentType.CAPSULE, status=ContentStatus.LOCKED)
 
     sort = filters.get("sort", "-created_at")
     if sort not in {"created_at", "-created_at", "title", "-title"}:
@@ -103,35 +104,37 @@ def get_content_or_403(*, user, content_id) -> Content:
         if content.connection_id not in user_connection_ids:
             raise PermissionDenied("접근 권한이 없습니다.")
     elif content.visibility == ContentVisibility.SPECIFIC:
-        if not has_permission:
+        if content.author_id != user.id and not has_permission:
             raise PermissionDenied("접근 권한이 없습니다.")
 
     return content
 
 
-def get_upcoming_capsules(*, user, days: int = 30) -> QuerySet:
-    """N일 이내 공개 예정 LOCKED 타임캡슐 목록."""
-    now = timezone.now()
-    deadline = now + timedelta(days=days)
-    permitted_ids = ContentPermission.objects.filter(user=user).values_list("content_id", flat=True)
-    user_connection_ids = user.connections.values_list("id", flat=True)
-    from connections.models import ConnectionMember
-    connected_user_ids = (
-        ConnectionMember.objects.filter(connection_id__in=user_connection_ids)
-        .values_list("user_id", flat=True)
+def get_filter_options(*, user) -> dict:
+    """필터 UI에 필요한 옵션 목록 반환."""
+    from connections.models import Connection, ConnectionMember
+
+    # 유저가 속한 모임 목록
+    connection_ids = ConnectionMember.objects.filter(user=user).values_list("connection_id", flat=True)
+    connections = (
+        Connection.objects.filter(id__in=connection_ids)
+        .values("id", "name")
+        .order_by("name")
     )
-    return (
-        Content.objects.filter(
-            Q(visibility=ContentVisibility.PUBLIC, author_id__in=connected_user_ids) |
-            Q(visibility=ContentVisibility.PUBLIC, author=user) |
-            Q(visibility=ContentVisibility.PRIVATE, author=user) |
-            Q(visibility=ContentVisibility.RELATIONSHIP, connection_id__in=user_connection_ids) |
-            Q(visibility=ContentVisibility.SPECIFIC, id__in=permitted_ids),
-            type=ContentType.CAPSULE,
-            status=ContentStatus.LOCKED,
-            open_at__gte=now,
-            open_at__lte=deadline,
-        )
-        .select_related("author")
-        .order_by("open_at")
-    )
+
+    return {
+        "types": [
+            {"value": c[0], "label": c[1]}
+            for c in ContentType.choices
+        ],
+        "sort_options": [
+            {"value": "-created_at", "label": "최신순"},
+            {"value": "created_at", "label": "오래된순"},
+        ],
+        "connections": [
+            {"id": str(c["id"]), "name": c["name"]}
+            for c in connections
+        ],
+    }
+
+
