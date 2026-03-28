@@ -19,7 +19,6 @@ from .serializers import (
     NFTMintSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
-    ValueTokenSerializer,
 )
 
 
@@ -147,13 +146,6 @@ class ContentViewSet(viewsets.ViewSet):
             status.HTTP_201_CREATED,
         )
 
-    @action(detail=True, methods=["post"], url_path="nft")
-    def nft(self, request, pk=None):
-        content = selectors.get_content_or_403(user=request.user, content_id=pk)
-        self._check_owner(request.user, content)
-        token = services.request_nft_mint(content=content, user=request.user)
-        return _success(ValueTokenSerializer(token).data, "NFT 발행 요청 완료", status.HTTP_201_CREATED)
-
     @action(detail=True, methods=["post"], url_path="favorite")
     def favorite(self, request, pk=None):
         content = selectors.get_content_or_403(user=request.user, content_id=pk)
@@ -250,9 +242,10 @@ class NFTMintView(APIView):
                 image_url=data["image_url"],
                 description=data["description"],
             )
+            msg = "NFT 발급 완료" if result["status"] == "MINTED" else "NFT 저장 완료 (온체인 민팅 실패)"
             return _success(
                 NFTMintResultSerializer(result).data,
-                "NFT 발급 완료",
+                msg,
                 status.HTTP_201_CREATED,
             )
         except Exception as e:

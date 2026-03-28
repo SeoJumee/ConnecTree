@@ -34,7 +34,9 @@ class VaultListView(APIView):
 
         try:
             connection = get_object_or_404(Connection, id=data['connection_id'])
-            member_users = User.objects.filter(id__in=data['member_ids'])
+            member_ids = set(str(uid) for uid in data['member_ids'])
+            member_ids.add(str(request.user.id))
+            member_users = User.objects.filter(id__in=member_ids)
             vault = services.create_vault_service(
                 creator_user=request.user,
                 connection=connection,
