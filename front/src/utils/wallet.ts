@@ -21,18 +21,13 @@ export const VAULT_THEME = {
   },
 } as const;
 
-export const formatCurrency = (amount: number): string => {
-  return `\u20A9 ${amount.toLocaleString()}`;
-};
+export const formatCurrency = (amount: number): string => `₩ ${amount.toLocaleString('ko-KR')}`;
 
-export const formatDotDate = (date: string): string => {
-  return date.replace(/-/g, '.');
-};
+export const formatDotDate = (date: string): string => date.replace(/-/g, '.');
 
 export const getDDay = (startDate: string): string => {
   const start = new Date(startDate);
   const today = new Date();
-
   const diffTime = today.getTime() - start.getTime();
   const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
 
@@ -43,14 +38,14 @@ export const canIssueNft = (
   type: VaultType,
   status: VaultStatus,
   progressRate: number,
-): boolean => {
-  return type !== 'FREE' && status === 'ACTIVE' && progressRate >= 100;
-};
+  nftIssued = false,
+): boolean => type !== 'FREE' && status === 'ACTIVE' && progressRate >= 100 && !nftIssued;
 
 export const getVaultStatusBadge = (
   type: VaultType,
   status: VaultStatus,
   progressRate: number,
+  nftIssued = false,
 ) => {
   if (status === 'CLOSED') {
     return {
@@ -59,7 +54,14 @@ export const getVaultStatusBadge = (
     };
   }
 
-  if (canIssueNft(type, status, progressRate)) {
+  if (nftIssued) {
+    return {
+      label: 'NFT 발급 완료',
+      color: '#64748B',
+    };
+  }
+
+  if (canIssueNft(type, status, progressRate, nftIssued)) {
     return {
       label: 'NFT 발급 가능',
       color: '#C2410C',
@@ -71,21 +73,20 @@ export const getVaultStatusBadge = (
 
 export const shouldShowProgressBar = (type: VaultType) => type !== 'FREE';
 
-export const getVaultProgressMeta = (account: Pick<
-  WorthAccount,
-  'type' | 'progressRate' | 'goalAmount' | 'targetDate' | 'startDate'
->) => {
+export const getVaultProgressMeta = (
+  account: Pick<WorthAccount, 'type' | 'progressRate' | 'goalAmount' | 'targetDate' | 'startDate'>,
+) => {
   if (account.type === 'FREE') {
     return {
       left: getDDay(account.startDate),
-      right: `시작일: ${formatDotDate(account.startDate)}.`,
+      right: `시작일 ${formatDotDate(account.startDate)}.`,
     };
   }
 
   if (account.type === 'DATE') {
     return {
       left: `${Math.round(account.progressRate)}% 달성`,
-      right: account.targetDate ? `목표일: ${formatDotDate(account.targetDate)}.` : '',
+      right: account.targetDate ? `목표일 ${formatDotDate(account.targetDate)}.` : '',
     };
   }
 

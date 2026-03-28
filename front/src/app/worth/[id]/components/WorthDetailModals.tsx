@@ -51,16 +51,14 @@ export const WalletSettingsModal = ({
           </S.ModalCloseButton>
         </S.ModalHeader>
 
-        <S.ModalDescription>
-          아직 설정 API와 연결되지 않아 화면에서만 값이 변경됩니다.
-        </S.ModalDescription>
+        <S.ModalDescription>금고 이름과 최소 승인 수를 변경할 수 있습니다.</S.ModalDescription>
 
         <S.FormField>
           <S.FieldLabel>이름</S.FieldLabel>
           <S.FieldInput
             value={walletName}
             onChange={(event) => onWalletNameChange(event.target.value)}
-            placeholder="금고 이름을 입력해주세요"
+            placeholder="금고 이름을 입력해 주세요"
           />
         </S.FormField>
 
@@ -70,7 +68,7 @@ export const WalletSettingsModal = ({
             value={walletThreshold}
             onChange={(event) => onWalletThresholdChange(event.target.value)}
             inputMode="numeric"
-            placeholder="최소 승인 수를 입력해주세요"
+            placeholder="최소 승인 수를 입력해 주세요"
           />
         </S.FormField>
 
@@ -120,7 +118,7 @@ export const MemberInviteModal = ({
     <S.ModalOverlay onClick={onClose}>
       <S.ModalCard onClick={(event) => event.stopPropagation()}>
         <S.ModalHeader>
-          <S.ModalTitle>멤버 수정</S.ModalTitle>
+          <S.ModalTitle>멤버 설정</S.ModalTitle>
           <S.ModalCloseButton type="button" onClick={onClose}>
             <X size={18} />
           </S.ModalCloseButton>
@@ -128,7 +126,7 @@ export const MemberInviteModal = ({
 
         <S.GroupHint>
           <S.GroupHintTag>{connectionName}</S.GroupHintTag>
-          그룹 멤버만 추가/삭제할 수 있어요.
+          그룹 멤버를 추가하거나 제거할 수 있어요.
         </S.GroupHint>
 
         <S.InviteSearchBox>
@@ -136,7 +134,7 @@ export const MemberInviteModal = ({
           <input
             value={memberQuery}
             onChange={(event) => onMemberQueryChange(event.target.value)}
-            placeholder="멤버를 검색해보세요"
+            placeholder="멤버를 검색해 보세요"
           />
         </S.InviteSearchBox>
 
@@ -190,7 +188,7 @@ export const MemberInviteModal = ({
             취소
           </S.SecondaryButton>
           <S.PrimaryButton type="button" onClick={onApply}>
-            수정하기
+            적용하기
           </S.PrimaryButton>
         </S.ModalActions>
       </S.ModalCard>
@@ -202,9 +200,14 @@ interface NftIssueModalProps {
   step: NftModalStep;
   walletName: string;
   connectionName: string;
+  nftTitle: string;
   nftDescription: string;
   nftImageName: string;
   nftImagePreview: string;
+  nftTokenId: string | null;
+  nftIssuedAt: string | null;
+  achievedAmountText: string;
+  issueDateText: string;
   completedMemberCount: number;
   onClose: () => void;
   onCreate: () => void | Promise<void>;
@@ -217,9 +220,14 @@ export const NftIssueModal = ({
   step,
   walletName,
   connectionName,
+  nftTitle,
   nftDescription,
   nftImageName,
   nftImagePreview,
+  nftTokenId,
+  nftIssuedAt,
+  achievedAmountText,
+  issueDateText,
   completedMemberCount,
   onClose,
   onCreate,
@@ -243,11 +251,9 @@ export const NftIssueModal = ({
           </S.ModalHeader>
 
           <S.NftModalLead>
-            목표를 성공적으로 달성한 것을 축하합니다.
+            목표를 성공적으로 달성한 순간을 NFT로 기록해 보세요.
             <br />
-            사진과 설명을 추가하여 멤버들의 추억을 완성해 주세요.
-            <br />
-            생성된 가치 증표는 참여한 그룹원 모두에게 영구적으로 배포됩니다.
+            업로드한 사진과 설명을 바탕으로 AI가 이미지, 제목, 설명을 생성한 뒤 민팅합니다.
           </S.NftModalLead>
 
           <S.NftInfoPanel>
@@ -260,19 +266,19 @@ export const NftIssueModal = ({
               <S.NftInfoValue>{connectionName}</S.NftInfoValue>
             </div>
             <div>
-              <S.NftInfoLabel>달성 기록</S.NftInfoLabel>
-              <S.NftInfoValue>₩1,000,000</S.NftInfoValue>
+              <S.NftInfoLabel>달성 금액</S.NftInfoLabel>
+              <S.NftInfoValue>{achievedAmountText}</S.NftInfoValue>
             </div>
             <div>
               <S.NftInfoLabel>발급 일자</S.NftInfoLabel>
-              <S.NftInfoValue>2026.03.10.</S.NftInfoValue>
+              <S.NftInfoValue>{issueDateText}</S.NftInfoValue>
             </div>
           </S.NftInfoPanel>
 
           <S.FormField>
             <S.FieldLabel>사진 등록 *</S.FieldLabel>
             <S.UploadField>
-              <input type="file" accept="image/png,image/jpeg" onChange={onImageChange} />
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onImageChange} />
               {nftImagePreview ? (
                 <S.UploadPreview>
                   <Image
@@ -296,7 +302,7 @@ export const NftIssueModal = ({
                     <UploadCloud size={22} />
                   </S.UploadIcon>
                   <strong>클릭해서 사진 업로드</strong>
-                  <span>JPG, PNG (최대 5MB)</span>
+                  <span>JPG, PNG, WEBP</span>
                 </S.UploadPlaceholder>
               )}
             </S.UploadField>
@@ -307,7 +313,7 @@ export const NftIssueModal = ({
             <S.FieldTextarea
               value={nftDescription}
               onChange={(event) => onDescriptionChange(event.target.value)}
-              placeholder="함께 달성한 목표에 대한 소감이나 추억을 작성해 주세요"
+              placeholder="이 순간의 의미나 추억을 적어 주세요. 입력한 내용은 AI 생성의 참고 설명으로 사용됩니다."
             />
           </S.FormField>
 
@@ -335,7 +341,7 @@ export const NftIssueModal = ({
             <S.GeneratingOrb>
               <Sparkles size={42} />
             </S.GeneratingOrb>
-            <S.NftStatusTitle>가치 증표(NFT)를 생성하고 있습니다.</S.NftStatusTitle>
+            <S.NftStatusTitle>AI 생성과 민팅을 진행하고 있습니다.</S.NftStatusTitle>
           </S.NftStatusBody>
         </S.NftStatusCard>
       </S.ModalOverlay>
@@ -357,9 +363,9 @@ export const NftIssueModal = ({
           </S.SuccessOrb>
           <S.NftSuccessTitle>발급이 완료되었어요</S.NftSuccessTitle>
           <S.NftSuccessDescription>
-            {completedMemberCount}명의 멤버에게 모두 배포되었어요.
+            {completedMemberCount}명의 멤버가 함께 NFT를 확인할 수 있어요.
             <br />
-            우리의 이야기에서 증표를 확인해 보세요.
+            아래 카드에서 AI가 생성한 결과를 미리 볼 수 있습니다.
           </S.NftSuccessDescription>
 
           <S.NftPreviewCard>
@@ -383,14 +389,14 @@ export const NftIssueModal = ({
                   <ImageIcon size={28} />
                 </S.NftPreviewFallback>
               )}
-              <S.NftTokenChip>#4829</S.NftTokenChip>
+              <S.NftTokenChip>{nftTokenId ? `#${nftTokenId}` : 'Minted'}</S.NftTokenChip>
             </S.NftPreviewImage>
             <S.NftPreviewBody>
-              <S.NftPreviewTitle>{walletName}</S.NftPreviewTitle>
+              <S.NftPreviewTitle>{nftTitle || walletName}</S.NftPreviewTitle>
               <S.NftPreviewText>{nftDescription}</S.NftPreviewText>
               <S.NftPreviewMeta>
-                <span>₩1,000,000 달성</span>
-                <span>2026.03.11</span>
+                <span>{achievedAmountText}</span>
+                <span>{nftIssuedAt ?? issueDateText}</span>
               </S.NftPreviewMeta>
             </S.NftPreviewBody>
           </S.NftPreviewCard>
@@ -448,12 +454,12 @@ export const TerminateVaultModal = ({
         </S.ModalHeader>
 
         <S.TerminateDescription>
-          중도 해지를 위해서는 구성원 과반수(50%)의 동의가 필요합니다.
+          중도 해지를 위해서는 구성원 과반수의 동의가 필요합니다.
         </S.TerminateDescription>
 
         <S.TerminateVotePanel>
           <S.TerminateVoteHeader>
-            <span>현재 찬성 투표율</span>
+            <span>현재 찬성 투표</span>
             <strong>
               {voteCount} / {totalCount}명
             </strong>
@@ -474,7 +480,7 @@ export const TerminateVaultModal = ({
           </S.TerminateGhostButton>
           {isAdmin ? (
             <S.TerminatePrimaryButton type="button" onClick={onProceed} disabled={!canProceed}>
-              해지 진행
+              해지하기
             </S.TerminatePrimaryButton>
           ) : null}
         </S.TerminateActionRow>
@@ -518,9 +524,9 @@ export const TerminateConfirmModal = ({
 
         <S.TerminateConfirmHeading>정말 해지를 진행하시겠습니까?</S.TerminateConfirmHeading>
         <S.TerminateConfirmText>
-          현재 금고의 자산 <strong>{balanceText}</strong>이
+          현재 금고 자산 <strong>{balanceText}</strong>은
           <br />
-          {ownerName}님의 지갑으로 출금되며 금고 복구가 불가합니다.
+          {ownerName}님의 지갑으로 출금되며 금고 복구가 불가능합니다.
         </S.TerminateConfirmText>
 
         <S.TerminateActionRow>
@@ -572,8 +578,8 @@ export const DelegateAdminModal = ({
         </S.ModalHeader>
 
         <S.TerminateDescription>
-          금고를 나가기 전에{' '}
-          <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>해야 합니다.
+          금고를 나가기 전에 <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>
+          해야 합니다.
         </S.TerminateDescription>
 
         <S.DelegateSearchBox>
@@ -614,7 +620,7 @@ export const DelegateAdminModal = ({
             취소
           </S.TerminateGhostButton>
           <S.TerminatePrimaryButton type="button" onClick={onNext} disabled={!selectedMemberId}>
-            권한 위임 및 다음
+            권한 위임 후 다음
           </S.TerminatePrimaryButton>
         </S.TerminateActionRow>
       </S.DelegateModalCard>
@@ -651,16 +657,16 @@ export const LeaveVaultModal = ({ isOpen, isAdmin, onClose, onConfirm }: LeaveVa
           금고에서 나가시겠습니까?
         </S.TerminateConfirmHeading>
         <S.TerminateConfirmText style={{ fontSize: '0.95rem' }}>
-          한번 나간 금고는 다시 초대받기 전까지
+          한번 나가면 금고에 다시 초대받기 전까지
           <br />
           활동 내역을 확인할 수 없습니다.
         </S.TerminateConfirmText>
 
         <S.LeaveWarningBox>
-          <strong>납입 금액 반환 불가 안내</strong>
+          <strong>입금 금액 반환 불가 안내</strong>
           <p>
-            계좌를 나갈 경우, 지금까지 납입한 모든 금액은 반환되지 않으며 금고 자산으로 귀속됩니다.
-            이 점에 동의하시나요?
+            계좌를 나갈 경우, 지금까지 입금한 모든 금액은 반환되지 않으며 금고 자산으로
+            그대로 남습니다. 이에 동의하시겠어요?
           </p>
         </S.LeaveWarningBox>
 

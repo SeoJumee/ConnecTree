@@ -36,6 +36,7 @@ export interface VaultResponse {
   status: VaultStatus;
   progressRate: number;
   participantCount: number;
+  nftIssued?: boolean;
   vaultType?: string | null;
   threshold: number;
   vault_address?: string;
@@ -78,6 +79,7 @@ export interface WorthAccount {
   title: string;
   balance: number;
   progressRate: number;
+  nftIssued: boolean;
   goalAmount?: number;
   targetDate?: string;
   startDate: string;
@@ -118,6 +120,7 @@ export const mapVaultToWorthAccount = (vault: VaultResponse | VaultDetailRespons
   title: vault.title,
   balance: Number(vault.balance ?? 0),
   progressRate: Number(vault.progressRate ?? 0),
+  nftIssued: Boolean(vault.nftIssued),
   goalAmount: vault.goalAmount ? Number(vault.goalAmount) : undefined,
   targetDate: vault.targetDate ?? undefined,
   startDate: vault.startDate,

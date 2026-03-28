@@ -324,15 +324,6 @@ const ProfilePage = () => {
                 <S.BalanceLabel>현재 잔액</S.BalanceLabel>
                 <S.BalanceAmount>{formatCurrency(account.balance)}</S.BalanceAmount>
               </S.BalanceCard>
-
-              <S.AccountButtons>
-                <S.DepositButton type="button">
-                  <ArrowDownLeft size={16} /> 입금
-                </S.DepositButton>
-                <S.WithdrawButton type="button">
-                  <ArrowUpRight size={16} /> 출금
-                </S.WithdrawButton>
-              </S.AccountButtons>
             </S.Card>
           </S.LeftColumn>
 
@@ -404,7 +395,7 @@ const ProfilePage = () => {
                 {monthlyReport?.highlight_content ? (
                   <S.HighlightContent>
                     <S.HighlightTitle>지난 달이 가장 빛나는 순간</S.HighlightTitle>
-                    <S.HighlightDesc>"{monthlyReport.highlight_content.preview}"</S.HighlightDesc>
+                    <S.HighlightDesc>{`"${monthlyReport.highlight_content.preview}"`}</S.HighlightDesc>
                     <S.HighlightActionButton
                       type="button"
                       onClick={() => router.push(`/story/${monthlyReport.highlight_content?.id}`)}
