@@ -30,6 +30,7 @@ export interface ContentListItem {
   status: ContentStatus;
   connection_name: string | null;
   is_favorited: boolean;
+  thumbnail_url?: string | null;
   created_at: string;
 }
 
@@ -54,9 +55,10 @@ export interface CreateContentPayload {
   type: ContentType;
   title: string;
   body_md: string;
-  visibility: ContentVisibility;
+  visibility?: ContentVisibility;
   connection_id?: string | null;
   open_at?: string | null;
+  receiver_ids?: string[];
   permissions?: Array<{
     user_id: string;
     role: ContentRole;

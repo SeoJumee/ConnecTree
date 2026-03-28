@@ -1,6 +1,12 @@
 import api from '@/api/instance';
 import type { ApiResponse } from '@/types/common';
-import type { VaultCreatePayload, VaultResponse, VaultTransactionResponse } from '@/types/vault';
+import type {
+  VaultCreatePayload,
+  VaultDetailResponse,
+  VaultResponse,
+  VaultStatusUpdatePayload,
+  VaultTransactionResponse,
+} from '@/types/vault';
 
 const validateVaultCreatePayload = (payload: VaultCreatePayload) => {
   const hasTargetDate = Boolean(payload.target_date);
@@ -29,7 +35,7 @@ export const vaultService = {
   },
 
   async getById(vaultId: string) {
-    const { data } = await api.get<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`);
+    const { data } = await api.get<ApiResponse<VaultDetailResponse>>(`/vaults/${vaultId}/`);
 
     if (!data.data) {
       throw new Error(data.message || '금고 상세 정보를 불러오지 못했습니다.');
@@ -52,6 +58,64 @@ export const vaultService = {
 
     if (!data.data) {
       throw new Error(data.message || '금고 생성에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async updateStatus(vaultId: string, payload: VaultStatusUpdatePayload) {
+    const { data } = await api.patch<ApiResponse<string>>(`/vaults/${vaultId}/`, payload);
+
+    if (data.status !== 'success') {
+      throw new Error(data.message || '금고 상태 변경에 실패했습니다.');
+    }
+
+    return data.data ?? data.message;
+  },
+
+  async updateName(vaultId: string, vault_name: string) {
+    const { data } = await api.patch<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`, {
+      vault_name,
+    });
+
+    if (!data.data) {
+      throw new Error(data.message || '금고 이름 변경에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async updateThreshold(vaultId: string, threshold: number) {
+    const { data } = await api.patch<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`, {
+      threshold,
+    });
+
+    if (!data.data) {
+      throw new Error(data.message || '최소 승인 수 변경에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async addMember(vaultId: string, user_ids: string[]) {
+    const { data } = await api.post<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`, {
+      user_ids,
+    });
+
+    if (!data.data) {
+      throw new Error(data.message || '멤버 추가에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async removeMember(vaultId: string, user_id: string) {
+    const { data } = await api.delete<ApiResponse<VaultResponse>>(`/vaults/${vaultId}/`, {
+      data: { user_id },
+    });
+
+    if (!data.data) {
+      throw new Error(data.message || '멤버 제거에 실패했습니다.');
     }
 
     return data.data;

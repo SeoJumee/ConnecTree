@@ -21,6 +21,7 @@ export const CardHeader = styled.div`
   display: flex;
   justify-content: space-between;
   margin-bottom: 1rem;
+  align-items: center;
 `;
 
 export const BadgeGroup = styled.div`
@@ -50,6 +51,27 @@ export const StatusText = styled.span<{ $color?: string }>`
   font-size: 12px;
   font-weight: 700;
   color: ${({ $color }) => $color || '#999'};
+`;
+
+export const NftActionButton = styled.button`
+  border: none;
+  border-radius: 999px;
+  padding: 0.5rem 0.875rem;
+  background: linear-gradient(135deg, #1f8f43 0%, #5cb85c 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(47, 158, 68, 0.2);
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px rgba(47, 158, 68, 0.24);
+  }
 `;
 
 export const CardTitle = styled.h3<{ $isTerminated?: boolean }>`

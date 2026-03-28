@@ -22,7 +22,7 @@ export const storyItems: StoryItem[] = [
     id: 1,
     author: '홍길동',
     role: '가족',
-    category: '기록 & 일기',
+    category: '기록',
     title: '제주도 푸른 밤의 가족 여행',
     excerpt:
       '성산일출봉에서 본 일출은 평생 잊지 못할 것 같아. 아이들이 좋아하는 모습을 보니 이 하루를 오래 남겨두고 싶다는 생각이 들었다.',
@@ -35,7 +35,7 @@ export const storyItems: StoryItem[] = [
     visibility: '공개 설정',
     voiceLabel: '홍길동님의 목소리로 이 기록을 들어보세요',
     tags: [
-      { label: '기록 & 일기', tone: 'violet' },
+      { label: '기록', tone: 'violet' },
       { label: '가족', tone: 'gray' },
     ],
   },
@@ -43,7 +43,7 @@ export const storyItems: StoryItem[] = [
     id: 2,
     author: '홍길동',
     role: '가족',
-    category: '기록 & 일기',
+    category: '기록',
     title: '비 오는 날 베란다에서 나눈 짧은 대화',
     excerpt:
       '창문에 떨어지는 빗소리를 들으며 따뜻한 차를 마셨다. 평소보다 짧은 대화였지만 오히려 더 오래 남는 저녁이었다.',
@@ -56,7 +56,7 @@ export const storyItems: StoryItem[] = [
     visibility: '공개 설정',
     voiceLabel: '홍길동님의 목소리로 이 기록을 들어보세요',
     tags: [
-      { label: '기록 & 일기', tone: 'violet' },
+      { label: '기록', tone: 'violet' },
       { label: '일상', tone: 'blue' },
       { label: '가족', tone: 'gray' },
     ],
@@ -65,7 +65,7 @@ export const storyItems: StoryItem[] = [
     id: 3,
     author: '홍길동',
     role: '가족',
-    category: '마음 메시지',
+    category: '마음 전하기',
     title: '아버지 생신날 함께 본 오래된 사진첩',
     excerpt:
       '사진 속 젊은 아버지의 표정이 낯설면서도 반가웠다. 한 장 한 장 넘길수록 지금의 우리가 어디서 왔는지 조금 더 알게 됐다.',
@@ -78,7 +78,7 @@ export const storyItems: StoryItem[] = [
     visibility: '공개 설정',
     voiceLabel: '홍길동님의 목소리로 이 기록을 들어보세요',
     tags: [
-      { label: '마음 메시지', tone: 'pink' },
+      { label: '마음 전하기', tone: 'pink' },
       { label: '추억', tone: 'coral' },
       { label: '가족', tone: 'gray' },
     ],
@@ -109,7 +109,7 @@ export const storyItems: StoryItem[] = [
     id: 5,
     author: '홍길동',
     role: '가족',
-    category: '기록 & 일기',
+    category: '기록',
     title: '주말 아침 함께 만든 김밥 도시락',
     excerpt:
       '주방이 조금 어수선해졌지만 각자 맡은 재료를 준비하며 웃음이 끊이지 않았다. 서툴러도 함께 만든 시간이 더 맛있었다.',
@@ -122,7 +122,7 @@ export const storyItems: StoryItem[] = [
     visibility: '공개 설정',
     voiceLabel: '홍길동님의 목소리로 이 기록을 들어보세요',
     tags: [
-      { label: '기록 & 일기', tone: 'violet' },
+      { label: '기록', tone: 'violet' },
       { label: '일상', tone: 'blue' },
       { label: '가족', tone: 'gray' },
     ],
@@ -131,7 +131,7 @@ export const storyItems: StoryItem[] = [
     id: 6,
     author: '홍길동',
     role: '가족',
-    category: '마음 메시지',
+    category: '마음 전하기',
     title: '늦은 밤 엄마에게 들은 어린 시절 이야기',
     excerpt:
       '잠들기 전 짧게 시작한 대화가 한 시간 넘게 이어졌다. 몰랐던 시절의 엄마를 알게 되니 지금의 표정도 새롭게 보였다.',
@@ -144,7 +144,7 @@ export const storyItems: StoryItem[] = [
     visibility: '공개 설정',
     voiceLabel: '홍길동님의 목소리로 이 기록을 들어보세요',
     tags: [
-      { label: '마음 메시지', tone: 'pink' },
+      { label: '마음 전하기', tone: 'pink' },
       { label: '추억', tone: 'coral' },
       { label: '가족', tone: 'gray' },
     ],

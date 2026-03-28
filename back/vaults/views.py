@@ -8,6 +8,7 @@ from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
 
+
 User = get_user_model()
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
@@ -34,7 +35,6 @@ class VaultListView(APIView):
         try:
             connection = get_object_or_404(Connection, id=data['connection_id'])
             member_users = User.objects.filter(id__in=data['member_ids'])
-            
             vault = services.create_vault_service(
                 creator_user=request.user,
                 connection=connection,
@@ -85,7 +85,7 @@ class VaultDetailView(APIView):
                 message = f"금고 상태가 {new_status}로 변경되었습니다."       
             elif new_threshold:
                 vault = services.update_vault_threshold_service(
-                    vault_id=vault_id, user=request.user, threshold=new_threshold
+                    vault_id=vault_id, user=request.user, new_threshold=new_threshold
                 )
                 message = f"최소 승인수가 {new_threshold}로 변경되었습니다."
             else:

@@ -39,11 +39,19 @@ export const getDDay = (startDate: string): string => {
   return diffDays >= 0 ? `D+${diffDays}` : `D${diffDays}`;
 };
 
-export const canIssueNft = (type: VaultType, status: VaultStatus): boolean => {
-  return type !== 'FREE' && status === 'ACTIVE';
+export const canIssueNft = (
+  type: VaultType,
+  status: VaultStatus,
+  progressRate: number,
+): boolean => {
+  return type !== 'FREE' && status === 'ACTIVE' && progressRate >= 100;
 };
 
-export const getVaultStatusBadge = (type: VaultType, status: VaultStatus) => {
+export const getVaultStatusBadge = (
+  type: VaultType,
+  status: VaultStatus,
+  progressRate: number,
+) => {
   if (status === 'CLOSED') {
     return {
       label: '해지 완료',
@@ -51,7 +59,7 @@ export const getVaultStatusBadge = (type: VaultType, status: VaultStatus) => {
     };
   }
 
-  if (canIssueNft(type, status)) {
+  if (canIssueNft(type, status, progressRate)) {
     return {
       label: 'NFT 발급 가능',
       color: '#C2410C',
