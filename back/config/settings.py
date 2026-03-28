@@ -203,6 +203,8 @@ SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
+NFT_CONTRACT_ADDRESS = env('NFT_CONTRACT_ADDRESS', default='')
+COLAB_AI_API_URL = env('COLAB_AI_API_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev')
 
 # ── 소셜 로그인 설정 ──────────────────────────────────────────────────────────
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
@@ -264,6 +266,8 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
     if not MERKLE_CONTRACT_ADDRESS:
         MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
+    if not NFT_CONTRACT_ADDRESS:
+        NFT_CONTRACT_ADDRESS = CONTRACTS.get('ConnectreeNFT', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
@@ -295,7 +299,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 # ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
-AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='').rstrip('/')
+AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev').rstrip('/')
 AI_INFERENCE_TIMEOUT = env.int('AI_INFERENCE_TIMEOUT', default=60)
 
 AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')

@@ -10,6 +10,7 @@ export const Card = styled.div<{ $isDisabled?: boolean }>`
   flex-direction: column;
   transition: all 150ms;
   cursor: pointer;
+
   &:hover {
     transform: ${({ $isDisabled }) => ($isDisabled ? 'none' : 'translateY(-4px)')};
     box-shadow: ${({ $isDisabled }) => ($isDisabled ? 'none' : '0 4px 12px rgba(0,0,0,0.08)')};
@@ -27,13 +28,13 @@ export const BadgeGroup = styled.div`
   gap: 0.375rem;
 `;
 
-export const TypeBadge = styled.span<{ $type: '금액형' | '날짜형' | '자유형' }>`
+export const TypeBadge = styled.span<{ $bg: string; $color: string }>`
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 12px;
   font-weight: 700;
-  color: ${({ theme, $type }) => theme.wallet[$type].text};
-  background-color: ${({ theme, $type }) => theme.wallet[$type].bg};
+  color: ${({ $color }) => $color};
+  background-color: ${({ $bg }) => $bg};
 `;
 
 export const GroupBadge = styled.span`
@@ -87,10 +88,10 @@ export const ProgressBarTrack = styled.div`
   overflow: hidden;
 `;
 
-export const ProgressBarFill = styled.div<{ $type: '금액형' | '날짜형'; $progress: number }>`
+export const ProgressBarFill = styled.div<{ $gradient: string; $progress: number }>`
   width: ${({ $progress }) => $progress}%;
   height: 100%;
-  background: ${({ theme, $type }) => theme.wallet[$type].gradient};
+  background: ${({ $gradient }) => $gradient};
   border-radius: 3px;
   transition: width 0.3s ease-out;
 `;
@@ -102,9 +103,9 @@ export const ProgressDetails = styled.div`
   margin-bottom: 1.5rem;
 `;
 
-export const DetailText = styled.span<{ $type: '금액형' | '날짜형' | '자유형' }>`
+export const DetailText = styled.span<{ $color: string }>`
   font-weight: 700;
-  color: ${({ theme, $type }) => theme.wallet[$type].text};
+  color: ${({ $color }) => $color};
 `;
 
 export const CardFooter = styled.div`
@@ -120,6 +121,7 @@ export const AvatarGroup = styled.div`
   display: flex;
   align-items: center;
 `;
+
 export const Avatar = styled.div`
   width: 1.75rem;
   height: 1.75rem;
@@ -127,12 +129,14 @@ export const Avatar = styled.div`
   background: ${({ theme }) => theme.colors.gray200};
   border: 2px solid white;
 `;
+
 export const AvatarCount = styled.span`
   font-size: 12px;
   color: ${({ theme }) => theme.colors.gray500};
   margin-left: 0.5rem;
   font-weight: 600;
 `;
+
 export const ArrowIcon = styled.span`
   color: ${({ theme }) => theme.colors.gray400};
   font-size: 1.25rem;

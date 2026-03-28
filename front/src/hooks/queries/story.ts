@@ -163,10 +163,11 @@ export const useContentMerkleProofQuery = (id: string) =>
     enabled: Boolean(id),
   });
 
-export const useConnectionsQuery = () =>
+export const useConnectionsQuery = (enabled = true) =>
   useQuery({
     queryKey: ['connections'],
     queryFn: connectionService.list,
+    enabled,
   });
 
 export const useCreateConnectionMutation = () => {
@@ -205,12 +206,12 @@ export const useConnectionMembersQuery = (connectionId: string | null) =>
     enabled: Boolean(connectionId),
   });
 
-export const useAllConnectionMembersQuery = (connectionIds: string[]) => {
+export const useAllConnectionMembersQuery = (connectionIds: string[], enabled = true) => {
   const memberQueries = useQueries({
     queries: connectionIds.map((connectionId) => ({
       queryKey: ['connections', connectionId, 'members'],
       queryFn: () => connectionService.getMembers(connectionId),
-      enabled: Boolean(connectionId),
+      enabled: enabled && Boolean(connectionId),
     })),
   });
 

@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'react-toastify';
+import { setAuthSession } from '@/lib/auth-session';
 
 const OAuthCallbackHandler = () => {
   const router = useRouter();
@@ -13,8 +14,7 @@ const OAuthCallbackHandler = () => {
     const refreshToken = searchParams.get('refresh_token');
 
     if (accessToken && refreshToken) {
-      localStorage.setItem('accessToken', accessToken);
-      localStorage.setItem('refreshToken', refreshToken);
+      setAuthSession({ accessToken, refreshToken });
 
       toast.success('로그인이 완료되었습니다.');
       router.push('/');

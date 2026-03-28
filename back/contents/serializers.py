@@ -200,5 +200,38 @@ class ValueTokenSerializer(serializers.Serializer):
     value_token_id = serializers.UUIDField(source="id")
     nft_token_id = serializers.CharField(allow_blank=True, allow_null=True)
     contract_address = serializers.CharField(allow_blank=True, allow_null=True)
+    status = serializers.CharField()
+
+
+# ── NFT 입출력 ─────────────────────────────────────────────────────────────────
+
+class NFTGenerateSerializer(serializers.Serializer):
+    vault_id = serializers.UUIDField()
+    photo = serializers.ImageField()
+    description = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+
+class NFTMintSerializer(serializers.Serializer):
+    vault_id = serializers.UUIDField()
+    title = serializers.CharField(max_length=100)
+    image_url = serializers.CharField()
+    description = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+
+class NFTGenerateResultSerializer(serializers.Serializer):
+    ai_title = serializers.CharField()
+    ai_image_url = serializers.CharField()
+    ai_description = serializers.CharField()
+
+
+class NFTMintResultSerializer(serializers.Serializer):
+    content_id = serializers.UUIDField()
+    value_token_id = serializers.UUIDField()
+    nft_token_id = serializers.CharField(allow_blank=True)
+    contract_address = serializers.CharField(allow_blank=True)
+    cid = serializers.CharField(allow_blank=True)
+    status = serializers.CharField()
+
+
     ai_summary = serializers.CharField(allow_blank=True, allow_null=True)
     status = serializers.CharField()

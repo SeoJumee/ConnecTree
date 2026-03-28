@@ -13,10 +13,13 @@ RUN uv sync --frozen --no-dev
 
 COPY . .
 
+ENV PRIVATE_KEY="0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+ENV SSAFY_RPC_URL="http://127.0.0.1:8545"
+
 RUN cd blockchain && \
     npm install && \
-    PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80\
-    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
+    npx hardhat clean && \
+    npx hardhat compile
 
 ENV PATH="/app/.venv/bin:$PATH"
 

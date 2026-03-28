@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from web3 import Web3
 from eth_account import Account
 from eth_account.messages import encode_defunct
+from django.contrib.auth import get_user_model
 
 from utils.utils import get_abi
 from integrations.blockchain.client import get_web3
@@ -196,6 +197,8 @@ def update_vault_status_service(vault_id, user, new_status):
     vault.save(update_fields=['vault_status'])
     return vault
 
+User = get_user_model()
+
 @transaction.atomic
 def update_vault_member_service(vault_id, user, member_users):
     """금고 멤버 추가 (관리자 전용)"""
@@ -209,24 +212,17 @@ def update_vault_member_service(vault_id, user, member_users):
         VaultMember.objects.filter(vault=vault).values_list('user_id', flat=True)
     )
     
-    new_member_ids = set(m.id for m in member_users)
-
-    to_delete_ids = existing_member_ids - new_member_ids
-    if to_delete_ids:
-        VaultMember.objects.filter(vault=vault, user_id__in=to_delete_ids).delete()
+    new_member_ids = set(member_users)
 
     to_add_ids = new_member_ids - existing_member_ids
-    if to_add_ids:
-        # User 객체 매핑 (id로 객체 찾기용)
-        member_map = {m.id: m for m in member_users}
-        
+    users_to_add = User.objects.filter(id__in=to_add_ids)
+    if to_add_ids:        
         new_members = [
             VaultMember(
                 vault=vault, 
-                user=member_map[uid], 
-                # 여기서 버그 수정: user == user는 항상 True이므로 member_map[uid] == user로 비교
-                role=VaultRole.ADMIN if member_map[uid] == user else VaultRole.MEMBER
-            ) for uid in to_add_ids
+                user=member, 
+                role=VaultRole.ADMIN if member == user else VaultRole.MEMBER
+            ) for member in users_to_add
         ]
         VaultMember.objects.bulk_create(new_members)
 
@@ -259,7 +255,7 @@ def update_vault_name_service(vault_id, user, new_name):
     """금고 이름 업데이트 (관리자 전용)"""
     vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
     if not selectors.is_vault_admin(vault=vault, user=user):
-        raise ValidationError("금고 관리자만 상태를 변경할 수 있습니다.")
+        raise ValidationError("금고 관리자만 이름을 변경할 수 있습니다.")
     
     vault.vault_name = new_name
     vault.save(update_fields=['vault_name'])

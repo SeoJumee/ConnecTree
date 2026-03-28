@@ -1,8 +1,10 @@
 from django.core.paginator import Paginator
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from . import selectors, services
 from .serializers import (
@@ -11,6 +13,10 @@ from .serializers import (
     ContentListSerializer,
     ContentUpdateSerializer,
     MediaUploadResultSerializer,
+    NFTGenerateResultSerializer,
+    NFTGenerateSerializer,
+    NFTMintResultSerializer,
+    NFTMintSerializer,
     PermissionsWriteSerializer,
     ContentPermissionSerializer,
     ValueTokenSerializer,
@@ -187,3 +193,67 @@ class ContentViewSet(viewsets.ViewSet):
         from rest_framework.exceptions import PermissionDenied
         if content.author_id != user.id:
             raise PermissionDenied("작성자만 수정/삭제할 수 있습니다.")
+
+
+class NFTGenerateView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        """Step 1: AI로 NFT 메타데이터 생성 (제목/이미지/설명 미리보기)"""
+        serializer = NFTGenerateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        from vaults.models import Vault
+        from django.shortcuts import get_object_or_404
+        vault = get_object_or_404(Vault, id=data["vault_id"])
+
+        try:
+            services.check_vault_goal_achieved(vault=vault, user=request.user)
+            result = services.generate_nft_metadata(
+                photo_file=data["photo"],
+                description=data["description"],
+                vault=vault,
+            )
+            return _success(
+                NFTGenerateResultSerializer({
+                    "ai_title": result["title"],
+                    "ai_image_url": result["image_url"],
+                    "ai_description": result["description"],
+                }).data,
+                "AI NFT 메타데이터 생성 완료",
+            )
+        except Exception as e:
+            return _error(str(e))
+
+
+class NFTMintView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        """Step 2: NFT 확정 민팅 (Content 생성 + 온체인 발급)"""
+        serializer = NFTMintSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        from vaults.models import Vault
+        from django.shortcuts import get_object_or_404
+        vault = get_object_or_404(Vault, id=data["vault_id"])
+
+        try:
+            services.check_vault_goal_achieved(vault=vault, user=request.user)
+            result = services.mint_nft_for_vault(
+                vault=vault,
+                user=request.user,
+                title=data["title"],
+                image_url=data["image_url"],
+                description=data["description"],
+            )
+            return _success(
+                NFTMintResultSerializer(result).data,
+                "NFT 발급 완료",
+                status.HTTP_201_CREATED,
+            )
+        except Exception as e:
+            return _error(str(e))

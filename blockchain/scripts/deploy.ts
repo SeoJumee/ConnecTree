@@ -106,6 +106,21 @@ async function main() {
       console.log(`✅ OffChainGatekeeper 배포 성공: ${gatekeeperAddress}`);
   }
 
+  // 5. ConnectreeNFT 배포
+  let nftAddress: `0x${string}`;
+    console.log("5. ConnectreeNFT 배포 시도...");
+    const existingNFT = deployedData.contracts?.ConnectreeNFT;
+    if (await isDeployed(existingNFT)) {
+        nftAddress = getAddress(existingNFT);
+        console.log(`✅ ConnectreeNFT 이미 배포됨: ${nftAddress}`);
+    } else {
+        const nft = await viem.deployContract("ConnectreeNFT" as any);
+        nftAddress = nft.address;
+        deployedData.contracts.ConnectreeNFT = nftAddress;
+        console.log(`✅ ConnectreeNFT 배포 성공: ${nftAddress}`);
+  }
+
+
   // 최종 데이터 업데이트 및 저장
   const finalDeploymentData = {
     network: hre.network.name,
@@ -115,7 +130,8 @@ async function main() {
       EntryPoint: entryPointAddress,
       AccountFactory: factoryAddress,
       ServicePaymaster: paymasterAddress,
-      OffChainGatekeeper: gatekeeperAddress
+      OffChainGatekeeper: gatekeeperAddress,
+      ConnectreeNFT: nftAddress
     },
     deployedAt: new Date().toISOString()
   };
@@ -128,6 +144,7 @@ async function main() {
   console.log(`Factory: ${factoryAddress}`);
   console.log(`Paymaster: ${paymasterAddress}`);
   console.log(`Gatekeeper: ${gatekeeperAddress}`);
+  console.log(`ConnectreeNFT: ${nftAddress}`);
   console.log("------------------\n");
 }
 
