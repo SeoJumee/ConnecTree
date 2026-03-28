@@ -242,10 +242,9 @@ class NFTMintView(APIView):
                 image_url=data["image_url"],
                 description=data["description"],
             )
-            msg = "NFT 발급 완료" if result["status"] == "MINTED" else "NFT 저장 완료 (온체인 민팅 실패)"
             return _success(
                 NFTMintResultSerializer(result).data,
-                msg,
+                "NFT 발급 요청 완료 (온체인 민팅은 최대 60초 내 처리됩니다)",
                 status.HTTP_201_CREATED,
             )
         except Exception as e:

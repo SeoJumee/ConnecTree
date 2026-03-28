@@ -21,6 +21,7 @@ from .models import (
     Media,
     SyncStatus,
     ValueToken,
+    ValueTokenStatus,
 )
 
 
@@ -207,7 +208,7 @@ def check_vault_goal_achieved(*, vault, user) -> None:
             )
     # 목표 날짜 검사
     elif vault.target_date is not None:
-        if timezone.now() < vault.target_date:
+        if timezone.now().date() < vault.target_date.date():
             raise ValidationError(
                 f"목표 날짜 미도달: 목표 날짜 {vault.target_date}"
             )
@@ -250,16 +251,6 @@ def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: 
         media = Media.objects.create(file_url=image_url, file_hash="")
         ContentMediaMapping.objects.create(content=content, media=media, sort_order=0)
 
-    # ValueToken 초기 생성 (DRAFT)
-    token = ValueToken.objects.create(
-        content=content,
-        user=user,
-        vault=vault,
-        nft_token_id="",
-        contract_address="",
-        status="DRAFT",
-    )
-
     # IPFS 업로드
     from integrations.ipfs import IPFSUploadError, upload_to_ipfs
     content_data = {
@@ -280,27 +271,24 @@ def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: 
     except IPFSUploadError as e:
         logger.warning("NFT IPFS 업로드 실패: %s", e)
 
-    # 온체인 민팅
     token_uri = f"ipfs://{cid}" if cid else image_url
-    vault_address = vault.vault_address
 
-    try:
-        from integrations.blockchain.nft import NFTMintError, mint_nft
-        result = mint_nft(to_address=vault_address, token_uri=token_uri)
-        token.nft_token_id = result["token_id"]
-        token.contract_address = result["contract_address"]
-        token.status = "MINTED"
-        token.save(update_fields=["nft_token_id", "contract_address", "status"])
-        content.onchain_sync_status = SyncStatus.SYNCED
-        content.save(update_fields=["onchain_sync_status"])
-    except Exception as e:
-        logger.warning("NFT 온체인 민팅 실패 (DRAFT 유지): %s", e)
+    # ValueToken READY 상태로 큐잉 (온체인 민팅은 Celery beat가 처리)
+    token = ValueToken.objects.create(
+        content=content,
+        user=user,
+        vault=vault,
+        nft_token_id="",
+        contract_address="",
+        status=ValueTokenStatus.READY,
+        token_uri=token_uri,
+    )
 
     return {
         "content_id": content.id,
         "value_token_id": token.id,
-        "nft_token_id": token.nft_token_id or "",
-        "contract_address": token.contract_address or "",
+        "nft_token_id": "",
+        "contract_address": "",
         "cid": cid,
         "status": token.status,
     }
