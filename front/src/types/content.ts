@@ -2,6 +2,7 @@ export type ContentType = 'RECORD' | 'MESSAGE' | 'CAPSULE' | 'NFT';
 export type ContentVisibility = 'PUBLIC' | 'PRIVATE' | 'RELATIONSHIP' | 'SPECIFIC';
 export type ContentStatus = 'ACTIVE' | 'LOCKED' | 'DELETED';
 export type ContentRole = 'OWNER' | 'RECEIVER' | 'VIEWER';
+export type ContentPermissionAction = 'add' | 'remove';
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED';
 
 export interface ContentAuthor {
@@ -31,6 +32,12 @@ export interface ContentPermissionResponse {
   user_id: string;
   nickname?: string | null;
   role?: ContentRole;
+}
+
+export interface ContentPermissionUpdatePayload {
+  user_id: string;
+  role?: ContentRole;
+  action: ContentPermissionAction;
 }
 
 export interface ContentListItem {
