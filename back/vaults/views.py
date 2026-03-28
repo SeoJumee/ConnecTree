@@ -84,8 +84,6 @@ class VaultDetailView(APIView):
                 )
                 message = f"금고 상태가 {new_status}로 변경되었습니다."       
             elif new_threshold:
-                if new_status not in VaultStatus.values:
-                    return _error("유효하지 않은 상태입니다.")
                 vault = services.update_vault_threshold_service(
                     vault_id=vault_id, user=request.user, threshold=new_threshold
                 )
