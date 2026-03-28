@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useMyProfileQuery } from '@/hooks/queries/profile';
@@ -24,6 +24,7 @@ const TYPE_INFO_TEXT: Record<AccountType, string> = {
   DATE: '목표 날짜를 정하고 그날까지 함께 자산을 모으는 금고입니다.',
   FREE: '목표 없이 자유롭게 운영하는 금고입니다.',
 };
+const todayDate = new Date().toISOString().slice(0, 10);
 
 const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalProps) => {
   const { data: connections = [], isLoading: isConnectionsLoading } = useConnectionsQuery();
@@ -139,8 +140,23 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
       return;
     }
 
+    if (selectedType === 'AMOUNT' && !/^\d+$/.test(targetAmount.trim())) {
+      toast.error('목표 금액은 숫자만 입력해주세요.');
+      return;
+    }
+
+    if (selectedType === 'AMOUNT' && Number(targetAmount) < 0) {
+      toast.error('목표 금액은 0원 이상으로 입력해주세요.');
+      return;
+    }
+
     if (selectedType === 'DATE' && !targetDate) {
       toast.error('목표 날짜를 선택해주세요.');
+      return;
+    }
+
+    if (selectedType === 'DATE' && targetDate < todayDate) {
+      toast.error('목표 날짜는 오늘 이후로 선택해주세요.');
       return;
     }
 
@@ -240,11 +256,17 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                   <label>목표 금액</label>
                   <div className="with-unit">
                     <input
-                      type="number"
-                      min="0"
+                      type="text"
+                      inputMode="numeric"
                       placeholder="목표 금액을 입력해주세요"
                       value={targetAmount}
-                      onChange={(event) => setTargetAmount(event.target.value)}
+                      onChange={(event) => {
+                        const nextValue = event.target.value;
+
+                        if (nextValue === '' || /^\d+$/.test(nextValue)) {
+                          setTargetAmount(nextValue);
+                        }
+                      }}
                     />
                     <span>원</span>
                   </div>
@@ -254,11 +276,18 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
               {selectedType === 'DATE' ? (
                 <S.InputWrapper>
                   <label>목표 날짜</label>
-                  <input
-                    type="date"
-                    value={targetDate}
-                    onChange={(event) => setTargetDate(event.target.value)}
-                  />
+                  <S.DateField>
+                    <CalendarDays size={18} />
+                    <S.DateValue $placeholder={!targetDate}>
+                      {targetDate || '목표 날짜를 선택해주세요'}
+                    </S.DateValue>
+                    <S.DateInput
+                      type="date"
+                      min={todayDate}
+                      value={targetDate}
+                      onChange={(event) => setTargetDate(event.target.value)}
+                    />
+                  </S.DateField>
                 </S.InputWrapper>
               ) : null}
 
