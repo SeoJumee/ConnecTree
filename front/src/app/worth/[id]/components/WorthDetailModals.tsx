@@ -51,7 +51,7 @@ export const WalletSettingsModal = ({
           </S.ModalCloseButton>
         </S.ModalHeader>
 
-        <S.ModalDescription>금고 이름과 최소 승인 수를 변경할 수 있습니다.</S.ModalDescription>
+        <S.ModalDescription>금고 이름과 최소 승인 인원을 변경할 수 있습니다.</S.ModalDescription>
 
         <S.FormField>
           <S.FieldLabel>이름</S.FieldLabel>
@@ -63,12 +63,12 @@ export const WalletSettingsModal = ({
         </S.FormField>
 
         <S.FormField>
-          <S.FieldLabel>최소 승인 수</S.FieldLabel>
+          <S.FieldLabel>최소 승인 인원</S.FieldLabel>
           <S.FieldInput
             value={walletThreshold}
             onChange={(event) => onWalletThresholdChange(event.target.value)}
             inputMode="numeric"
-            placeholder="최소 승인 수를 입력해 주세요"
+            placeholder="최소 승인 인원을 입력해 주세요"
           />
         </S.FormField>
 
@@ -97,6 +97,102 @@ interface MemberInviteModalProps {
   onMemberQueryChange: (value: string) => void;
   onToggleMember: (memberId: string) => void;
 }
+
+interface TransferRequestModalProps {
+  isOpen: boolean;
+  title: string;
+  descriptionText: string;
+  submitLabel: string;
+  toAddress: string;
+  amount: string;
+  description: string;
+  isSubmitting: boolean;
+  lockAddress?: boolean;
+  onClose: () => void;
+  onSubmit: () => void;
+  onToAddressChange: (value: string) => void;
+  onAmountChange: (value: string) => void;
+  onDescriptionChange: (value: string) => void;
+}
+
+export const TransferRequestModal = ({
+  isOpen,
+  title,
+  descriptionText,
+  submitLabel,
+  toAddress,
+  amount,
+  description,
+  isSubmitting,
+  lockAddress = false,
+  onClose,
+  onSubmit,
+  onToAddressChange,
+  onAmountChange,
+  onDescriptionChange,
+}: TransferRequestModalProps) => {
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <S.ModalOverlay onClick={onClose}>
+      <S.TransferModalCard onClick={(event) => event.stopPropagation()}>
+        <S.ModalHeader>
+          <S.ModalTitle>{title}</S.ModalTitle>
+          <S.ModalCloseButton type="button" onClick={onClose}>
+            <X size={18} />
+          </S.ModalCloseButton>
+        </S.ModalHeader>
+
+        <S.ModalDescription>{descriptionText}</S.ModalDescription>
+
+        <S.TransferNoticeBox>
+          백엔드가 내려준 UserOperation 해시에 브라우저 지갑으로 서명한 뒤 요청을 전송합니다.
+        </S.TransferNoticeBox>
+
+        <S.FormField>
+          <S.FieldLabel>받는 주소</S.FieldLabel>
+          <S.FieldInput
+            value={toAddress}
+            onChange={(event) => onToAddressChange(event.target.value)}
+            placeholder="0x..."
+            readOnly={lockAddress}
+          />
+        </S.FormField>
+
+        <S.FormField>
+          <S.FieldLabel>금액</S.FieldLabel>
+          <S.FieldInput
+            value={amount}
+            onChange={(event) => onAmountChange(event.target.value)}
+            inputMode="numeric"
+            placeholder="보낼 금액을 입력해 주세요"
+          />
+          <S.FormHelpText>백엔드가 정수 기준으로 처리하므로 소수점 없이 입력합니다.</S.FormHelpText>
+        </S.FormField>
+
+        <S.FormField>
+          <S.FieldLabel>설명</S.FieldLabel>
+          <S.FieldTextarea
+            value={description}
+            onChange={(event) => onDescriptionChange(event.target.value)}
+            placeholder="거래 목적을 간단히 남겨 주세요"
+          />
+        </S.FormField>
+
+        <S.ModalActions>
+          <S.SecondaryButton type="button" onClick={onClose} disabled={isSubmitting}>
+            취소
+          </S.SecondaryButton>
+          <S.PrimaryButton type="button" onClick={onSubmit} disabled={isSubmitting}>
+            {isSubmitting ? '서명 요청 중...' : submitLabel}
+          </S.PrimaryButton>
+        </S.ModalActions>
+      </S.TransferModalCard>
+    </S.ModalOverlay>
+  );
+};
 
 export const MemberInviteModal = ({
   isOpen,
@@ -244,7 +340,7 @@ export const NftIssueModal = ({
       <S.ModalOverlay onClick={onClose}>
         <S.NftModalCard onClick={(event) => event.stopPropagation()}>
           <S.ModalHeader>
-            <S.ModalTitle>가치 증표(NFT) 기록</S.ModalTitle>
+            <S.ModalTitle>가치 증표 NFT 기록</S.ModalTitle>
             <S.ModalCloseButton type="button" onClick={onClose}>
               <X size={18} />
             </S.ModalCloseButton>
@@ -253,7 +349,7 @@ export const NftIssueModal = ({
           <S.NftModalLead>
             목표를 성공적으로 달성한 순간을 NFT로 기록해 보세요.
             <br />
-            업로드한 사진과 설명을 바탕으로 AI가 이미지, 제목, 설명을 생성한 뒤 민팅합니다.
+            업로드한 사진과 설명을 바탕으로 AI가 이미지, 제목, 설명을 생성하고 민팅합니다.
           </S.NftModalLead>
 
           <S.NftInfoPanel>
@@ -287,12 +383,7 @@ export const NftIssueModal = ({
                     width={640}
                     height={380}
                     unoptimized
-                    style={{
-                      width: '100%',
-                      height: '190px',
-                      objectFit: 'cover',
-                      display: 'block',
-                    }}
+                    style={{ width: '100%', height: '190px', objectFit: 'cover', display: 'block' }}
                   />
                   <S.UploadCaption>{nftImageName}</S.UploadCaption>
                 </S.UploadPreview>
@@ -313,7 +404,7 @@ export const NftIssueModal = ({
             <S.FieldTextarea
               value={nftDescription}
               onChange={(event) => onDescriptionChange(event.target.value)}
-              placeholder="이 순간의 의미나 추억을 적어 주세요. 입력한 내용은 AI 생성의 참고 설명으로 사용됩니다."
+              placeholder="이 순간을 떠올릴 수 있도록 설명을 적어 주세요."
             />
           </S.FormField>
 
@@ -322,7 +413,7 @@ export const NftIssueModal = ({
               취소
             </S.SecondaryButton>
             <S.PrimaryButton type="button" onClick={() => void onCreate()}>
-              가치 증표(NFT) 생성
+              가치 증표 NFT 생성
             </S.PrimaryButton>
           </S.ModalActions>
         </S.NftModalCard>
@@ -335,7 +426,7 @@ export const NftIssueModal = ({
       <S.ModalOverlay>
         <S.NftStatusCard>
           <S.ModalHeader>
-            <S.ModalTitle>가치 증표(NFT) 기록</S.ModalTitle>
+            <S.ModalTitle>가치 증표 NFT 기록</S.ModalTitle>
           </S.ModalHeader>
           <S.NftStatusBody>
             <S.GeneratingOrb>
@@ -352,7 +443,7 @@ export const NftIssueModal = ({
     <S.ModalOverlay onClick={onClose}>
       <S.NftStatusCard onClick={(event) => event.stopPropagation()}>
         <S.ModalHeader>
-          <S.ModalTitle>가치 증표(NFT) 기록</S.ModalTitle>
+          <S.ModalTitle>가치 증표 NFT 기록</S.ModalTitle>
           <S.ModalCloseButton type="button" onClick={onClose}>
             <X size={18} />
           </S.ModalCloseButton>
@@ -377,12 +468,7 @@ export const NftIssueModal = ({
                   width={230}
                   height={260}
                   unoptimized
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               ) : (
                 <S.NftPreviewFallback>
@@ -407,7 +493,7 @@ export const NftIssueModal = ({
             닫기
           </S.SecondaryButton>
           <S.PrimaryButton type="button" onClick={onViewNft}>
-            가치 증표(NFT) 보러 가기
+            가치 증표 NFT 보러 가기
           </S.PrimaryButton>
         </S.ModalActions>
       </S.NftStatusCard>
@@ -453,9 +539,7 @@ export const TerminateVaultModal = ({
           </S.ModalCloseButton>
         </S.ModalHeader>
 
-        <S.TerminateDescription>
-          중도 해지를 위해서는 구성원 과반수의 동의가 필요합니다.
-        </S.TerminateDescription>
+        <S.TerminateDescription>중도 해지를 위해서는 구성원 과반수의 동의가 필요합니다.</S.TerminateDescription>
 
         <S.TerminateVotePanel>
           <S.TerminateVoteHeader>
@@ -657,16 +741,16 @@ export const LeaveVaultModal = ({ isOpen, isAdmin, onClose, onConfirm }: LeaveVa
           금고에서 나가시겠습니까?
         </S.TerminateConfirmHeading>
         <S.TerminateConfirmText style={{ fontSize: '0.95rem' }}>
-          한번 나가면 금고에 다시 초대받기 전까지
+          한 번 나가면 금고에 다시 초대받기 전까지
           <br />
-          활동 내역을 확인할 수 없습니다.
+          수동 내역을 확인할 수 없습니다.
         </S.TerminateConfirmText>
 
         <S.LeaveWarningBox>
           <strong>입금 금액 반환 불가 안내</strong>
           <p>
-            계좌를 나갈 경우, 지금까지 입금한 모든 금액은 반환되지 않으며 금고 자산으로
-            그대로 남습니다. 이에 동의하시겠어요?
+            계좌를 나갈 경우, 지금까지 입금한 모든 금액은 반환되지 않으며 금고 자산으로 그대로
+            남습니다. 이에 동의하셔야 합니다.
           </p>
         </S.LeaveWarningBox>
 

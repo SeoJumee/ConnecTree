@@ -75,6 +75,53 @@ export interface VaultTransactionResponse {
   created_at: string;
   proposer: string;
   approvals: TransactionApprovalResponse[];
+  user_op_hash?: string | null;
+  user_op_data?: {
+    userOpHash?: string | null;
+    hash?: string | null;
+  } | null;
+}
+
+export interface VaultUserOperationData {
+  sender: `0x${string}`;
+  nonce: `0x${string}`;
+  initCode: `0x${string}`;
+  callData: `0x${string}`;
+  maxFeePerGas: `0x${string}`;
+  maxPriorityFeePerGas: `0x${string}`;
+  callGasLimit: `0x${string}`;
+  verificationGasLimit: `0x${string}`;
+  preVerificationGas: `0x${string}`;
+  paymasterAndData: `0x${string}`;
+  is_deployed: boolean;
+}
+
+export interface VaultSignedUserOperationData extends VaultUserOperationData {
+  signature: `0x${string}`;
+}
+
+export interface VaultTransferUserOpParams {
+  to_address: string;
+  amount: string | number;
+}
+
+export interface VaultTransferProposePayload extends VaultTransferUserOpParams {
+  description?: string;
+  user_op_data: VaultSignedUserOperationData;
+}
+
+export interface VaultTransactionApprovePayload {
+  signature: `0x${string}`;
+}
+
+export interface PersonalTransferSendPayload {
+  to_address: string;
+  amount: string | number;
+  user_op_data: VaultSignedUserOperationData;
+}
+
+export interface PersonalTransferSendResponse {
+  tx_id: string;
 }
 
 export interface WorthAccount {
@@ -104,6 +151,7 @@ export interface WorthTransactionItem {
   status: 'pending' | 'complete';
   neededSign?: string;
   createdAt: string;
+  userOpHash?: string | null;
 }
 
 export const normalizeVaultType = (vault: VaultResponse | VaultDetailResponse): VaultType => {
@@ -181,5 +229,7 @@ export const mapTransactionToWorthItem = (
     status: transaction.status === 'PENDING' ? 'pending' : 'complete',
     neededSign: transaction.status === 'PENDING' ? `(${approvalCount}/${threshold})` : undefined,
     createdAt: transaction.created_at,
+    userOpHash:
+      transaction.user_op_hash ?? transaction.user_op_data?.userOpHash ?? transaction.user_op_data?.hash,
   };
 };
