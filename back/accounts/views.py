@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model, authenticate
 from django.conf import settings
+from django.http import Http404
 from django.shortcuts import redirect as django_redirect
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -18,6 +19,8 @@ from .serializers import (
     UserSearchSerializer,
     UserUpdateSerializer,
     CheckUsernameInputSerializer,
+    PersonalWalletSerializer,
+    PersonalWalletTransactionSerializer,
 )
 
 User = get_user_model()
@@ -273,6 +276,24 @@ class UserMeView(APIView):
             return _error("비밀번호가 올바르지 않습니다.", "INVALID_PASSWORD", status.HTTP_401_UNAUTHORIZED)
         services.delete_user(user=request.user)
         return _success({"deleted": True}, "회원 탈퇴 완료")
+
+
+class UserWalletView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            account, transactions = selectors.get_personal_wallet_transactions(user=request.user)
+            data = PersonalWalletSerializer(account).data
+            data["transactions"] = PersonalWalletTransactionSerializer(
+                transactions,
+                many=True,
+            ).data
+            return _success(data, "개인 지갑 조회 완료")
+        except Http404:
+            return _error("개인 지갑이 존재하지 않습니다.", "WALLET_NOT_FOUND", status.HTTP_404_NOT_FOUND)
+        except Exception as exc:
+            return _error(str(exc))
 
 
 class UserSearchView(APIView):
