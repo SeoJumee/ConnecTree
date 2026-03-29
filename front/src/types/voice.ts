@@ -27,7 +27,7 @@ export interface VoiceAsset {
 }
 
 export interface GenerateTtsPayload {
-  voice_model_id: string;
+  voice_profile_id: string;
   text: string;
   content_id?: string;
 }
