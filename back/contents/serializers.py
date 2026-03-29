@@ -194,6 +194,12 @@ class MediaUploadResultSerializer(serializers.Serializer):
     sort_order = serializers.IntegerField()
 
 
+# ── TTS 요청/응답 ─────────────────────────────────────────────────────────────
+
+class ContentTTSRequestSerializer(serializers.Serializer):
+    voice_profile_id = serializers.UUIDField()
+
+
 # ── NFT 응답 ──────────────────────────────────────────────────────────────────
 
 class ValueTokenSerializer(serializers.Serializer):
