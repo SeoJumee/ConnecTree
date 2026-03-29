@@ -181,6 +181,22 @@ class ContentViewSet(viewsets.ViewSet):
             "onchain_sync_status": content.onchain_sync_status,
         }, "머클 proof 조회 완료")
 
+    @action(detail=True, methods=["post"], url_path="tts")
+    def tts(self, request, pk=None):
+        from django.http import HttpResponse
+        from voices.services import generate_tts_stream_by_author
+
+        content = selectors.get_content_or_403(user=request.user, content_id=pk)
+
+        if not content.body_md or not content.body_md.strip():
+            return _error("읽을 텍스트가 없습니다.", "NO_TEXT")
+
+        audio_bytes = generate_tts_stream_by_author(
+            author=content.author,
+            text=content.body_md,
+        )
+        return HttpResponse(audio_bytes, content_type="audio/wav")
+
     def _check_owner(self, user, content):
         from rest_framework.exceptions import PermissionDenied
         if content.author_id != user.id:

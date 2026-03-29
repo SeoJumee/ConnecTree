@@ -74,11 +74,13 @@ const syncPermissions = async (
 
 const StoryDetailPage = () => {
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoadingTts, setIsLoadingTts] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [isVisibilityModalOpen, setIsVisibilityModalOpen] = useState(false);
   const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const params = useParams<{ id: string }>();
   const storyId = params?.id ?? '';
   const { data: story, isLoading, isError } = useStoryDetailQuery(storyId);
@@ -230,17 +232,33 @@ const StoryDetailPage = () => {
     story.type === 'CAPSULE' && story.open_at ? formatDate(story.open_at) : null;
 
   const handlePlayVoice = async () => {
-    if (!story.voice_url || typeof window === 'undefined') {
+    if (typeof window === 'undefined') return;
+
+    // 재생 중이면 정지
+    if (isPlaying && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setIsPlaying(false);
       return;
     }
 
-    const audio = new Audio(story.voice_url);
     try {
+      setIsLoadingTts(true);
+      const blobUrl = await contentService.getTtsAudio(story.id);
+      const audio = new Audio(blobUrl);
+      audioRef.current = audio;
+      setIsLoadingTts(false);
       setIsPlaying(true);
       await audio.play();
-      audio.onended = () => setIsPlaying(false);
+      audio.onended = () => {
+        URL.revokeObjectURL(blobUrl);
+        audioRef.current = null;
+        setIsPlaying(false);
+      };
     } catch {
+      setIsLoadingTts(false);
       setIsPlaying(false);
+      toast.error('음성 재생에 실패했습니다.');
     }
   };
 
@@ -365,10 +383,23 @@ const StoryDetailPage = () => {
               <S.VoiceIcon>
                 <Mic size={14} />
               </S.VoiceIcon>
-              {story.has_tts ? '음성 기록이 준비되어 있습니다.' : '음성 기록이 아직 없습니다.'}
+              {isPlaying ? (
+                <S.Waveform>
+                  {['0s', '0.1s', '0.2s', '0.15s', '0.05s'].map((delay, i) => (
+                    <S.WaveBar key={i} $delay={delay} />
+                  ))}
+                </S.Waveform>
+              ) : (
+                `${story.author.nickname}님의 목소리로 이 기록을 들어보세요`
+              )}
             </S.VoiceLabel>
-            <S.PlayButton type="button" disabled={!story.voice_url || isPlaying} onClick={handlePlayVoice}>
-              {isPlaying ? '재생 중...' : '재생하기'}
+            <S.PlayButton
+              type="button"
+              $loading={isLoadingTts}
+              disabled={isLoadingTts || !story.body_md}
+              onClick={handlePlayVoice}
+            >
+              {isLoadingTts ? '준비 중...' : isPlaying ? '정지하기' : '재생하기'}
             </S.PlayButton>
           </S.VoiceBanner>
         </S.Card>

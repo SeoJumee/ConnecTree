@@ -5,6 +5,10 @@ from django.db import transaction
 from django.utils import timezone
 from web3 import Web3
 
+from integrations.blockchain.asset_accounts import (
+    sync_asset_account_by_wallet_address,
+    sync_asset_accounts,
+)
 from integrations.blockchain.user_operations import format_user_op, get_user_op_hash
 from relayer.models import Relayer, RelayerLog
 from utils.utils import get_abi
@@ -130,6 +134,7 @@ def process_bundle_and_send():
             relayer.current_nonce = bundle_nonce + 1
             relayer.save(update_fields=["current_nonce"])
 
+            successful_accounts = []
             for tx in pending_txs:
                 user_op_hash = get_user_op_hash(tx.user_op_data)
                 event_args = user_op_events.get(user_op_hash.lower())
@@ -140,6 +145,8 @@ def process_bundle_and_send():
                 if is_success and tx.account.wallet and not tx.account.wallet.is_deployed:
                     tx.account.wallet.is_deployed = True
                     tx.account.wallet.save(update_fields=["is_deployed"])
+                if is_success:
+                    successful_accounts.append(tx.account)
 
                 if receipt.status != 1:
                     error_msg = "Bundle transaction failed on-chain."
@@ -161,6 +168,7 @@ def process_bundle_and_send():
                     sent_at=timezone.now(),
                 )
 
+            sync_asset_accounts(successful_accounts, web3_client=w3)
             return f"Bundle sent. Hash: {tx_hash.hex()}"
         except Exception as exc:
             for tx in pending_txs:
@@ -214,6 +222,9 @@ def fund_welcome_tokens_task(target_wallet_address, amount=100):
 
         signed_tx = w3.eth.account.sign_transaction(tx, relayer_priv_key)
         tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
+        receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+        if receipt.status == 1:
+            sync_asset_account_by_wallet_address(target_wallet_address, web3_client=w3)
         return f"Welcome tokens (100 SSF) sent to {target_wallet_address}. Tx: {tx_hash.hex()}"
     except Exception as exc:
         return f"Failed to fund welcome tokens: {exc}"

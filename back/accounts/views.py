@@ -12,6 +12,7 @@ import requests as http_requests
 from rest_framework import status
 from datetime import timedelta
 from django.utils import timezone
+from integrations.blockchain.asset_accounts import sync_asset_account_balance
 from .models import SocialToken
 from . import selectors, services
 from .serializers import (
@@ -284,6 +285,7 @@ class UserWalletView(APIView):
     def get(self, request):
         try:
             account, transactions = selectors.get_personal_wallet_transactions(user=request.user)
+            sync_asset_account_balance(account)
             data = PersonalWalletSerializer(account).data
             data["transactions"] = PersonalWalletTransactionSerializer(
                 transactions,

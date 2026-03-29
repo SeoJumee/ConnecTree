@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
 from rest_framework import viewsets
+from integrations.blockchain.asset_accounts import sync_asset_account_balance, sync_asset_accounts
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
 from contents.models import ValueToken
@@ -18,6 +19,7 @@ class VaultListView(APIView):
     def get(self, request):
         """참여 중인 금고 목록 조회"""
         vaults = selectors.get_vault_list(user=request.user)
+        sync_asset_accounts([vault.asset for vault in vaults if vault.asset_id])
         serializer = serializers.VaultSerializer(vaults, many=True)
         return _success(data=serializer.data, message="금고 목록 조회 성공")
 
@@ -56,6 +58,8 @@ class VaultDetailView(APIView):
         """금고 상세 조회"""
         try:
             vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)  
+            if vault.asset_id:
+                sync_asset_account_balance(vault.asset)
             serializer = serializers.VaultSerializer(vault)
             return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:
@@ -143,6 +147,7 @@ class VaultFilteredListView(APIView):
             reverse=is_reverse,
             connection_id=connection_id,
         )
+        sync_asset_accounts([vault.asset for vault in ordered_vaults if vault.asset_id])
   
         serializer = serializers.VaultSerializer(ordered_vaults, many=True)
         return _success(data=serializer.data, message="필터가 적용되었습니다.", status_code=status.HTTP_200_OK)
