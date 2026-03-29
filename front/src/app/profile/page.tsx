@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowDownLeft,
   ArrowUpRight,
   Brain,
   Camera,
@@ -22,7 +21,11 @@ import { toast } from 'react-toastify';
 import theme from '@/app/theme';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMonthlyAiReportQuery } from '@/hooks/queries/ai';
-import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
+import {
+  useDeleteMyProfileMutation,
+  useMyProfileQuery,
+  useUpdateMyProfileMutation,
+} from '@/hooks/queries/profile';
 import { clearAuthSession } from '@/lib/auth-session';
 import type { AccountData, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
@@ -48,13 +51,20 @@ const formatShortDate = (value: string) =>
     month: '2-digit',
   }).format(new Date(value));
 
-const dummyProfile = {
-  id: 'dummy-user',
-  username: 'test_user',
-  email: 'test_user@example.com',
-  nickname: '테스트유저',
-  profile_image: null,
-  date_joined: '2026-03-19T00:00:00Z',
+const formatTreeType = (treeType: number | null) => {
+  if (!treeType) {
+    return '-';
+  }
+
+  return `${treeType}번`;
+};
+
+const formatTreeColor = (treeColor: string | null) => {
+  if (!treeColor) {
+    return '-';
+  }
+
+  return treeColor;
 };
 
 const fallbackAccount: AccountData = {
@@ -67,7 +77,7 @@ const fallbackTransactions: Transaction[] = [
     id: 1,
     date: '2026.03.12',
     time: '13:45',
-    category: '자동 입금',
+    category: '자동 적립',
     amount: 50000,
   },
   {
@@ -81,7 +91,7 @@ const fallbackTransactions: Transaction[] = [
     id: 3,
     date: '2026.03.09',
     time: '09:14',
-    category: '추가 적립금',
+    category: '추가 충전금',
     amount: 50000,
   },
 ];
@@ -93,22 +103,28 @@ const ProfilePage = () => {
   const [editingNickname, setEditingNickname] = useState(false);
   const [tempNickname, setTempNickname] = useState('');
 
-  const { data: profile, isLoading } = useMyProfileQuery();
+  const { data: profile, isLoading, isError } = useMyProfileQuery();
   const { data: monthlyReport } = useMonthlyAiReportQuery();
   const { mutate: mutateProfile, isPending: isUpdatingProfile } = useUpdateMyProfileMutation();
+  const { mutate: deleteMyProfile, isPending: isDeletingProfile } = useDeleteMyProfileMutation();
 
-  const displayProfile = profile ?? dummyProfile;
+  const isProfileActionPending = isUpdatingProfile || isDeletingProfile;
   const account = fallbackAccount;
-  const transactions: Transaction[] = fallbackTransactions;
+  const transactions = fallbackTransactions;
 
   const startNicknameEdit = () => {
-    if (!profile || isUpdatingProfile) return;
+    if (!profile || isProfileActionPending) {
+      return;
+    }
+
     setEditingNickname(true);
     setTempNickname(profile.nickname);
   };
 
   const confirmNicknameEdit = () => {
-    if (!profile || isUpdatingProfile) return;
+    if (!profile || isProfileActionPending) {
+      return;
+    }
 
     const trimmedNickname = tempNickname.trim();
 
@@ -117,8 +133,13 @@ const ProfilePage = () => {
       return;
     }
 
-    if (trimmedNickname.length > MAX_NICKNAME_LENGTH) {
-      toast.error(`닉네임은 ${MAX_NICKNAME_LENGTH}자 이하로 입력해 주세요.`);
+    if (trimmedNickname.length < 2 || trimmedNickname.length > MAX_NICKNAME_LENGTH) {
+      toast.error(`닉네임은 2자 이상 ${MAX_NICKNAME_LENGTH}자 이하로 입력해 주세요.`);
+      return;
+    }
+
+    if (!/^[가-힣a-zA-Z0-9]+$/.test(trimmedNickname)) {
+      toast.error('닉네임은 한글, 영문, 숫자만 사용할 수 있습니다.');
       return;
     }
 
@@ -139,15 +160,19 @@ const ProfilePage = () => {
   };
 
   const cancelNicknameEdit = () => {
-    setTempNickname(profile?.nickname ?? displayProfile.nickname);
+    setTempNickname(profile?.nickname ?? '');
     setEditingNickname(false);
   };
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (!profile || isUpdatingProfile) return;
+    if (!profile || isProfileActionPending) {
+      return;
+    }
 
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     event.target.value = '';
 
@@ -180,8 +205,56 @@ const ProfilePage = () => {
     router.replace('/login');
   };
 
+  const handleWithdraw = () => {
+    if (!profile || isProfileActionPending) {
+      return;
+    }
+
+    const shouldProceed = window.confirm(
+      '회원 탈퇴를 진행하면 계정을 다시 사용할 수 없습니다. 계속할까요?',
+    );
+
+    if (!shouldProceed) {
+      return;
+    }
+
+    const password = window.prompt('회원 탈퇴를 위해 비밀번호를 입력해 주세요.');
+
+    if (password === null) {
+      return;
+    }
+
+    const trimmedPassword = password.trim();
+
+    if (!trimmedPassword) {
+      toast.error('비밀번호를 입력해 주세요.');
+      return;
+    }
+
+    deleteMyProfile(
+      { password: trimmedPassword },
+      {
+        onSuccess: () => {
+          clearAuthSession();
+          router.replace('/login');
+        },
+      },
+    );
+  };
+
   if (isLoading) {
     return <ProfileSkeleton />;
+  }
+
+  if (isError || !profile) {
+    return (
+      <CenteredPageWrapper>
+        <S.Card style={{ width: '100%', maxWidth: 560 }}>
+          <S.CardTitle>마이페이지</S.CardTitle>
+          <S.EmptyHint>프로필 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</S.EmptyHint>
+        </S.Card>
+      </CenteredPageWrapper>
+    );
   }
 
   return (
@@ -189,11 +262,11 @@ const ProfilePage = () => {
       <div style={{ width: '100%' }}>
         <S.AvatarSection>
           <S.AvatarWrapper>
-            {displayProfile.profile_image && avatarErrorSrc !== displayProfile.profile_image ? (
+            {profile.profile_image && avatarErrorSrc !== profile.profile_image ? (
               <S.Avatar
-                src={displayProfile.profile_image}
+                src={profile.profile_image}
                 alt="프로필 이미지"
-                onError={() => setAvatarErrorSrc(displayProfile.profile_image)}
+                onError={() => setAvatarErrorSrc(profile.profile_image)}
               />
             ) : (
               <S.AvatarFallback>
@@ -202,10 +275,13 @@ const ProfilePage = () => {
             )}
             <S.CameraButton
               onClick={() => {
-                if (!profile || isUpdatingProfile) return;
+                if (isProfileActionPending) {
+                  return;
+                }
+
                 fileInputRef.current?.click();
               }}
-              disabled={!profile || isUpdatingProfile}
+              disabled={isProfileActionPending}
             >
               <Camera size={18} />
             </S.CameraButton>
@@ -218,7 +294,7 @@ const ProfilePage = () => {
             />
           </S.AvatarWrapper>
           <div style={{ marginTop: 12, textAlign: 'center', color: theme.colors.gray500 }}>
-            가입일 {formatJoinedDate(displayProfile.date_joined)}
+            가입일 {formatJoinedDate(profile.date_joined)}
           </div>
         </S.AvatarSection>
 
@@ -230,14 +306,7 @@ const ProfilePage = () => {
               <S.ProfileField>
                 <S.FieldLabel>UUID</S.FieldLabel>
                 <S.FieldRow>
-                  <S.FieldValue value={displayProfile.id} disabled />
-                </S.FieldRow>
-              </S.ProfileField>
-
-              <S.ProfileField>
-                <S.FieldLabel>아이디</S.FieldLabel>
-                <S.FieldRow>
-                  <S.FieldValue value={displayProfile.username} disabled />
+                  <S.FieldValue value={profile.id} disabled />
                 </S.FieldRow>
               </S.ProfileField>
 
@@ -245,16 +314,20 @@ const ProfilePage = () => {
                 <S.FieldLabel>닉네임</S.FieldLabel>
                 <S.FieldRow>
                   <S.FieldValue
-                    value={editingNickname ? tempNickname : displayProfile.nickname}
-                    disabled={!editingNickname || isUpdatingProfile}
+                    value={editingNickname ? tempNickname : profile.nickname}
+                    disabled={!editingNickname || isProfileActionPending}
                     maxLength={MAX_NICKNAME_LENGTH}
                     onChange={(event) => setTempNickname(event.target.value)}
                     onKeyDown={(event) => {
-                      if (!editingNickname) return;
+                      if (!editingNickname) {
+                        return;
+                      }
+
                       if (event.key === 'Enter') {
                         event.preventDefault();
                         confirmNicknameEdit();
                       }
+
                       if (event.key === 'Escape') {
                         event.preventDefault();
                         cancelNicknameEdit();
@@ -263,18 +336,21 @@ const ProfilePage = () => {
                   />
                   {editingNickname ? (
                     <>
-                      <S.ConfirmButton onClick={confirmNicknameEdit} disabled={isUpdatingProfile}>
+                      <S.ConfirmButton
+                        onClick={confirmNicknameEdit}
+                        disabled={isProfileActionPending}
+                      >
                         <Check size={18} />
                       </S.ConfirmButton>
-                      <S.CancelButton onClick={cancelNicknameEdit} disabled={isUpdatingProfile}>
+                      <S.CancelButton
+                        onClick={cancelNicknameEdit}
+                        disabled={isProfileActionPending}
+                      >
                         <X size={18} />
                       </S.CancelButton>
                     </>
                   ) : (
-                    <S.IconButton
-                      onClick={startNicknameEdit}
-                      disabled={!profile || isUpdatingProfile}
-                    >
+                    <S.IconButton onClick={startNicknameEdit} disabled={isProfileActionPending}>
                       <Pencil size={16} />
                     </S.IconButton>
                   )}
@@ -286,22 +362,42 @@ const ProfilePage = () => {
                     marginTop: 6,
                   }}
                 >
-                  최대 {MAX_NICKNAME_LENGTH}자, Enter로 저장, Esc로 취소할 수 있습니다.
+                  한글, 영문, 숫자만 가능하며 2자 이상 20자 이하로 입력해 주세요.
                 </div>
               </S.ProfileField>
 
               <S.ProfileField>
-                <S.FieldLabel>이메일 주소</S.FieldLabel>
+                <S.FieldLabel>이메일</S.FieldLabel>
                 <S.FieldRow>
-                  <S.FieldValue value={displayProfile.email} disabled />
+                  <S.FieldValue value={profile.email} disabled />
+                </S.FieldRow>
+              </S.ProfileField>
+
+              <S.ProfileField>
+                <S.FieldLabel>나무 종류</S.FieldLabel>
+                <S.FieldRow>
+                  <S.FieldValue value={formatTreeType(profile.tree_type)} disabled />
+                </S.FieldRow>
+              </S.ProfileField>
+
+              <S.ProfileField>
+                <S.FieldLabel>나무 색상</S.FieldLabel>
+                <S.FieldRow>
+                  <S.FieldValue value={formatTreeColor(profile.tree_color)} disabled />
                 </S.FieldRow>
               </S.ProfileField>
 
               <S.ProfileActionRow>
-                <S.ChangePasswordButton type="button">비밀번호 변경</S.ChangePasswordButton>
-                <S.LogoutButton type="button" onClick={handleLogout}>
+                <S.LogoutButton type="button" onClick={handleLogout} disabled={isDeletingProfile}>
                   로그아웃
                 </S.LogoutButton>
+                <S.WithdrawButton
+                  type="button"
+                  onClick={handleWithdraw}
+                  disabled={isProfileActionPending}
+                >
+                  회원 탈퇴
+                </S.WithdrawButton>
               </S.ProfileActionRow>
             </S.Card>
 
@@ -334,23 +430,19 @@ const ProfilePage = () => {
                   style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '8px' }}
                 >
                   <Sparkles size={20} color={theme.colors.green900} />
-                  지난 달 리포트
+                  지난달 리포트
                 </S.CardTitle>
                 <S.MonthBadge>
-                  {monthlyReport?.year_month
-                    ? formatShortDate(monthlyReport.year_month)
-                    : '지난 달'}{' '}
-                  기준
+                  {monthlyReport?.year_month ? formatShortDate(monthlyReport.year_month) : '집계 중'}
                 </S.MonthBadge>
               </S.DashboardHeader>
 
-              {/* 핵심 요약 벤토 그리드 */}
               <S.BentoGrid>
                 <S.BentoCard>
                   <S.BentoIconWrapper $bgColor={theme.colors.gray100} $color={theme.colors.gray700}>
                     <FileText size={18} />
                   </S.BentoIconWrapper>
-                  <S.BentoLabel>아카이빙 기록</S.BentoLabel>
+                  <S.BentoLabel>아카이브 기록</S.BentoLabel>
                   <S.BentoValue>{monthlyReport?.total_records ?? 0}개</S.BentoValue>
                 </S.BentoCard>
 
@@ -366,7 +458,7 @@ const ProfilePage = () => {
                   <S.BentoIconWrapper $bgColor="#e0e7ff" $color="#6366f1">
                     <Brain size={18} />
                   </S.BentoIconWrapper>
-                  <S.BentoLabel>핵심 주제</S.BentoLabel>
+                  <S.BentoLabel>회상 주제</S.BentoLabel>
                   <S.BentoValue>{monthlyReport?.dominant_topic ?? '-'}</S.BentoValue>
                 </S.BentoCard>
 
@@ -379,7 +471,6 @@ const ProfilePage = () => {
                 </S.BentoCard>
               </S.BentoGrid>
 
-              {/* AI 하이라이트 섹션 */}
               <S.AiHighlightWrapper>
                 <S.AiHighlightHeader>
                   <S.AiBadge>
@@ -394,7 +485,7 @@ const ProfilePage = () => {
 
                 {monthlyReport?.highlight_content ? (
                   <S.HighlightContent>
-                    <S.HighlightTitle>지난 달이 가장 빛나는 순간</S.HighlightTitle>
+                    <S.HighlightTitle>지난 달 가장 빛나던 순간</S.HighlightTitle>
                     <S.HighlightDesc>{`"${monthlyReport.highlight_content.preview}"`}</S.HighlightDesc>
                     <S.HighlightActionButton
                       type="button"
@@ -404,7 +495,7 @@ const ProfilePage = () => {
                     </S.HighlightActionButton>
                   </S.HighlightContent>
                 ) : (
-                  <S.EmptyHint>지난 달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
+                  <S.EmptyHint>지난달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
                 )}
               </S.AiHighlightWrapper>
             </S.Card>

@@ -1,12 +1,11 @@
-/** 백엔드 GET /api/v1/users/me 응답 */
 export interface UserProfile {
   id: string;
-  username: string;
+  username?: string | null;
   email: string;
   nickname: string;
   profile_image: string | null;
-  tree_type?: number | null;
-  tree_color?: string | null;
+  tree_type: number | null;
+  tree_color: string | null;
   date_joined: string;
 }
 
@@ -15,6 +14,14 @@ export interface UpdateMyProfilePayload {
   profile_image?: File | null;
   tree_type?: number | null;
   tree_color?: string | null;
+}
+
+export interface DeleteMyProfilePayload {
+  password: string;
+}
+
+export interface DeleteMyProfileResult {
+  deleted: boolean;
 }
 
 export interface AccountData {

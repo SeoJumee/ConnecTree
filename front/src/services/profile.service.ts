@@ -1,5 +1,10 @@
 import api from '@/api/instance';
-import type { UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
+import type {
+  DeleteMyProfilePayload,
+  DeleteMyProfileResult,
+  UpdateMyProfilePayload,
+  UserProfile,
+} from '@/app/profile/types';
 import type { ApiResponse } from '@/types/common';
 
 const toAbsoluteProfileImageUrl = (profileImage: string | null) => {
@@ -64,5 +69,17 @@ export const profileService = {
     }
 
     return normalizeUserProfile(data.data);
+  },
+
+  deleteMyProfile: async (payload: DeleteMyProfilePayload) => {
+    const { data } = await api.delete<ApiResponse<DeleteMyProfileResult>>('/users/me/', {
+      data: payload,
+    });
+
+    if (!data.data) {
+      throw new Error('Failed to delete profile.');
+    }
+
+    return data.data;
   },
 };

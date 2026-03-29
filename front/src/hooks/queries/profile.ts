@@ -1,6 +1,8 @@
-import type { UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
+import type { DeleteMyProfilePayload, UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
 import { profileService } from '@/services/profile.service';
+import { getErrorMessage } from '@/utils/error';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AxiosError } from 'axios';
 import { toast } from 'react-toastify';
 
 const MY_PROFILE_QUERY_KEY = ['myProfile'];
@@ -31,7 +33,7 @@ export const useUpdateMyProfileMutation = (
   const {
     showSuccessToast = true,
     showErrorToast = true,
-    successMessage = '프로필을 수정했습니다.',
+    successMessage = '프로필이 수정되었습니다.',
     errorMessage = '프로필 수정에 실패했습니다.',
   } = options;
 
@@ -44,10 +46,22 @@ export const useUpdateMyProfileMutation = (
         toast.success(successMessage);
       }
     },
-    onError: () => {
+    onError: (error: AxiosError) => {
       if (showErrorToast) {
-        toast.error(errorMessage);
+        toast.error(getErrorMessage(error, errorMessage));
       }
+    },
+  });
+};
+
+export const useDeleteMyProfileMutation = () => {
+  return useMutation({
+    mutationFn: (payload: DeleteMyProfilePayload) => profileService.deleteMyProfile(payload),
+    onSuccess: () => {
+      toast.success('회원 탈퇴가 완료되었습니다.');
+    },
+    onError: (error: AxiosError) => {
+      toast.error(getErrorMessage(error, '회원 탈퇴에 실패했습니다.'));
     },
   });
 };
