@@ -44,9 +44,20 @@ class TrainVoiceView(APIView):
             return _error("최소 10개의 녹음 파일이 필요합니다.", "TOO_FEW_FILES")
 
         voice_profile = start_voice_training(user=request.user, files=files)
+
+        if voice_profile.status == "READY":
+            message = "음성 프로필 준비가 완료되었습니다."
+        elif voice_profile.status == "FAILED":
+            message = "음성 프로필 생성에 실패했습니다. 녹음 품질 또는 파일 형식을 확인해 주세요."
+        else:
+            message = "음성 프로필을 준비 중입니다."
+
         return _success(
-            {"profile_id": voice_profile.id, "status": voice_profile.status},
-            "음성 프로필 준비가 완료되었습니다.",
+            {
+                "profile_id": voice_profile.id,
+                "status": voice_profile.status,
+            },
+            message,
             status.HTTP_202_ACCEPTED,
         )
 
