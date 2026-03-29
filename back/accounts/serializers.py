@@ -2,6 +2,7 @@ import re
 
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from rest_framework import serializers
+from vaults.models import AssetAccount, AssetTransaction
 from wallets.services import create_wallet
 from django.db import transaction
 
@@ -134,3 +135,40 @@ class UserSearchSerializer(serializers.ModelSerializer):
             return []
         from . import selectors
         return selectors.get_shared_connections(user1=requesting_user, user2=obj)
+
+
+class PersonalWalletTransactionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssetTransaction
+        fields = [
+            "id",
+            "to_address",
+            "amount",
+            "nonce",
+            "type",
+            "status",
+            "tx_hash",
+            "description",
+            "created_at",
+        ]
+
+
+class PersonalWalletSerializer(serializers.ModelSerializer):
+    wallet_address = serializers.CharField(source="wallet.wallet_address", read_only=True)
+    wallet_type = serializers.CharField(source="wallet.type", read_only=True)
+    is_deployed = serializers.BooleanField(source="wallet.is_deployed", read_only=True)
+    network_name = serializers.CharField(source="network.name", read_only=True)
+    network_symbol = serializers.CharField(source="network.native_symbol", read_only=True)
+
+    class Meta:
+        model = AssetAccount
+        fields = [
+            "id",
+            "wallet_address",
+            "wallet_type",
+            "is_deployed",
+            "balance",
+            "network_name",
+            "network_symbol",
+            "updated_at",
+        ]

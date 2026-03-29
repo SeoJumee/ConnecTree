@@ -1,5 +1,10 @@
 import uuid as uuid_lib
 
+from django.shortcuts import get_object_or_404
+
+from vaults.models import AssetAccount, AssetTransaction
+from wallets.models import WalletType
+
 from .models import User
 
 
@@ -20,3 +25,21 @@ def get_shared_connections(*, user1, user2) -> list:
         .filter(members=user2)
         .values('id', 'name')
     )
+
+
+def get_personal_wallet_account(*, user) -> AssetAccount:
+    return get_object_or_404(
+        AssetAccount.objects.select_related("wallet", "network"),
+        user=user,
+        wallet__type=WalletType.PERSONAL,
+    )
+
+
+def get_personal_wallet_transactions(*, user):
+    account = get_personal_wallet_account(user=user)
+    transactions = (
+        AssetTransaction.objects.filter(account=account)
+        .select_related("account", "account__wallet", "account__network")
+        .order_by("-created_at", "-id")
+    )
+    return account, transactions

@@ -19,24 +19,12 @@ from ai.services.monthly_report_service import get_or_create_monthly_report
 from ai.services.monthly_report_presenter import serialize_monthly_report
 from ai.services.nft_summary_service import fill_value_token_ai_summary
 from contents.models import ValueToken
-from accounts.models import SocialToken
 
 
 class AIWritingSessionCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        social_token = SocialToken.objects.filter(
-            user=request.user,
-            provider="google",
-        ).first()
-
-        if not social_token:
-            return Response(
-                {"detail": "구글 로그인 사용자만 AI 기록 작성 기능을 사용할 수 있습니다."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         session, questions = create_ai_writing_session(request.user)
         serializer = AIWritingSessionResponseSerializer(session)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

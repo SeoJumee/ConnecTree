@@ -1,9 +1,16 @@
-import type { UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
+import type {
+  DeleteMyProfilePayload,
+  UpdateMyProfilePayload,
+  UserProfile,
+} from '@/app/profile/types';
 import { profileService } from '@/services/profile.service';
+import { getErrorMessage } from '@/utils/error';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AxiosError } from 'axios';
 import { toast } from 'react-toastify';
 
 const MY_PROFILE_QUERY_KEY = ['myProfile'];
+const MY_WALLET_QUERY_KEY = ['myWallet'];
 
 type UpdateMyProfileMutationOptions = {
   showSuccessToast?: boolean;
@@ -24,6 +31,14 @@ export const useMyProfileQuery = (enabled = true) =>
     refetchOnReconnect: false,
   });
 
+export const useMyWalletQuery = (enabled = true) =>
+  useQuery({
+    queryKey: MY_WALLET_QUERY_KEY,
+    queryFn: profileService.getMyWallet,
+    enabled,
+    retry: false,
+  });
+
 export const useUpdateMyProfileMutation = (
   options: UpdateMyProfileMutationOptions = {},
 ) => {
@@ -31,7 +46,7 @@ export const useUpdateMyProfileMutation = (
   const {
     showSuccessToast = true,
     showErrorToast = true,
-    successMessage = '프로필을 수정했습니다.',
+    successMessage = '프로필이 수정되었습니다.',
     errorMessage = '프로필 수정에 실패했습니다.',
   } = options;
 
@@ -44,10 +59,26 @@ export const useUpdateMyProfileMutation = (
         toast.success(successMessage);
       }
     },
-    onError: () => {
+    onError: (error: AxiosError) => {
       if (showErrorToast) {
-        toast.error(errorMessage);
+        toast.error(getErrorMessage(error, errorMessage));
       }
+    },
+  });
+};
+
+export const useDeleteMyProfileMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: DeleteMyProfilePayload) => profileService.deleteMyProfile(payload),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: MY_PROFILE_QUERY_KEY });
+      queryClient.removeQueries({ queryKey: MY_WALLET_QUERY_KEY });
+      toast.success('회원 탈퇴가 완료되었습니다.');
+    },
+    onError: (error: AxiosError) => {
+      toast.error(getErrorMessage(error, '회원 탈퇴에 실패했습니다.'));
     },
   });
 };

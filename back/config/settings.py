@@ -203,10 +203,10 @@ AUTH_USER_MODEL = 'accounts.User'
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
 KUBO_API_URL = env('KUBO_API_URL', default='http://ipfs:5001')
-ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
 SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
+SSF_TOKEN_ADDRESS = env('SSF_TOKEN_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
 NFT_CONTRACT_ADDRESS = env('NFT_CONTRACT_ADDRESS', default='')
 COLAB_AI_API_URL = env('COLAB_AI_API_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev')
@@ -315,3 +315,6 @@ AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')
 AI_OPENING_ADAPTER_PATH = env('AI_OPENING_ADAPTER_PATH', default='')
 AI_OPENING_USE_BF16 = env.bool('AI_OPENING_USE_BF16', default=False)
 AI_OPENING_TIMEOUT = env.int('AI_OPENING_TIMEOUT', default=120)
+
+GPT_SOVITS_BASE_URL = env('GPT_SOVITS_BASE_URL', default='').rstrip('/')
+GPT_SOVITS_TIMEOUT = env.int('GPT_SOVITS_TIMEOUT', default=300)

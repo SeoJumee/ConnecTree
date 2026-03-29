@@ -1,5 +1,11 @@
 import api from '@/api/instance';
-import type { UpdateMyProfilePayload, UserProfile } from '@/app/profile/types';
+import type {
+  DeleteMyProfilePayload,
+  DeleteMyProfileResult,
+  PersonalWallet,
+  UpdateMyProfilePayload,
+  UserProfile,
+} from '@/app/profile/types';
 import type { ApiResponse } from '@/types/common';
 
 const toAbsoluteProfileImageUrl = (profileImage: string | null) => {
@@ -36,6 +42,16 @@ export const profileService = {
     return normalizeUserProfile(data.data);
   },
 
+  getMyWallet: async () => {
+    const { data } = await api.get<ApiResponse<PersonalWallet>>('/users/me/wallet/');
+
+    if (!data.data) {
+      throw new Error('Failed to fetch wallet data.');
+    }
+
+    return data.data;
+  },
+
   updateMyProfile: async (payload: UpdateMyProfilePayload) => {
     const formData = new FormData();
 
@@ -64,5 +80,17 @@ export const profileService = {
     }
 
     return normalizeUserProfile(data.data);
+  },
+
+  deleteMyProfile: async (payload: DeleteMyProfilePayload) => {
+    const { data } = await api.delete<ApiResponse<DeleteMyProfileResult>>('/users/me/', {
+      data: payload,
+    });
+
+    if (!data.data) {
+      throw new Error('Failed to delete profile.');
+    }
+
+    return data.data;
   },
 };

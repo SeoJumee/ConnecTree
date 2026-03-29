@@ -111,7 +111,6 @@ const Login = () => {
               )}
             </S.InputWrapper>
           </S.InputGroup>
-          <S.FindAccountLink href="/find-account">아이디/비밀번호 찾기</S.FindAccountLink>
 
           <S.MainButton type="submit" disabled={!isFormValid || isPending}>
             {isPending ? '로그인 중...' : '로그인'}

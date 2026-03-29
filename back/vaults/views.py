@@ -1,15 +1,10 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
-from django.shortcuts import get_object_or_404
-from django.contrib.auth import get_user_model
-from connections.models import Connection
 from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
 from contents.models import ValueToken
-
-User = get_user_model()
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
     return Response({"status": "success", "data": data, "message": message}, status=status_code)
@@ -28,23 +23,22 @@ class VaultListView(APIView):
 
     def post(self, request):
         """금고 생성"""
-        serializer = serializers.VaultCreateInputSerializer(data=request.data)
+        serializer = serializers.VaultCreateInputSerializer(
+            data=request.data,
+            context={"request": request},
+        )
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
         try:
-            connection = get_object_or_404(Connection, id=data['connection_id'])
-            member_ids = set(str(uid) for uid in data['member_ids'])
-            member_ids.add(str(request.user.id))
-            member_users = User.objects.filter(id__in=member_ids)
             vault = services.create_vault_service(
                 creator_user=request.user,
-                connection=connection,
-                vault_name=data['vault_name'],
-                member_users=member_users,
-                threshold=data['threshold'],
-                target_date=data.get('target_date'),
-                target_amount=data.get('target_amount')
+                connection=data["connection"],
+                vault_name=data["vault_name"],
+                member_users=data["member_users"],
+                threshold=data["threshold"],
+                target_date=data.get("target_date"),
+                target_amount=data.get("target_amount"),
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data,
@@ -151,32 +145,56 @@ class VaultFilteredListView(APIView):
         )
   
         serializer = serializers.VaultSerializer(ordered_vaults, many=True)
-        return _success(data=serializer.data, message="필터가 적용되었습니다.", status=status.HTTP_200_OK)
+        return _success(data=serializer.data, message="필터가 적용되었습니다.", status_code=status.HTTP_200_OK)
+
+class TransactionUserOpView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, vault_id):
+        """송금 제안을 위한 UserOperation 기본 데이터 요청"""
+        to_address = request.query_params.get('to_address')
+        amount = request.query_params.get('amount')
+        
+        if not to_address or not amount:
+            return _error("to_address와 amount가 필수입니다.")
+
+        try:
+            # 0 소수점 규칙: amount는 정수형 문자열로 들어와야 함
+            user_op_data = services.get_user_op_data_service(
+                vault_id=vault_id, 
+                to_address=to_address, 
+                amount=int(amount)
+            )
+            return _success(data=user_op_data, message="UserOperation 데이터 생성 성공")
+        except Exception as e:
+            return _error(str(e))
 
 class TransactionProposeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, vault_id):
-        """송금 제안"""
-        serializer = serializers.TransactionProposeInputSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        """송금 제안 등록 (서명 포함된 UserOperation 수신)"""
+        # 프론트엔드에서 보낸 UserOperation 데이터 전체와 추가 정보를 받음
+        user_op_data = request.data.get('user_op_data')
+        to_address = request.data.get('to_address')
+        amount = request.data.get('amount')
+        description = request.data.get('description', '')
 
-        account = get_object_or_404(AssetAccount, id=data['account_id'])
+        if not user_op_data or not to_address or not amount:
+            return _error("필수 데이터(user_op_data, to_address, amount)가 누락되었습니다.")
         
         try:
             tx = services.propose_transfer_service(
                 vault_id=vault_id,
                 proposer_user=request.user,
-                account=account,
-                to_address=data['to_address'],
-                amount=data['amount'],
-                description=data.get('description', ''),
-                signature=data['signature']
+                to_address=to_address,
+                amount=int(amount),
+                description=description,
+                user_op_data=user_op_data
             )
             return _success(
                 data=serializers.AssetTransactionSerializer(tx).data,
-                message="송금 제안이 등록되었습니다.",
+                message="송금 제안이 성공적으로 등록되었습니다.",
                 status_code=status.HTTP_201_CREATED
             )
         except Exception as e:

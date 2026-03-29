@@ -1,54 +1,77 @@
-from rest_framework import status
+from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
 
-from wallets.serializers import RegisterSessionKeySerializer
-from wallets.services import authorize_service
 from wallets.permissions import HasWalletPermission
+from wallets.serializers import WalletTransferRequestSerializer
+from . import services
+
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
     return Response({"status": "success", "data": data, "message": message}, status=status_code)
 
+
 def _error(message, code="ERROR", status_code=status.HTTP_400_BAD_REQUEST):
-    return Response({"status": "error", "error_code": code, "message": message}, status=status_code)
+    return Response(
+        {"status": "error", "error_code": code, "message": message},
+        status=status_code,
+    )
 
-class AuthorizeView(APIView):
-    """
-    스마트 계정의 권한(세션 키 등)을 설정하기 위해 
-    사용자의 본 키로 UserOperation에 서명하여 전송하는 API.
-    개인 및 공동 서명 지갑의 권한 부여 로직을 통합 관리하는 엔드포인트입니다.
-    """
-    permission_classes = [IsAuthenticated, HasWalletPermission]
 
-    def post(self, request, *args, **kwargs):
-        # 데이터 검증 (기존 시리얼라이저 활용)
-        serializer = RegisterSessionKeySerializer(data=request.data)
-        if not serializer.is_valid():
-            return _error("입력 데이터가 유효하지 않습니다.", "INVALID_INPUT")
+class WalletSigningMaterialView(APIView):
+    permission_classes = [permissions.IsAuthenticated, HasWalletPermission]
 
-        validated_data = serializer.validated_data
-        password = validated_data.get("password")
-        session_key_address = validated_data.get("session_key_address")
-        duration_hours = validated_data.get("duration_hours", 1)
+    def get(self, request):
+        try:
+            signing_material = services.get_wallet_signing_material_service(request.user)
+            return _success(
+                data=signing_material,
+                message="프론트 서명용 개인 지갑 정보를 조회했습니다.",
+            )
+        except Exception as exc:
+            return _error(str(exc))
+
+
+class PersonalTransferUserOpView(APIView):
+    permission_classes = [permissions.IsAuthenticated, HasWalletPermission]
+
+    def get(self, request):
+        to_address = request.query_params.get("to_address")
+        amount = request.query_params.get("amount")
+
+        if not to_address or not amount:
+            return _error("to_address와 amount가 필요합니다.")
 
         try:
-            # 서비스 레이어 호출 (Authorize 개념으로 통합)
-            user_op_hash = authorize_service(
+            user_op_data = services.get_personal_transfer_op_service(
                 user=request.user,
-                password=password,
-                session_key_address=session_key_address,
-                duration_hours=duration_hours
+                to_address=to_address,
+                amount=int(amount),
             )
-
-            # 성공 응답
             return _success(
-                data={"user_op_hash": user_op_hash},
-                message="권한 부여(Authorize) 요청이 번들러에게 성공적으로 전송되었습니다.",
-                status_code=status.HTTP_202_ACCEPTED
+                data=user_op_data,
+                message="개인 송금용 UserOperation 템플릿을 생성했습니다.",
             )
+        except Exception as exc:
+            return _error(str(exc))
 
-        except ValueError as e:
-            return _error(str(e), "AUTH_FAILED", status.HTTP_401_UNAUTHORIZED)
-        except Exception as e:
-            return _error(f"권한 부여 처리 중 오류가 발생했습니다: {str(e)}", status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+class PersonalTransferSendView(APIView):
+    permission_classes = [permissions.IsAuthenticated, HasWalletPermission]
+
+    def post(self, request):
+        serializer = WalletTransferRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _error(serializer.errors, "INVALID_INPUT")
+
+        try:
+            tx = services.submit_personal_transfer_service(
+                user=request.user,
+                **serializer.validated_data,
+            )
+            return _success(
+                data={"tx_id": tx.id},
+                message="개인 송금 요청을 등록했습니다. 릴레이어가 곧 처리합니다.",
+            )
+        except Exception as exc:
+            return _error(str(exc))

@@ -41,7 +41,11 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
   const [memberQuery, setMemberQuery] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
-  const activeGroupId = selectedGroupId || connections[0]?.id || '';
+  const eligibleConnections = useMemo(
+    () => connections.filter((connection) => connection.member_count > 1),
+    [connections],
+  );
+  const activeGroupId = selectedGroupId || eligibleConnections[0]?.id || '';
   const { data: memberResponse, isLoading: isMembersLoading } =
     useConnectionMembersQuery(activeGroupId || null);
 
@@ -72,7 +76,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
     return optionalMembers.filter((member) => member.nickname.toLowerCase().includes(normalizedQuery));
   }, [memberQuery, optionalMembers]);
 
-  const selectedGroup = connections.find((connection) => connection.id === activeGroupId);
+  const selectedGroup = eligibleConnections.find((connection) => connection.id === activeGroupId);
   const selectedMembers = optionalMembers.filter((member) =>
     effectiveSelectedMemberIds.includes(member.user_id),
   );
@@ -120,7 +124,7 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
       return;
     }
 
-    if (!effectiveSelectedMemberIds.length) {
+    if (effectiveSelectedMemberIds.length < 2) {
       toast.error('최소 1명 이상의 참여 멤버를 선택해주세요.');
       return;
     }
@@ -207,9 +211,9 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
                 <S.InfoIcon>i</S.InfoIcon>
                 참여 중인 모임 목록을 불러오는 중입니다.
               </S.InfoBox>
-            ) : connections.length ? (
+            ) : eligibleConnections.length ? (
               <S.GroupGrid $isExpanded={isGroupExpanded}>
-                {connections.map((group) => (
+                {eligibleConnections.map((group) => (
                   <S.FilterTag
                     key={group.id}
                     $isSelected={activeGroupId === group.id}
@@ -378,7 +382,9 @@ const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalPr
           <S.CancelButton onClick={resetAndClose}>취소</S.CancelButton>
           <S.SubmitButton
             onClick={() => void handleSubmit()}
-            disabled={createVaultMutation.isPending || isConnectionsLoading || !connections.length}
+            disabled={
+              createVaultMutation.isPending || isConnectionsLoading || !eligibleConnections.length
+            }
           >
             {createVaultMutation.isPending ? '생성 중...' : '금고 생성하기'}
           </S.SubmitButton>
