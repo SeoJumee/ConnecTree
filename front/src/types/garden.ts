@@ -1,8 +1,8 @@
-export interface User {
+export interface GardenUser {
   id: string;
   name: string;
-  role: string;
-  photo: string;
+  role?: string;
+  photo?: string;
   color: string;
   type: number;
 }

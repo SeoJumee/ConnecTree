@@ -1,112 +1,85 @@
 'use client';
 
-import React, { useState } from 'react';
-import * as S from './page.style';
-import { CenteredPageWrapper } from '@/components/common/common.style';
-import { Search, SlidersHorizontal, Plus, ChevronDown } from 'lucide-react';
-import WorthCard from '@/components/WorthCard/WorthCard';
-import FilterModal from './FilterModal/FilterModal';
-import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
+import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 
-export const ACCOUNT_DATA: any[] = [
-  {
-    id: 1,
-    type: 'AMOUNT',
-    groupName: '가족',
-    title: '2016 우리들의 첫 가족여행',
-    balance: 3200000,
-    progressRate: 64,
-    goalAmount: 500000000,
-    startDate: '2026-01-01',
-    status: 'IN_PROGRESS',
-    participantCount: 8,
-  },
-  {
-    id: 4,
-    type: 'DATE',
-    groupName: '가족',
-    title: '2016 우리들의 첫 가족여행',
-    balance: 3200000,
-    progressRate: 100,
-    targetDate: '2026-06-12',
-    startDate: '2026-01-01',
-    status: 'NFT_ISSUED',
-    participantCount: 8,
-  },
-  {
-    id: 5,
-    type: 'FREE',
-    groupName: '가족',
-    title: '비상금 자유 모금함',
-    balance: 1200000,
-    progressRate: 0,
-    startDate: '2026-03-09',
-    status: 'TERMINATED',
-    participantCount: 8,
-  },
-  {
-    id: 6,
-    type: 'AMOUNT',
-    groupName: '가족',
-    title: '2016 우리들의 첫 가족여행',
-    balance: 3200000,
-    progressRate: 100,
-    goalAmount: 500000000,
-    startDate: '2026-01-01',
-    status: 'NFT_AVAILABLE',
-    participantCount: 8,
-  },
-  {
-    id: 7,
-    type: 'FREE',
-    groupName: '가족',
-    title: '2016 우리들의 첫 가족여행',
-    balance: 3200000,
-    progressRate: 0,
-    startDate: '2026-03-13',
-    status: 'IN_PROGRESS',
-    participantCount: 8,
-  },
-];
+import WorthCard from '@/components/WorthCard/WorthCard';
+import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
+import { useConnectionsQuery } from '@/hooks/queries/story';
+import { useVaultFilteredListQuery } from '@/hooks/queries/vault';
+import { mapVaultToWorthAccount } from '@/types/vault';
+
+import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
+import FilterModal, { type WorthFilterValues } from './FilterModal/FilterModal';
+import * as S from './page.style';
+
+const filterOptions = ['전체 상태', '진행 중', '종료'];
 
 const WorthPage = () => {
+  const router = useRouter();
+  const { data: myProfile } = useMyProfileQuery();
+  const { data: connections = [] } = useConnectionsQuery();
+
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState('전체 계좌');
-
-  const filterOptions = ['전체 계좌', '진행 중', '종료'];
-
+  const [selectedFilter, setSelectedFilter] = useState('전체 상태');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isCreateAccountModalOpen, setIsCreateAccountModalOpen] = useState(false);
+  const [filterValues, setFilterValues] = useState<WorthFilterValues>({
+    sort: 'newest',
+    connectionId: null,
+  });
 
-  const handleApplyFilters = (filters: any) => {};
+  const { data: vaults = [], isLoading } = useVaultFilteredListQuery({
+    sort: filterValues.sort,
+    connection_id: filterValues.connectionId ?? undefined,
+  });
 
-  const handleSelectOption = (option: string) => {
-    setSelectedFilter(option);
-    setIsDropdownOpen(false);
-  };
+  const accounts = useMemo(() => vaults.map(mapVaultToWorthAccount), [vaults]);
+
+  const filteredAccounts = useMemo(() => {
+    const normalizedKeyword = searchKeyword.trim().toLowerCase();
+
+    return accounts.filter((account) => {
+      const matchesKeyword =
+        !normalizedKeyword ||
+        account.title.toLowerCase().includes(normalizedKeyword) ||
+        account.groupName.toLowerCase().includes(normalizedKeyword);
+
+      const matchesStatus =
+        selectedFilter === '전체 상태' ||
+        (selectedFilter === '진행 중' && account.status !== 'CLOSED') ||
+        (selectedFilter === '종료' && account.status === 'CLOSED');
+
+      return matchesKeyword && matchesStatus;
+    });
+  }, [accounts, searchKeyword, selectedFilter]);
 
   return (
     <CenteredPageWrapper>
       <S.Container>
         <S.PageHeader>
-          <S.PageTitle>같이의 가치</S.PageTitle>
+          <S.PageTitle>같이 쌓는 가치</S.PageTitle>
           <S.PageDescription>
-            내가 속한 공동 계좌의 목표와 현황을 한눈에 확인해 보세요.
+            참여 중인 공동 금고의 목표와 현황을 손쉽게 확인해보세요.
           </S.PageDescription>
         </S.PageHeader>
 
         <S.ControlSection>
           <S.SearchWrapper>
-            <S.Dropdown onClick={() => setIsDropdownOpen(!isDropdownOpen)}>
+            <S.Dropdown onClick={() => setIsDropdownOpen((prev) => !prev)}>
               {selectedFilter} <ChevronDown size={16} />
               {isDropdownOpen && (
                 <S.DropdownMenu>
                   {filterOptions.map((option) => (
                     <S.DropdownItem
                       key={option}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectOption(option);
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedFilter(option);
+                        setIsDropdownOpen(false);
                       }}
                     >
                       {option}
@@ -115,7 +88,12 @@ const WorthPage = () => {
                 </S.DropdownMenu>
               )}
             </S.Dropdown>
-            <S.SearchInput placeholder="검색어를 입력하세요." />
+
+            <S.SearchInput
+              placeholder="금고 이름이나 그룹명을 검색해보세요"
+              value={searchKeyword}
+              onChange={(event) => setSearchKeyword(event.target.value)}
+            />
             <S.SearchIcon>
               <Search size={18} />
             </S.SearchIcon>
@@ -126,25 +104,45 @@ const WorthPage = () => {
           </S.FilterButton>
 
           <S.CreateButton onClick={() => setIsCreateAccountModalOpen(true)}>
-            <Plus size={20} /> 새 계좌 만들기
+            <Plus size={20} /> 새 금고 만들기
           </S.CreateButton>
         </S.ControlSection>
 
         <FilterModal
           isOpen={isFilterModalOpen}
           onClose={() => setIsFilterModalOpen(false)}
-          onApply={handleApplyFilters}
+          onApply={setFilterValues}
+          initialValues={filterValues}
+          groups={connections}
         />
 
         <CreateAccountModal
           isOpen={isCreateAccountModalOpen}
           onClose={() => setIsCreateAccountModalOpen(false)}
+          onCreated={() => setIsCreateAccountModalOpen(false)}
         />
-        <S.CardGrid>
-          {ACCOUNT_DATA.map((account) => (
-            <WorthCard key={account.id} account={account} />
-          ))}
-        </S.CardGrid>
+
+        {isLoading ? (
+          <S.PageDescription>금고 목록을 불러오는 중입니다.</S.PageDescription>
+        ) : filteredAccounts.length ? (
+          <S.CardGrid>
+            {filteredAccounts.map((account) => (
+              <WorthCard
+                key={account.id}
+                account={account}
+                isAdmin={Boolean(
+                  myProfile?.id &&
+                    vaults.find((vault) => vault.id === account.id)?.members?.some(
+                      (member) => member.user === myProfile.id && member.role === 'ADMIN',
+                    ),
+                )}
+                onClick={() => router.push(`/worth/${account.id}`)}
+              />
+            ))}
+          </S.CardGrid>
+        ) : (
+          <S.PageDescription>조건에 맞는 금고가 없습니다.</S.PageDescription>
+        )}
       </S.Container>
     </CenteredPageWrapper>
   );

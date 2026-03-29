@@ -249,6 +249,12 @@ export const WalletTitle = styled.div`
   font-weight: 800;
   color: #1e293b;
   margin-bottom: 0.4rem;
+  cursor: pointer;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: #16a34a;
+  }
 `;
 
 export const WalletDate = styled.div`
@@ -304,16 +310,20 @@ export const PlusDot = styled.span<{ $active?: boolean }>`
 
 export const MyIdCard = styled(FloatingCard)`
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  width: min(220px, calc(100vw - 4rem));
+  height: auto;
   padding: 1rem 1.5rem;
   background: linear-gradient(135deg, rgba(240, 253, 244, 0.96) 0%, rgba(255, 255, 255, 0.94) 100%);
   border: 1px solid rgba(134, 239, 172, 0.45);
+  gap: 0.75rem;
 `;
 
 export const IdSection = styled.div`
   display: flex;
   flex-direction: column;
+  min-width: 0;
 `;
 
 export const IdLabel = styled.span`
@@ -329,9 +339,12 @@ export const IdValue = styled.span`
   color: #334155;
   font-family: monospace;
   user-select: text;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 `;
 
 export const CopyIconButton = styled.button`
+  flex-shrink: 0;
   background: white;
   border: 1px solid #e2e8f0;
   border-radius: 0.5rem;

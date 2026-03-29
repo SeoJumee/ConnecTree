@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 
-RUN apt-get update && apt-get install -y curl build-essential python3 make g++ && \
+RUN apt-get update && apt-get install -y curl build-essential python3 make g++ ffmpeg && \
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
     apt-get install -y nodejs && \
     rm -rf /var/lib/apt/lists/*
@@ -13,10 +13,13 @@ RUN uv sync --frozen --no-dev
 
 COPY . .
 
+ENV PRIVATE_KEY="0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+ENV SSAFY_RPC_URL="http://127.0.0.1:8545"
+
 RUN cd blockchain && \
     npm install && \
-    PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80\
-    SSAFY_RPC_URL=http://127.0.0.1:8545 npx hardhat compile
+    npx hardhat clean && \
+    npx hardhat compile
 
 ENV PATH="/app/.venv/bin:$PATH"
 

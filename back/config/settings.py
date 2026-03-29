@@ -34,8 +34,12 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
 
+# Celery: DEBUG 환경에서 Redis 없이 동기 실행
+if DEBUG:
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = False
+
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
@@ -48,6 +52,8 @@ INSTALLED_APPS = [
     'vaults',
     'voices',
     'wallets',
+    'ai',
+    'relayer',
 
     'drf_spectacular',
     'rest_framework',
@@ -66,8 +72,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'ai',
-    'relayer',
 ]
 
 SITE_ID = 1
@@ -199,11 +203,13 @@ AUTH_USER_MODEL = 'accounts.User'
 # ── 블록체인 파이프라인 설정 ──────────────────────────────────────────────────
 PINATA_JWT = env('PINATA_JWT', default='')
 KUBO_API_URL = env('KUBO_API_URL', default='http://ipfs:5001')
-ELEVENLABS_API_KEY = env('ELEVENLABS_API_KEY', default='')
 SSAFY_RPC_URL = env('SSAFY_RPC_URL', default='http://127.0.0.1:8545')
 RELAYER_PRIVATE_KEY = env('RELAYER_PRIVATE_KEY', default='')
 MERKLE_CONTRACT_ADDRESS = env('MERKLE_CONTRACT_ADDRESS', default='')
+SSF_TOKEN_ADDRESS = env('SSF_TOKEN_ADDRESS', default='')
 MERKLE_BATCH_SIZE = env.int('MERKLE_BATCH_SIZE', default=10)
+NFT_CONTRACT_ADDRESS = env('NFT_CONTRACT_ADDRESS', default='')
+COLAB_AI_API_URL = env('COLAB_AI_API_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev')
 
 # ── 소셜 로그인 설정 ──────────────────────────────────────────────────────────
 GOOGLE_CLIENT_ID = env('GOOGLE_CLIENT_ID', default='')
@@ -216,15 +222,23 @@ SOCIALACCOUNT_PROVIDERS = {
             'client_id': env('GOOGLE_CLIENT_ID', default=''),
             'secret': env('GOOGLE_CLIENT_SECRET', default=''),
         },
-        'SCOPE': ['profile', 'email'],
-        'AUTH_PARAMS': {'access_type': 'online'},
+        'SCOPE': [
+            'profile',
+            'email',
+            'openid',
+            'https://www.googleapis.com/auth/calendar.readonly',
+        ],
+        'AUTH_PARAMS': {
+            'access_type': 'offline',
+            'prompt': 'consent',
+        },
     },
 }
 
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
-BASE_URL = env('BASE_URL', default='http://localhost:8000')
+BASE_URL = env('NEXT_PUBLIC_API_BASE_URL', default='http://localhost:8000')
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:3000')
 
 # ── 이메일 (Gmail SMTP) ───────────────────────────────────────────────────────
@@ -239,7 +253,8 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='ConnecTree <noreply@conn
 
 # ssafy 네트워크
 PRIVATE_CHAIN_RPC_URL = env('SSAFY_RPC_URL')
-RPC_URL = PRIVATE_CHAIN_RPC_URL
+CHAIN_ID = env('CHAIN_ID')
+
 ACCOUNT_FACTORY_ABI_PATH = 'integrations/blockchain/abi/AccountFactory.json' # Default path
 
 DEPLOYED_ADDRESSES_PATH = PROJECT_ROOT / 'blockchain' / 'deployed-addresses.json'
@@ -256,6 +271,8 @@ if DEPLOYED_ADDRESSES_PATH.exists():
     # .env에 명시된 값이 없으면 deployed-addresses.json 값으로 fallback
     if not MERKLE_CONTRACT_ADDRESS:
         MERKLE_CONTRACT_ADDRESS = CONTRACTS.get('OffChainGatekeeper', '')
+    if not NFT_CONTRACT_ADDRESS:
+        NFT_CONTRACT_ADDRESS = CONTRACTS.get('ConnectreeNFT', '')
 else:
     CONTRACTS = {}
     CHAIN_ID = None
@@ -284,4 +301,20 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'contents.tasks.open_due_capsules',
         'schedule': 60.0,
     },
+    'process-nft-mint-queue-every-minute': {
+        'task': 'contents.tasks.process_nft_mint_queue',
+        'schedule': 60.0,
+    },
 }
+
+# ── AI 추론 서버 설정 ───────────────────────────────────────────────────────
+AI_INFERENCE_BASE_URL = env('AI_INFERENCE_BASE_URL', default='https://calorescent-angelia-stupefactive.ngrok-free.dev').rstrip('/')
+AI_INFERENCE_TIMEOUT = env.int('AI_INFERENCE_TIMEOUT', default=60)
+
+AI_OPENING_BASE_MODEL = env('AI_OPENING_BASE_MODEL', default='')
+AI_OPENING_ADAPTER_PATH = env('AI_OPENING_ADAPTER_PATH', default='')
+AI_OPENING_USE_BF16 = env.bool('AI_OPENING_USE_BF16', default=False)
+AI_OPENING_TIMEOUT = env.int('AI_OPENING_TIMEOUT', default=120)
+
+GPT_SOVITS_BASE_URL = env('GPT_SOVITS_BASE_URL', default='').rstrip('/')
+GPT_SOVITS_TIMEOUT = env.int('GPT_SOVITS_TIMEOUT', default=300)

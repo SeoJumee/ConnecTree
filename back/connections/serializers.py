@@ -9,10 +9,13 @@ class MemberSerializer(serializers.ModelSerializer):
     user_id = serializers.UUIDField(source="user.id")
     nickname = serializers.CharField(source="user.nickname")
     profile_image = serializers.ImageField(source="user.profile_image", read_only=True)
+    tree_type = serializers.IntegerField(source="user.tree_type", read_only=True)
+    tree_color = serializers.CharField(source="user.tree_color", read_only=True)
+
 
     class Meta:
         model = ConnectionMember
-        fields = ["user_id", "nickname", "profile_image", "role", "joined_at"]
+        fields = ["user_id", "nickname", "profile_image", "tree_type", "tree_color", "role", "joined_at"]
 
 
 # ── 목록 조회 ────────────────────────────────────────────────────────────────

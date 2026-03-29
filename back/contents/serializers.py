@@ -45,13 +45,14 @@ class ContentListSerializer(serializers.ModelSerializer):
     author = AuthorSerializer()
     connection_name = serializers.SerializerMethodField()
     is_favorited = serializers.SerializerMethodField()
+    thumbnail_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Content
         fields = [
             "id", "type", "title", "author",
             "visibility", "status", "connection_name",
-            "is_favorited", "created_at",
+            "is_favorited", "thumbnail_url", "created_at",
         ]
 
     def get_connection_name(self, obj):
@@ -64,6 +65,10 @@ class ContentListSerializer(serializers.ModelSerializer):
         return ContentReadLog.objects.filter(
             content=obj, user=request.user, is_favorited=True
         ).exists()
+
+    def get_thumbnail_url(self, obj):
+        first = obj.contentmediamapping_set.order_by("sort_order").first()
+        return first.media.file_url if first else None
 
 
 # ── 상세 조회 ────────────────────────────────────────────────────────────────
@@ -127,7 +132,8 @@ class UpcomingCapsuleSerializer(serializers.ModelSerializer):
 
 class PermissionInputSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
-    role = serializers.ChoiceField(choices=ContentRole.choices)
+    role = serializers.ChoiceField(choices=ContentRole.choices, required=False, default=ContentRole.VIEWER)
+    action = serializers.ChoiceField(choices=["add", "remove"], default="add")
 
 
 class ContentCreateSerializer(serializers.Serializer):
@@ -137,6 +143,7 @@ class ContentCreateSerializer(serializers.Serializer):
     visibility = serializers.ChoiceField(choices=ContentVisibility.choices, default=ContentVisibility.PUBLIC)
     connection_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     open_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    receiver_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
     permissions = PermissionInputSerializer(many=True, required=False, default=list)
     wallet_address = serializers.CharField(required=False, allow_null=True, default=None)
     wallet_signature = serializers.CharField(required=False, allow_null=True, default=None)
@@ -149,6 +156,8 @@ class ContentCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs):
+        if attrs.get("type") == ContentType.MESSAGE and not attrs.get("receiver_ids"):
+            raise serializers.ValidationError({"receiver_ids": "MESSAGE 타입은 수신자(receiver_ids)가 필수입니다."})
         if attrs.get("type") == ContentType.CAPSULE and not attrs.get("open_at"):
             raise serializers.ValidationError({"open_at": "CAPSULE 타입은 open_at이 필수입니다."})
         if attrs.get("visibility") == ContentVisibility.RELATIONSHIP and not attrs.get("connection_id"):
@@ -194,3 +203,35 @@ class ValueTokenSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
+# ── NFT 입출력 ─────────────────────────────────────────────────────────────────
+
+class NFTGenerateSerializer(serializers.Serializer):
+    vault_id = serializers.UUIDField()
+    photo = serializers.ImageField()
+    description = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+
+class NFTMintSerializer(serializers.Serializer):
+    vault_id = serializers.UUIDField()
+    title = serializers.CharField(max_length=100)
+    image_url = serializers.CharField()
+    description = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+
+class NFTGenerateResultSerializer(serializers.Serializer):
+    ai_title = serializers.CharField()
+    ai_image_url = serializers.CharField()
+    ai_description = serializers.CharField()
+
+
+class NFTMintResultSerializer(serializers.Serializer):
+    content_id = serializers.UUIDField()
+    value_token_id = serializers.UUIDField()
+    nft_token_id = serializers.CharField(allow_blank=True)
+    contract_address = serializers.CharField(allow_blank=True)
+    cid = serializers.CharField(allow_blank=True)
+    status = serializers.CharField()
+
+
+    ai_summary = serializers.CharField(allow_blank=True, allow_null=True)
+    status = serializers.CharField()

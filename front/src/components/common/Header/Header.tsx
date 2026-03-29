@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -8,6 +8,8 @@ import { Shrub, BookOpen, Wallet, AudioLines, User } from 'lucide-react';
 import logo from '@/assets/logos/logo.png';
 import * as S from './Header.style';
 import theme from '@/app/theme';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
+import { AUTH_SESSION_EVENT } from '@/lib/auth-session';
 
 const iconComponents = {
   forest: Shrub,
@@ -21,7 +23,13 @@ const Header = () => {
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const { data: profile } = useMyProfileQuery(isMounted && isLoggedIn);
 
+  const syncLoginState = useEffectEvent(() => {
+    const token = localStorage.getItem('accessToken');
+    const hasToken = !!token && token !== 'undefined' && token !== 'null';
+    setIsLoggedIn(hasToken);
+  });
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsMounted(true);
@@ -32,15 +40,19 @@ const Header = () => {
   useEffect(() => {
     if (!isMounted) return;
 
-    const token = localStorage.getItem('accessToken');
-    const hasToken = !!token && token !== 'undefined' && token !== 'null';
-
     const timer = setTimeout(() => {
-      setIsLoggedIn(hasToken);
+      syncLoginState();
     }, 0);
 
     return () => clearTimeout(timer);
   }, [pathname, isMounted]);
+
+  useEffect(() => {
+    if (!isMounted) return;
+
+    window.addEventListener(AUTH_SESSION_EVENT, syncLoginState);
+    return () => window.removeEventListener(AUTH_SESSION_EVENT, syncLoginState);
+  }, [isMounted]);
 
   const isProfileActive = pathname === '/profile';
 
@@ -83,7 +95,11 @@ const Header = () => {
         {isMounted &&
           (isLoggedIn ? (
             <S.ProfileLink href="/profile" $isActive={isProfileActive}>
-              <User size={24} color={theme.colors.gray500} strokeWidth={2} />
+              {profile?.profile_image ? (
+                <S.ProfileAvatar src={profile.profile_image} alt={profile.nickname || 'Profile'} />
+              ) : (
+                <User size={24} color={theme.colors.gray500} strokeWidth={2} />
+              )}
             </S.ProfileLink>
           ) : (
             <S.AuthButtons>

@@ -1,0 +1,13 @@
+services:
+  web:
+    ports:
+      - "8000:8000"
+    environment:
+      AI_INFERENCE_BASE_URL: ${AI_INFERENCE_BASE_URL}
+      AI_INFERENCE_TIMEOUT: ${AI_INFERENCE_TIMEOUT}
+    volumes:
+      - ./back:/app
+      - hf_cache:/root/.cache/huggingface
+
+volumes:
+  hf_cache:

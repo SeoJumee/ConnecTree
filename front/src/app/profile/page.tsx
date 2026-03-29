@@ -1,26 +1,30 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Bot,
+  Brain,
   Camera,
   Check,
   Clock,
   Copy,
   FileText,
-  ImageIcon,
-  Mic,
+  Heart,
   Pencil,
+  Sparkles,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import theme from '@/app/theme';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useMonthlyAiReportQuery } from '@/hooks/queries/ai';
 import { useMyProfileQuery, useUpdateMyProfileMutation } from '@/hooks/queries/profile';
-import type { AccountData, AiAnalysis, HighlightData, RecordStats, Transaction } from './types';
+import { clearAuthSession } from '@/lib/auth-session';
+import type { AccountData, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
 
@@ -38,6 +42,12 @@ const formatJoinedDate = (value: string) =>
     day: 'numeric',
   }).format(new Date(value));
 
+const formatShortDate = (value: string) =>
+  new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date(value));
+
 const dummyProfile = {
   id: 'dummy-user',
   username: 'test_user',
@@ -47,33 +57,12 @@ const dummyProfile = {
   date_joined: '2026-03-19T00:00:00Z',
 };
 
-const dummyAccount: AccountData = {
+const fallbackAccount: AccountData = {
   accountNumber: '123-456-789012',
   balance: 3200000,
 };
 
-const dummyRecords: RecordStats = {
-  photo: 20,
-  free: 12,
-  voice: 4,
-  ai: 6,
-};
-
-const dummyAnalysis: AiAnalysis[] = [
-  { label: '긍정 감정 기록', percentage: 75, color: theme.colors.green900 },
-  { label: '관계 회상 기록', percentage: 50, color: theme.colors.greengray600 },
-  { label: '일상 회고 기록', percentage: 25, color: theme.colors.greengray300 },
-];
-
-const dummyHighlight: HighlightData = {
-  date: '2026.03.04',
-  title: '햇살이 좋았던 오후의 산책',
-  description:
-    '사진과 메모를 다시 훑어보니 그날의 공기와 감정이 천천히 되살아나는 느낌이 들었습니다.',
-  imageUrl: 'https://picsum.photos/seed/highlight/400/200',
-};
-
-const dummyTransactions: Transaction[] = [
+const fallbackTransactions: Transaction[] = [
   {
     id: 1,
     date: '2026.03.12',
@@ -98,16 +87,19 @@ const dummyTransactions: Transaction[] = [
 ];
 
 const ProfilePage = () => {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarErrorSrc, setAvatarErrorSrc] = useState<string | null>(null);
   const [editingNickname, setEditingNickname] = useState(false);
   const [tempNickname, setTempNickname] = useState('');
 
   const { data: profile, isLoading } = useMyProfileQuery();
+  const { data: monthlyReport } = useMonthlyAiReportQuery();
   const { mutate: mutateProfile, isPending: isUpdatingProfile } = useUpdateMyProfileMutation();
 
-  const isUsingDummyProfile = !profile;
   const displayProfile = profile ?? dummyProfile;
+  const account = fallbackAccount;
+  const transactions: Transaction[] = fallbackTransactions;
 
   const startNicknameEdit = () => {
     if (!profile || isUpdatingProfile) return;
@@ -175,11 +167,17 @@ const ProfilePage = () => {
 
   const handleCopyAccount = async () => {
     try {
-      await navigator.clipboard.writeText(dummyAccount.accountNumber);
+      await navigator.clipboard.writeText(account.accountNumber);
       toast.success('계좌번호를 복사했습니다.');
     } catch {
       toast.error('계좌번호를 복사하지 못했습니다.');
     }
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    toast.success('로그아웃되었습니다.');
+    router.replace('/login');
   };
 
   if (isLoading) {
@@ -189,14 +187,6 @@ const ProfilePage = () => {
   return (
     <CenteredPageWrapper>
       <div style={{ width: '100%' }}>
-        {isUsingDummyProfile && (
-          <S.Card style={{ marginBottom: 24, textAlign: 'center' }}>
-            <S.CardTitle style={{ marginBottom: 0 }}>
-              프로필 API 응답이 없어 샘플 데이터로 화면을 표시하고 있습니다.
-            </S.CardTitle>
-          </S.Card>
-        )}
-
         <S.AvatarSection>
           <S.AvatarWrapper>
             {displayProfile.profile_image && avatarErrorSrc !== displayProfile.profile_image ? (
@@ -307,7 +297,12 @@ const ProfilePage = () => {
                 </S.FieldRow>
               </S.ProfileField>
 
-              <S.ChangePasswordButton type="button">비밀번호 변경</S.ChangePasswordButton>
+              <S.ProfileActionRow>
+                <S.ChangePasswordButton type="button">비밀번호 변경</S.ChangePasswordButton>
+                <S.LogoutButton type="button" onClick={handleLogout}>
+                  로그아웃
+                </S.LogoutButton>
+              </S.ProfileActionRow>
             </S.Card>
 
             <S.Card>
@@ -317,7 +312,7 @@ const ProfilePage = () => {
                 <div>
                   <S.AccountLabel>계좌 번호</S.AccountLabel>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                    <S.AccountNumber>{dummyAccount.accountNumber}</S.AccountNumber>
+                    <S.AccountNumber>{account.accountNumber}</S.AccountNumber>
                     <S.CopyButton onClick={handleCopyAccount}>
                       <Copy size={14} /> 복사하기
                     </S.CopyButton>
@@ -327,78 +322,91 @@ const ProfilePage = () => {
 
               <S.BalanceCard>
                 <S.BalanceLabel>현재 잔액</S.BalanceLabel>
-                <S.BalanceAmount>{formatCurrency(dummyAccount.balance)}</S.BalanceAmount>
+                <S.BalanceAmount>{formatCurrency(account.balance)}</S.BalanceAmount>
               </S.BalanceCard>
-
-              <S.AccountButtons>
-                <S.DepositButton type="button">
-                  <ArrowDownLeft size={16} /> 입금
-                </S.DepositButton>
-                <S.WithdrawButton type="button">
-                  <ArrowUpRight size={16} /> 출금
-                </S.WithdrawButton>
-              </S.AccountButtons>
             </S.Card>
           </S.LeftColumn>
 
           <S.RightColumn>
             <S.Card>
-              <S.CardTitle>대시보드</S.CardTitle>
-              <S.DashboardGrid>
-                <S.SubSection>
-                  <S.SubSectionTitle>최근 기록 현황</S.SubSectionTitle>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <ImageIcon size={16} /> 사진 기록
-                    </S.StatLabel>
-                    <S.StatValue>{dummyRecords.photo}개</S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <FileText size={16} /> 자유 기록
-                    </S.StatLabel>
-                    <S.StatValue>{dummyRecords.free}개</S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <Mic size={16} /> 음성 기록
-                    </S.StatLabel>
-                    <S.StatValue>{dummyRecords.voice}개</S.StatValue>
-                  </S.StatRow>
-                  <S.StatRow>
-                    <S.StatLabel>
-                      <Bot size={16} /> AI 기록
-                    </S.StatLabel>
-                    <S.StatValue>{dummyRecords.ai}개</S.StatValue>
-                  </S.StatRow>
+              <S.DashboardHeader>
+                <S.CardTitle
+                  style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <Sparkles size={20} color={theme.colors.green900} />
+                  지난 달 리포트
+                </S.CardTitle>
+                <S.MonthBadge>
+                  {monthlyReport?.year_month
+                    ? formatShortDate(monthlyReport.year_month)
+                    : '지난 달'}{' '}
+                  기준
+                </S.MonthBadge>
+              </S.DashboardHeader>
 
-                  <S.SubSectionTitle style={{ marginTop: 24 }}>AI 분석</S.SubSectionTitle>
-                  {dummyAnalysis.map((item) => (
-                    <S.AnalysisRow key={item.label}>
-                      <S.AnalysisLabel>
-                        <S.AnalysisName>{item.label}</S.AnalysisName>
-                        <S.AnalysisPercent>{item.percentage}%</S.AnalysisPercent>
-                      </S.AnalysisLabel>
-                      <S.BarTrack>
-                        <S.BarFill $width={item.percentage} $color={item.color} />
-                      </S.BarTrack>
-                    </S.AnalysisRow>
-                  ))}
-                </S.SubSection>
+              {/* 핵심 요약 벤토 그리드 */}
+              <S.BentoGrid>
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor={theme.colors.gray100} $color={theme.colors.gray700}>
+                    <FileText size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>아카이빙 기록</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.total_records ?? 0}개</S.BentoValue>
+                </S.BentoCard>
 
-                <S.SubSection>
-                  <S.SubSectionTitle>하이라이트</S.SubSectionTitle>
-                  <S.HighlightCard>
-                    <S.HighlightImage src={dummyHighlight.imageUrl} alt="하이라이트 이미지" />
-                    <S.HighlightBadge>18장</S.HighlightBadge>
-                  </S.HighlightCard>
-                  <S.HighlightInfo>
-                    <S.HighlightDate>{dummyHighlight.date}</S.HighlightDate>
-                    <S.HighlightTitle>{dummyHighlight.title}</S.HighlightTitle>
-                    <S.HighlightDesc>{dummyHighlight.description}</S.HighlightDesc>
-                  </S.HighlightInfo>
-                </S.SubSection>
-              </S.DashboardGrid>
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#fee2e2" $color="#ef4444">
+                    <Heart size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>주요 감정</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.dominant_emotion ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#e0e7ff" $color="#6366f1">
+                    <Brain size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>핵심 주제</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.dominant_topic ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+
+                <S.BentoCard>
+                  <S.BentoIconWrapper $bgColor="#fef3c7" $color="#f59e0b">
+                    <Users size={18} />
+                  </S.BentoIconWrapper>
+                  <S.BentoLabel>주요 인물</S.BentoLabel>
+                  <S.BentoValue>{monthlyReport?.key_person ?? '-'}</S.BentoValue>
+                </S.BentoCard>
+              </S.BentoGrid>
+
+              {/* AI 하이라이트 섹션 */}
+              <S.AiHighlightWrapper>
+                <S.AiHighlightHeader>
+                  <S.AiBadge>
+                    <Sparkles size={14} /> AI PICK
+                  </S.AiBadge>
+                  <S.HighlightDate>
+                    {monthlyReport?.highlight_content
+                      ? formatShortDate(monthlyReport.highlight_content.created_at)
+                      : ''}
+                  </S.HighlightDate>
+                </S.AiHighlightHeader>
+
+                {monthlyReport?.highlight_content ? (
+                  <S.HighlightContent>
+                    <S.HighlightTitle>지난 달이 가장 빛나는 순간</S.HighlightTitle>
+                    <S.HighlightDesc>{`"${monthlyReport.highlight_content.preview}"`}</S.HighlightDesc>
+                    <S.HighlightActionButton
+                      type="button"
+                      onClick={() => router.push(`/story/${monthlyReport.highlight_content?.id}`)}
+                    >
+                      기록 자세히 보기 <ArrowUpRight size={16} />
+                    </S.HighlightActionButton>
+                  </S.HighlightContent>
+                ) : (
+                  <S.EmptyHint>지난 달 하이라이트로 선정된 기록이 아직 없습니다.</S.EmptyHint>
+                )}
+              </S.AiHighlightWrapper>
             </S.Card>
 
             <S.Card>
@@ -409,7 +417,7 @@ const ProfilePage = () => {
                 <S.FilterButton type="button">필터</S.FilterButton>
               </S.TransactionHeader>
 
-              {dummyTransactions.map((tx) => (
+              {transactions.map((tx) => (
                 <S.TransactionItem key={tx.id}>
                   <S.TransactionLeft>
                     <S.TransactionDot $isPositive={tx.amount > 0} />

@@ -27,7 +27,7 @@ const normalizeUserProfile = (profile: UserProfile): UserProfile => ({
 
 export const profileService = {
   getMyProfile: async () => {
-    const { data } = await api.get<ApiResponse<UserProfile>>('/users/me');
+    const { data } = await api.get<ApiResponse<UserProfile>>('/users/me/');
 
     if (!data.data) {
       throw new Error('Failed to fetch profile data.');
@@ -43,11 +43,19 @@ export const profileService = {
       formData.append('nickname', payload.nickname);
     }
 
+    if (payload.tree_type !== undefined && payload.tree_type !== null) {
+      formData.append('tree_type', String(payload.tree_type));
+    }
+
+    if (payload.tree_color !== undefined && payload.tree_color !== null) {
+      formData.append('tree_color', payload.tree_color);
+    }
+
     if (payload.profile_image !== undefined && payload.profile_image) {
       formData.append('profile_image', payload.profile_image);
     }
 
-    const { data } = await api.patch<ApiResponse<UserProfile>>('/users/me', formData, {
+    const { data } = await api.patch<ApiResponse<UserProfile>>('/users/me/', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
 

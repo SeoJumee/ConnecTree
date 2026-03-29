@@ -3,9 +3,10 @@
   "deployer": "0xeac42e068068eee09209c37904d6e8dda833724f",
   "contracts": {
     "EntryPoint": "0x3E1B17DFA2C0Ea1fa77a3D05F3eBBE1784F6D28e",
-    "AccountFactory": "0x6120591adff5585ad870a1a81fec3b4ebfa2a62e",
+    "AccountFactory": "0xa5969fdC94631CdF05D478E1C70FB4315A5cB75a",
     "ServicePaymaster": "0x190c79ee6eb143AcA15C1B433dc69f3BAC9fD8c5",
-    "OffChainGatekeeper": "0xE402311f30aC000D46E00E5Ad792188D12a0981B"
+    "OffChainGatekeeper": "0xE402311f30aC000D46E00E5Ad792188D12a0981B",
+    "ConnectreeNFT": "0xb94566d9c60114fcd7a7274e1e2bc008951037d8"
   },
-  "deployedAt": "2026-03-25T05:30:47.822Z"
+  "deployedAt": "2026-03-28T08:17:18.568Z"
 }

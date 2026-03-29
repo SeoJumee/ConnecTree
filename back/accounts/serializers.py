@@ -27,6 +27,11 @@ class CustomRegisterSerializer(RegisterSerializer):
     """
     nickname = serializers.CharField(min_length=2, max_length=20)
 
+    def validate_email(self, value: str) -> str:
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError("이미 가입된 이메일입니다.")
+        return value
+
     def validate_password1(self, value: str) -> str:
         if ' ' in value:
             raise serializers.ValidationError("비밀번호에 공백을 포함할 수 없습니다.")
