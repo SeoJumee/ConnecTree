@@ -438,6 +438,10 @@ export const ModalCard = styled.div`
   animation: ${popInCard} 0.24s ease-out;
 `;
 
+export const AiPromptModalCard = styled(ModalCard)`
+  width: min(100%, 720px);
+`;
+
 export const ModalHeader = styled.div`
   display: flex;
   align-items: center;
@@ -467,6 +471,74 @@ export const ModalBody = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+`;
+
+export const AiPromptBody = styled.div`
+  padding: 0 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+`;
+
+export const AiPromptDescription = styled.p`
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.5;
+`;
+
+export const AiQuestionBlock = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+`;
+
+export const AiQuestionLabel = styled.label`
+  color: #1f2937;
+  font-size: 0.95rem;
+  font-weight: 700;
+`;
+
+export const AiQuestionTextarea = styled.textarea`
+  width: 100%;
+  min-height: 110px;
+  border: 1px solid #d1d5db;
+  border-radius: 1rem;
+  background: #f9fafb;
+  padding: 0.95rem 1rem;
+  color: #374151;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+
+  &:focus {
+    border-color: #86efac;
+    background: #ffffff;
+  }
+`;
+
+export const AiOpeningPreview = styled.div`
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+  border: 1px solid #bbf7d0;
+  padding: 1.1rem 1.15rem;
+  color: #166534;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.7;
+`;
+
+export const AiPromptFooter = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+  }
 `;
 
 export const FilterModalOverlay = styled.div`
@@ -920,4 +992,9 @@ export const SubmitAction = styled.button`
   font-weight: 700;
   padding: 0.78rem 1.5rem;
   cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
 `;

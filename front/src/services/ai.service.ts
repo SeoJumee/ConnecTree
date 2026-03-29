@@ -1,6 +1,9 @@
 import api from '@/api/instance';
 import type { MonthlyAiReport } from '@/app/profile/types';
 import type {
+  AiOpeningGeneratePayload,
+  AiOpeningGenerateResponse,
+  AiWritingSessionResponse,
   NftGeneratePayload,
   NftGenerateResponse,
   NftMintPayload,
@@ -30,6 +33,36 @@ const toAbsoluteUrl = (value: string | null) => {
 };
 
 export const aiService = {
+  async createWritingSession() {
+    const { data } = await api.post<AiWritingSessionResponse | ApiResponse<AiWritingSessionResponse>>(
+      '/ai/sessions/',
+    );
+
+    const payload = isWrappedResponse(data) ? data.data : data;
+
+    if (!payload) {
+      throw new Error('AI 글쓰기 세션을 생성하지 못했습니다.');
+    }
+
+    return payload;
+  },
+
+  async generateOpening(payload: AiOpeningGeneratePayload) {
+    const { data } = await api.post<
+      AiOpeningGenerateResponse | ApiResponse<AiOpeningGenerateResponse>
+    >(`/ai/sessions/${payload.sessionId}/generate-opening/`, {
+      answers: payload.answers,
+    });
+
+    const responsePayload = isWrappedResponse(data) ? data.data : data;
+
+    if (!responsePayload) {
+      throw new Error('AI 오프닝 문장을 생성하지 못했습니다.');
+    }
+
+    return responsePayload;
+  },
+
   async getMonthlyReport() {
     const { data } = await api.get<MonthlyAiReport | ApiResponse<MonthlyAiReport>>(
       '/ai/reports/monthly/',
