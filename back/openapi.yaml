@@ -201,7 +201,7 @@ components:
 
     AIQuestionStatus:
       type: string
-      enum: [PENDING, ANSWERED]
+      enum: [GENERATED, ANSWERED]
 
     AIQuestion:
       type: object
@@ -221,6 +221,7 @@ components:
 
     AIWritingSessionResponse:
       type: object
+      required: [session_id, source_type, questions]
       properties:
         session_id:
           type: string
@@ -233,8 +234,30 @@ components:
           items:
             $ref: '#/components/schemas/AIQuestion'
 
+    AIAnswerItem:
+      type: object
+      required: [order, answer]
+      properties:
+        order:
+          type: integer
+          minimum: 1
+        answer:
+          type: string
+
+    AIOpeningGenerateRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/AIAnswerItem'
+
     AIOpeningGenerateResponse:
       type: object
+      required: [session_id, opening_sentence]
       properties:
         session_id:
           type: string
@@ -245,6 +268,7 @@ components:
 
     MonthlyHighlightContent:
       type: object
+      required: [id, preview, created_at]
       properties:
         id:
           type: string
@@ -257,6 +281,7 @@ components:
 
     MonthlyAIReportResponse:
       type: object
+      required: [year_month, total_records, dominant_emotion, dominant_topic, key_person, highlight_content]
       properties:
         year_month:
           type: string
@@ -274,11 +299,13 @@ components:
           type: string
           nullable: true
         highlight_content:
-          $ref: '#/components/schemas/MonthlyHighlightContent'
+          allOf:
+            - $ref: '#/components/schemas/MonthlyHighlightContent'
           nullable: true
 
     NFTSummaryResponse:
       type: object
+      required: [value_token_id, summary]
       properties:
         value_token_id:
           type: string
@@ -2406,7 +2433,7 @@ paths:
       tags: [Voices]
       summary: 음성 모델 학습 시작
       description: |
-        녹음 파일 11개를 업로드하고 ElevenLabs 음성 모델 학습을 비동기로 시작합니다.
+        녹음 파일 11개를 업로드하고 음성 모델 학습 준비를 비동기로 시작합니다.
         기존 모델이 있으면 재학습(덮어쓰기)합니다.
         학습 완료 여부는 `GET /voices/my-model` 폴링으로 확인합니다.
       requestBody:
@@ -2913,8 +2940,8 @@ paths:
     post:
       summary: "AI 글쓰기 세션 생성"
       description: |
-        구글 로그인 유저만 사용 가능합니다.
-        AI가 랜덤 질문 3개를 생성하여 세션과 함께 반환합니다.
+        구글 캘린더 일정이 있으면 일정 기반 질문을 생성하고,
+        없으면 랜덤 질문 3개를 반환합니다.
         이후 `/ai/sessions/{session_id}/generate-opening/`을 호출하여 오프닝 문장을 생성합니다.
       tags: [AI]
       security:
@@ -2934,25 +2961,17 @@ paths:
                     order: 1
                     text: "오늘 가장 기억에 남는 순간은 무엇인가요?"
                     answer_text: null
-                    status: "PENDING"
+                    status: "GENERATED"
                   - id: "q2uuid"
                     order: 2
                     text: "그 순간에 함께 있었던 사람은 누구인가요?"
                     answer_text: null
-                    status: "PENDING"
+                    status: "GENERATED"
                   - id: "q3uuid"
                     order: 3
                     text: "그때 느낀 감정을 한 단어로 표현한다면?"
                     answer_text: null
-                    status: "PENDING"
-        '403':
-          description: 구글 로그인 유저가 아님
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                detail: 구글 로그인 사용자만 AI 기록 작성 기능을 사용할 수 있습니다.
+                    status: "GENERATED"
 
   /ai/sessions/{session_id}/generate-opening/:
     post:
@@ -2976,25 +2995,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [answers]
-              properties:
-                answers:
-                  type: array
-                  minItems: 3
-                  maxItems: 3
-                  description: 질문 순서(order)에 대응하는 답변 3개
-                  items:
-                    type: object
-                    required: [order, answer]
-                    properties:
-                      order:
-                        type: integer
-                        minimum: 1
-                        description: 질문 순서 (1, 2, 3)
-                      answer:
-                        type: string
-                        description: 해당 질문에 대한 답변
+              $ref: '#/components/schemas/AIOpeningGenerateRequest'
             example:
               answers:
                 - order: 1
