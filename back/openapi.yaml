@@ -223,7 +223,6 @@ components:
     AIWritingSessionResponse:
       type: object
       required: [session_id, source_type, questions]
-      required: [session_id, source_type, questions]
       properties:
         session_id:
           type: string
@@ -260,7 +259,6 @@ components:
     AIOpeningGenerateResponse:
       type: object
       required: [session_id, opening_sentence]
-      required: [session_id, opening_sentence]
       properties:
         session_id:
           type: string
@@ -271,7 +269,6 @@ components:
 
     MonthlyHighlightContent:
       type: object
-      required: [id, preview, created_at]
       required: [id, preview, created_at]
       properties:
         id:
@@ -285,7 +282,6 @@ components:
 
     MonthlyAIReportResponse:
       type: object
-      required: [year_month, total_records, dominant_emotion, dominant_topic, key_person, highlight_content]
       required: [year_month, total_records, dominant_emotion, dominant_topic, key_person, highlight_content]
       properties:
         year_month:
@@ -310,7 +306,6 @@ components:
 
     NFTSummaryResponse:
       type: object
-      required: [value_token_id, summary]
       required: [value_token_id, summary]
       properties:
         value_token_id:
@@ -3064,12 +3059,10 @@ paths:
                     text: "오늘 가장 기억에 남는 순간은 무엇인가요?"
                     answer_text: null
                     status: "GENERATED"
-                    status: "GENERATED"
                   - id: "q2uuid"
                     order: 2
                     text: "그 순간에 함께 있었던 사람은 누구인가요?"
                     answer_text: null
-                    status: "GENERATED"
                     status: "GENERATED"
                   - id: "q3uuid"
                     order: 3
@@ -3084,7 +3077,7 @@ paths:
                 $ref: '#/components/schemas/DetailErrorResponse'
               example:
                 detail: 구글 로그인 사용자만 AI 기록 작성 기능을 사용할 수 있습니다.
-                    status: "GENERATED"
+                status: "GENERATED"
 
   /ai/sessions/{session_id}/generate-opening/:
     post:
