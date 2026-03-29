@@ -69,7 +69,62 @@ def create_wallet(user, user_password) -> Wallet:
     
     AssetAccount.objects.create(user=user, network=get_default_network(), wallet=wallet, balance=0)
 
+    # 신규 가입 유저에게 웰컴 토큰(100 SSF) 지급 (비동기)
+    from relayer.tasks import fund_welcome_tokens_task
+    fund_welcome_tokens_task.delay(ca_address, amount=100)
+
     return wallet
+
+def get_personal_transfer_op_service(user, to_address, amount):
+    """
+    개인 AA 지갑에서 SSF 토큰을 송금하기 위한 UserOperation 데이터 생성
+    """
+    member = get_user_wallet_info(user)
+    wallet = member.wallet
+    checksum_wallet_addr = Web3.to_checksum_address(wallet.wallet_address)
+    
+    # 1. 온체인 배포 여부 확인 (initCode 결정)
+    code = w3.eth.get_code(checksum_wallet_addr)
+    init_code = b''
+    is_deployed = not (code == b'' or code == Web3.to_bytes(hexstr='0x'))
+    
+    if not is_deployed:
+        owners = [Web3.to_checksum_address(member.signer_address)]
+        threshold = 1
+        salt = int(wallet.salt)
+        factory_data = factory_contract.encode_abi("createAccount", args=[owners, threshold, salt])
+        init_code = Web3.to_bytes(hexstr=FACTORY_ADDRESS) + Web3.to_bytes(hexstr=factory_data.replace("0x", ""))
+
+    # 2. 온체인 논스 및 가스비
+    nonce = entry_point_contract.functions.getNonce(checksum_wallet_addr, 0).call()
+    gas_price = w3.eth.gas_price
+
+    # 3. SSF 토큰 전송용 callData (ERC20.transfer -> Wallet.execute)
+    ssf_token_address = getattr(settings, 'SSF_TOKEN_ADDRESS', None)
+    ERC20_ABI = [{"constant": False, "inputs": [{"name": "_to", "type": "address"}, {"name": "_value", "type": "uint256"}], "name": "transfer", "outputs": [{"name": "", "type": "bool"}], "type": "function"}]
+    
+    token_contract = w3.eth.contract(address=Web3.to_checksum_address(ssf_token_address), abi=ERC20_ABI)
+    transfer_data = token_contract.encode_abi("transfer", args=[Web3.to_checksum_address(to_address), int(amount)])
+    
+    account_contract = w3.eth.contract(abi=ACCOUNT_ABI)
+    execute_call_data = account_contract.encode_abi(
+        "execute", 
+        args=[Web3.to_checksum_address(ssf_token_address), 0, Web3.to_bytes(hexstr=transfer_data)]
+    )
+
+    return {
+        'sender': checksum_wallet_addr,
+        'nonce': hex(nonce),
+        'initCode': '0x' + init_code.hex() if init_code else '0x',
+        'callData': execute_call_data,
+        'maxFeePerGas': hex(gas_price),
+        'maxPriorityFeePerGas': hex(gas_price),
+        'callGasLimit': hex(1000000) if not is_deployed else hex(500000),
+        'verificationGasLimit': hex(600000) if not is_deployed else hex(300000),
+        'preVerificationGas': hex(200000),
+        'paymasterAndData': '0x',
+        'is_deployed': is_deployed
+    }
 
 def authorize_service(user, password, session_key_address, duration_hours) -> str:
     """

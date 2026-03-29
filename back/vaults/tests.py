@@ -62,7 +62,7 @@ class VaultServiceTest(TestCase):
 
         # 2. 송금 제안을 위한 UserOperation 데이터 생성 (Mocking 온체인 조회)
         to_address = "0xRecipientAddress"
-        amount = Web3.to_wei(0.1, 'ether')
+        amount = 100 # SSF 토큰은 소수점이 없으므로 정수 단위 사용
         dummy_signature = "0x" + "f" * 130 # 65 bytes hex
         
         # 프론트엔드에서 생성해 보내주는 UserOperation 형태 모사

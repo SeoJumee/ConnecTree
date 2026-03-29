@@ -134,3 +134,51 @@ def process_bundle_and_send():
                 tx.status = TransactionStatus.FAILED
                 tx.save()
             return f"Relayer Error: {str(e)}"
+
+@shared_task
+def fund_welcome_tokens_task(target_wallet_address, amount=100):
+    """
+    신규 가입 유저에게 웰컴 토큰(SSF)을 지급하는 비동기 작업
+    """
+    w3 = Web3(Web3.HTTPProvider(settings.PRIVATE_CHAIN_RPC_URL))
+    ssf_address = getattr(settings, 'SSF_TOKEN_ADDRESS', None)
+    relayer_priv_key = getattr(settings, 'RELAYER_PRIVATE_KEY', None)
+
+    if not ssf_address or not relayer_priv_key:
+        return "Config missing: SSF_TOKEN_ADDRESS or RELAYER_PRIVATE_KEY"
+
+    # ERC20 최소 ABI (SSF 토큰 전송용)
+    ERC20_ABI = [
+        {
+            "constant": False,
+            "inputs": [{"name": "_to", "type": "address"}, {"name": "_value", "type": "uint256"}],
+            "name": "transfer",
+            "outputs": [{"name": "", "type": "bool"}],
+            "type": "function"
+        }
+    ]
+
+    try:
+        relayer_account = w3.eth.account.from_key(relayer_priv_key)
+        token_contract = w3.eth.contract(address=Web3.to_checksum_address(ssf_address), abi=ERC20_ABI)
+        
+        # 0 소수점 규칙 준수: 정수 그대로 사용 (100 SSF)
+        amount_int = int(amount)
+        
+        tx = token_contract.functions.transfer(
+            Web3.to_checksum_address(target_wallet_address), 
+            amount_int
+        ).build_transaction({
+            'from': relayer_account.address,
+            'nonce': w3.eth.get_transaction_count(relayer_account.address, 'pending'),
+            'gas': 150000, # ERC-20 전송에 넉넉한 가스 한도
+            'gasPrice': w3.eth.gas_price,
+            'chainId': int(settings.CHAIN_ID) if hasattr(settings, 'CHAIN_ID') and settings.CHAIN_ID else w3.eth.chain_id
+        })
+
+        signed_tx = w3.eth.account.sign_transaction(tx, relayer_priv_key)
+        tx_hash = w3.eth.send_raw_transaction(signed_tx.raw_transaction)
+        
+        return f"Welcome tokens (100 SSF) sent to {target_wallet_address}. Tx: {tx_hash.hex()}"
+    except Exception as e:
+        return f"Failed to fund welcome tokens: {str(e)}"
