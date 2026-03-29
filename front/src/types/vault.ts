@@ -93,6 +93,8 @@ export interface VaultUserOperationData {
   verificationGasLimit: `0x${string}`;
   preVerificationGas: `0x${string}`;
   paymasterAndData: `0x${string}`;
+  signature: `0x${string}`;
+  userOpHash: `0x${string}`;
   is_deployed: boolean;
 }
 

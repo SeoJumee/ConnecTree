@@ -26,8 +26,9 @@ import {
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
 import { useSendPersonalTransferMutation } from '@/hooks/queries/wallet-transfer';
-import { signUserOperationHashWithWallet, signUserOperationWithWallet } from '@/lib/user-operation';
+import { signUserOpHashWithPassword } from '@/lib/local-wallet-signing';
 import { vaultService } from '@/services/vault.service';
+import { walletService } from '@/services/wallet.service';
 import { walletTransferService } from '@/services/wallet-transfer.service';
 import {
   mapTransactionToWorthItem,
@@ -72,6 +73,24 @@ const extractUserOpHash = (transactionId: string, transactions: TransactionSigni
     targetTransaction?.user_op_data?.hash ??
     null
   );
+};
+
+const requestSigningPassword = () => {
+  if (typeof window === 'undefined') {
+    throw new Error('브라우저 환경에서만 서명할 수 있습니다.');
+  }
+
+  const password = window.prompt('UserOperation 서명을 위해 로그인 비밀번호를 입력해 주세요.');
+
+  if (password === null) {
+    throw new Error('서명을 취소했습니다.');
+  }
+
+  if (!password) {
+    throw new Error('비밀번호를 입력해 주세요.');
+  }
+
+  return password;
 };
 
 const mapVaultMembersToWalletMembers = (
@@ -241,6 +260,17 @@ const AccountDetailPage = () => {
     [approvalThreshold, transactions],
   );
 
+  const signUserOperationHash = async (userOpHash: `0x${string}`) => {
+    const password = requestSigningPassword();
+    const signingMaterial = await walletService.getSigningMaterial();
+
+    return signUserOpHashWithPassword({
+      signingMaterial,
+      password,
+      userOpHash,
+    });
+  };
+
   const handleApproveTransaction = async (transactionId: string) => {
     const userOpHash = extractUserOpHash(transactionId, transactions);
 
@@ -250,7 +280,7 @@ const AccountDetailPage = () => {
     }
 
     try {
-      const signature = await signUserOperationHashWithWallet(userOpHash as `0x${string}`);
+      const signature = await signUserOperationHash(userOpHash as `0x${string}`);
 
       await approveVaultTransactionMutation.mutateAsync({
         txId: transactionId,
@@ -330,7 +360,7 @@ const AccountDetailPage = () => {
         amount: trimmedAmount,
       });
 
-      const { signature } = await signUserOperationWithWallet(userOperation);
+      const signature = await signUserOperationHash(userOperation.userOpHash);
 
       await sendPersonalTransferMutation.mutateAsync({
         to_address: vaultAddress,
@@ -379,7 +409,7 @@ const AccountDetailPage = () => {
         amount: trimmedAmount,
       });
 
-      const { signature } = await signUserOperationWithWallet(userOperation);
+      const signature = await signUserOperationHash(userOperation.userOpHash);
 
       await proposeVaultTransferMutation.mutateAsync({
         to_address: trimmedAddress,
@@ -676,7 +706,7 @@ const AccountDetailPage = () => {
           isOpen={isDepositModalOpen}
           title="입금하기"
           descriptionText="개인 AA 지갑에서 현재 금고 주소로 송금합니다."
-          submitLabel="지갑으로 서명하고 입금하기"
+          submitLabel="비밀번호로 서명하고 입금하기"
           toAddress={worthAccount.vaultAddress ?? ''}
           amount={depositAmount}
           description={depositDescription}
@@ -692,8 +722,8 @@ const AccountDetailPage = () => {
         <TransferRequestModal
           isOpen={isWithdrawModalOpen}
           title="출금 요청"
-          descriptionText="금고 UserOperation을 받아 브라우저 지갑으로 서명한 뒤 출금 제안을 등록합니다."
-          submitLabel="지갑으로 서명하고 출금 요청하기"
+          descriptionText="금고 UserOperation을 받아 로컬 keystore로 서명한 뒤 출금 제안을 등록합니다."
+          submitLabel="비밀번호로 서명하고 출금 요청하기"
           toAddress={withdrawToAddress}
           amount={withdrawAmount}
           description={withdrawDescription}

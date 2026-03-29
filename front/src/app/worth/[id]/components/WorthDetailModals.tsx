@@ -148,7 +148,8 @@ export const TransferRequestModal = ({
         <S.ModalDescription>{descriptionText}</S.ModalDescription>
 
         <S.TransferNoticeBox>
-          백엔드가 내려준 UserOperation 해시에 브라우저 지갑으로 서명한 뒤 요청을 전송합니다.
+          백엔드가 내려준 UserOperation 해시에 로그인 비밀번호로 복호화한 로컬 키로 서명한 뒤
+          요청을 전송합니다.
         </S.TransferNoticeBox>
 
         <S.FormField>
