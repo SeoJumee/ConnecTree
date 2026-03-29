@@ -36,6 +36,18 @@ FACTORY_ADDRESS = Web3.to_checksum_address(settings.CONTRACTS.get('AccountFactor
 factory_contract = w3.eth.contract(address=FACTORY_ADDRESS, abi=ACCOUNT_FACTORY_ABI)
 entry_point_contract = w3.eth.contract(address=ENTRY_POINT_ADDRESS, abi=ENTRY_POINT_ABI)
 
+# ERC20 최소 ABI (SSF 토큰 전송용)
+ERC20_ABI = [
+    {
+        "constant": False,
+        "inputs": [{"name": "_to", "type": "address"}, {"name": "_value", "type": "uint256"}],
+        "name": "transfer",
+        "outputs": [{"name": "", "type": "bool"}],
+        "type": "function"
+    }
+]
+SSF_TOKEN_ADDRESS = getattr(settings, 'SSF_TOKEN_ADDRESS', None)
+
 def _get_user_signer_address(user):
     """유저의 개인 지갑 EOA 주소를 안전하게 가져옴"""
     personal_info = UserWalletMember.objects.filter(user=user, wallet__type=WalletType.PERSONAL).first()
@@ -302,10 +314,22 @@ def get_user_op_data_service(vault_id, to_address, amount):
 
     # 3. execute 메서드 호출용 callData 미리 인코딩
     account_contract = w3.eth.contract(abi=ACCOUNT_ABI)
-    execute_call_data = account_contract.encode_abi(
-        "execute", 
-        args=[Web3.to_checksum_address(to_address), int(amount), b'']
-    )
+    
+    # SSF_TOKEN_ADDRESS가 있으면 토큰 전송, 없으면 네이티브 전송
+    if SSF_TOKEN_ADDRESS:
+        token_contract = w3.eth.contract(address=Web3.to_checksum_address(SSF_TOKEN_ADDRESS), abi=ERC20_ABI)
+        # transfer(to, amount) 데이터 생성
+        transfer_data = token_contract.encode_abi("transfer", args=[Web3.to_checksum_address(to_address), int(amount)])
+        # execute(SSF_TOKEN_ADDRESS, 0, transfer_data)
+        execute_call_data = account_contract.encode_abi(
+            "execute", 
+            args=[Web3.to_checksum_address(SSF_TOKEN_ADDRESS), 0, Web3.to_bytes(hexstr=transfer_data)]
+        )
+    else:
+        execute_call_data = account_contract.encode_abi(
+            "execute", 
+            args=[Web3.to_checksum_address(to_address), int(amount), b'']
+        )
 
     return {
         'sender': checksum_vault_addr,
