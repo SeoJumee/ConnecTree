@@ -60,9 +60,10 @@ class RelayerTaskTest(TestCase):
         }
 
 
+    @patch('relayer.tasks.get_user_op_hash')
     @patch('relayer.tasks.Web3')
     @patch('relayer.tasks.get_abi')
-    def test_bundle_simulation_failure_diagnosis(self, mock_get_abi, mock_web3_class):
+    def test_bundle_simulation_failure_diagnosis(self, mock_get_abi, mock_web3_class, mock_get_user_op_hash):
         """
         번들 시뮬레이션 실패 시, 개별 트랜잭션을 진단하여 성공 가능한 것만 보내는지 검증
         """
@@ -76,6 +77,10 @@ class RelayerTaskTest(TestCase):
         
         mock_contract = MagicMock()
         mock_w3.eth.contract.return_value = mock_contract
+        mock_get_user_op_hash.side_effect = lambda op: {
+            self.dummy_op_1["sender"]: "0xop1",
+            self.dummy_op_2["sender"]: "0xop2",
+        }[op["sender"]]
 
         # 1번 Tx(실패 대상), 2번 Tx(성공 대상) 생성
         tx1 = AssetTransaction.objects.create(
@@ -102,6 +107,15 @@ class RelayerTaskTest(TestCase):
             return mock_call_obj
 
         mock_contract.functions.handleOps.side_effect = handle_ops_side_effect
+        mock_contract.events.UserOperationEvent.return_value.process_receipt.return_value = [
+            {
+                "args": {
+                    "userOpHash": "0xop2",
+                    "success": True,
+                    "actualGasUsed": 21000,
+                }
+            }
+        ]
         mock_w3.eth.account.sign_transaction.return_value.raw_transaction = b'signed_tx'
         mock_w3.eth.send_raw_transaction.return_value = MagicMock(hex=lambda: "0xHASH")
         mock_w3.eth.wait_for_transaction_receipt.return_value = MagicMock(status=1, gasUsed=100000)
@@ -115,12 +129,26 @@ class RelayerTaskTest(TestCase):
 
         # 1번은 FAILED여야 함
         self.assertEqual(tx1.status, TransactionStatus.FAILED)
-        self.assertTrue(RelayerLog.objects.filter(object_id=tx1.id, error_msg__icontains="AA21").exists())
+        self.assertTrue(
+            RelayerLog.objects.filter(
+                object_id=tx1.id,
+                user_op_hash="0xop1",
+                error_msg__icontains="AA21",
+            ).exists()
+        )
 
         # 2번은 SUCCESS여야 함
         self.assertEqual(tx2.status, TransactionStatus.SUCCESS)
         self.assertEqual(tx2.tx_hash, "0xHASH")
-        self.assertTrue(RelayerLog.objects.filter(object_id=tx2.id, tx_hash="0xHASH").exists())
+        self.assertTrue(
+            RelayerLog.objects.filter(
+                object_id=tx2.id,
+                tx_hash="0xHASH",
+                user_op_hash="0xop2",
+                gas_used=21000,
+                error_msg__isnull=True,
+            ).exists()
+        )
 
     def test_integration_simple_send(self):
         """

@@ -5,6 +5,12 @@ export interface MyVoiceModel {
   updated_at: string;
 }
 
+export interface TrainVoiceResponse {
+  model_id?: string;
+  profile_id?: string;
+  status: 'INCOMPLETE' | 'PROCESSING' | 'READY' | 'FAILED';
+}
+
 export interface AvailableVoiceModel {
   id: string;
   owner_nickname: string;
@@ -21,7 +27,11 @@ export interface VoiceAsset {
 }
 
 export interface GenerateTtsPayload {
-  voice_model_id: string;
+  voice_profile_id: string;
   text: string;
   content_id?: string;
+}
+
+export interface VoicePermissionPayload {
+  user_id: string;
 }
