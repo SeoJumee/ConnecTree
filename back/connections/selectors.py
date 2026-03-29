@@ -14,9 +14,13 @@ def get_connection_or_404(*, connection_id) -> Connection:
 
 def get_user_connections(*, user) -> QuerySet:
     """유저가 속한 모임 목록. member_count annotate 포함."""
+    user_connection_ids = ConnectionMember.objects.filter(user=user).values_list(
+        "connection_id",
+        flat=True,
+    )
     return (
-        Connection.objects.filter(members=user)
-        .annotate(member_count=Count("connectionmember"))
+        Connection.objects.filter(id__in=user_connection_ids)
+        .annotate(member_count=Count("members", distinct=True))
         .prefetch_related("connectionmember_set")
         .order_by("-created_at")
     )
