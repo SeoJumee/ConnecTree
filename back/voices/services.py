@@ -4,6 +4,7 @@ import mimetypes
 import uuid
 import wave
 import requests
+import subprocess
 
 from pathlib import Path
 from django.conf import settings
@@ -172,6 +173,31 @@ def _call_gptsovits_tts(*, reference_file_path: Path, prompt_text: str, text: st
     return response.content
 
 
+def convert_audio_to_wav(input_path: str) -> str:
+    input_file = Path(input_path)
+    output_path = str(input_file.with_suffix("")) + f"_{uuid.uuid4().hex}.wav"
+
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i", str(input_file),
+                "-ar", "22050",
+                "-ac", "1",
+                output_path,
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        return output_path
+
+    except subprocess.CalledProcessError as exc:
+        error_message = exc.stderr.decode("utf-8", errors="ignore") if exc.stderr else str(exc)
+        raise RuntimeError(f"ffmpeg 변환 실패: {error_message}") from exc
+
+
 def start_voice_training(*, user, files):
     _ensure_dirs()
 
@@ -199,17 +225,39 @@ def start_voice_training(*, user, files):
     for idx, file in enumerate(files):
         transcript = VOICE_SCRIPT_LIST[idx] if idx < len(VOICE_SCRIPT_LIST) else ""
 
-        file_name = f"{uuid.uuid4().hex}_{file.name}"
-        save_path = VOICE_ORIGINS_DIR / file_name
+        original_file_name = f"{uuid.uuid4().hex}_{file.name}"
+        original_save_path = VOICE_ORIGINS_DIR / original_file_name
 
-        with open(save_path, "wb") as f:
+        with open(original_save_path, "wb") as f:
             for chunk in file.chunks():
                 f.write(chunk)
+
+        final_file_path = str(original_save_path)
+
+        try:
+            converted_wav_path = convert_audio_to_wav(str(original_save_path))
+
+            try:
+                if original_save_path.exists():
+                    original_save_path.unlink()
+            except Exception as exc:
+                logger.warning("원본 음성 파일 삭제 실패: %s / %s", original_save_path, exc)
+
+            final_file_path = converted_wav_path
+
+        except Exception as exc:
+            logger.warning(
+                "음성 wav 변환 실패: user=%s, path=%s, error=%s",
+                user.id,
+                original_save_path,
+                exc,
+            )
+            final_file_path = str(original_save_path)
 
         origin = VoiceOrigin.objects.create(
             profile=voice_profile,
             owner=user,
-            file_path=str(save_path),
+            file_path=final_file_path,
             transcript=transcript,
             status=VoiceOrigin.Status.UPLOADED,
         )
@@ -301,6 +349,81 @@ def generate_tts(*, user, voice_profile_id: str, text: str, content_id: str | No
     )
 
     return voice_asset
+
+
+def generate_tts_stream(*, user, voice_profile_id: str, text: str) -> bytes:
+    """파일/DB 저장 없이 TTS 오디오 바이트만 반환 (임시 재생용)."""
+    try:
+        voice_profile = VoiceProfile.objects.get(
+            id=voice_profile_id,
+            status=VoiceProfile.Status.READY,
+        )
+    except VoiceProfile.DoesNotExist:
+        raise NotFound("사용 가능한 음성 프로필을 찾을 수 없습니다.")
+
+    is_owner = voice_profile.owner_id == user.id
+    has_permission = VoicePermission.objects.filter(
+        voice_profile=voice_profile,
+        user=user,
+    ).exists()
+
+    if not (is_owner or has_permission):
+        raise PermissionDenied("이 음성 프로필을 사용할 권한이 없습니다.")
+
+    reference_origin = voice_profile.representative_origin
+    if not reference_origin:
+        raise ValidationError("대표 reference 음성이 아직 준비되지 않았습니다.")
+
+    prompt_text = (reference_origin.transcript or "").strip()
+    if not prompt_text:
+        raise ValidationError("대표 reference 음성의 transcript가 없습니다.")
+
+    clean_text = text.strip()
+    if not clean_text:
+        raise ValidationError("읽을 문장을 입력해 주세요.")
+
+    reference_file_path = Path(reference_origin.file_path)
+    if not reference_file_path.exists():
+        raise ValidationError("대표 reference 음성 파일을 찾을 수 없습니다.")
+
+    return _call_gptsovits_tts(
+        reference_file_path=reference_file_path,
+        prompt_text=prompt_text,
+        text=clean_text,
+    )
+
+
+def generate_tts_stream_by_author(*, author, text: str) -> bytes:
+    """글 작성자의 VoiceProfile로 TTS 생성 (저장 없음)."""
+    try:
+        voice_profile = VoiceProfile.objects.get(
+            owner=author,
+            status=VoiceProfile.Status.READY,
+        )
+    except VoiceProfile.DoesNotExist:
+        raise NotFound("작성자의 음성 프로필이 없습니다.")
+
+    reference_origin = voice_profile.representative_origin
+    if not reference_origin:
+        raise ValidationError("작성자의 대표 reference 음성이 준비되지 않았습니다.")
+
+    prompt_text = (reference_origin.transcript or "").strip()
+    if not prompt_text:
+        raise ValidationError("대표 reference 음성의 transcript가 없습니다.")
+
+    clean_text = text.strip()
+    if not clean_text:
+        raise ValidationError("읽을 문장을 입력해 주세요.")
+
+    reference_file_path = Path(reference_origin.file_path)
+    if not reference_file_path.exists():
+        raise ValidationError("대표 reference 음성 파일을 찾을 수 없습니다.")
+
+    return _call_gptsovits_tts(
+        reference_file_path=reference_file_path,
+        prompt_text=prompt_text,
+        text=clean_text,
+    )
 
 
 def grant_voice_permission(*, owner, target_user_id: str) -> VoicePermission:
