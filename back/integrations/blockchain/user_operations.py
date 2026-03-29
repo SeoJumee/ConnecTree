@@ -35,20 +35,20 @@ def hex_to_int(data: Any) -> int:
     raise ValidationError("16진수 문자열 또는 int 형식의 UserOperation 필드가 필요합니다.")
 
 
-def format_user_op(op_dict: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "sender": Web3.to_checksum_address(op_dict["sender"]),
-        "nonce": hex_to_int(op_dict["nonce"]),
-        "initCode": hex_to_bytes(op_dict["initCode"]),
-        "callData": hex_to_bytes(op_dict["callData"]),
-        "callGasLimit": hex_to_int(op_dict["callGasLimit"]),
-        "verificationGasLimit": hex_to_int(op_dict["verificationGasLimit"]),
-        "preVerificationGas": hex_to_int(op_dict["preVerificationGas"]),
-        "maxFeePerGas": hex_to_int(op_dict["maxFeePerGas"]),
-        "maxPriorityFeePerGas": hex_to_int(op_dict["maxPriorityFeePerGas"]),
-        "paymasterAndData": hex_to_bytes(op_dict["paymasterAndData"]),
-        "signature": hex_to_bytes(op_dict.get("signature", "0x")),
-    }
+def format_user_op(op_dict: dict[str, Any]) -> tuple:
+    return (
+        Web3.to_checksum_address(op_dict["sender"]),
+        hex_to_int(op_dict["nonce"]),
+        hex_to_bytes(op_dict["initCode"]),
+        hex_to_bytes(op_dict["callData"]),
+        hex_to_int(op_dict["callGasLimit"]),
+        hex_to_int(op_dict["verificationGasLimit"]),
+        hex_to_int(op_dict["preVerificationGas"]),
+        hex_to_int(op_dict["maxFeePerGas"]),
+        hex_to_int(op_dict["maxPriorityFeePerGas"]),
+        hex_to_bytes(op_dict["paymasterAndData"]),
+        hex_to_bytes(op_dict.get("signature", "0x")),
+    )
 
 
 def get_user_op_hash(user_op_data: dict[str, Any]) -> str:
