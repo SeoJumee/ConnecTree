@@ -1,11 +1,11 @@
-"""voices 권한"""
+"""voices permissions."""
 from rest_framework.permissions import BasePermission
 
-from .models import VoiceModel
+from .models import VoiceProfile
 
 
-class IsVoiceModelOwner(BasePermission):
-    """요청자가 VoiceModel의 소유자인지 확인"""
+class IsVoiceProfileOwner(BasePermission):
+    """Check whether the requester owns a voice profile."""
 
     def has_permission(self, request, _view):
-        return VoiceModel.objects.filter(owner=request.user).exists()
+        return VoiceProfile.objects.filter(owner=request.user).exists()
