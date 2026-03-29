@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ArrowUpRight,
@@ -24,10 +24,11 @@ import { useMonthlyAiReportQuery } from '@/hooks/queries/ai';
 import {
   useDeleteMyProfileMutation,
   useMyProfileQuery,
+  useMyWalletQuery,
   useUpdateMyProfileMutation,
 } from '@/hooks/queries/profile';
 import { clearAuthSession } from '@/lib/auth-session';
-import type { AccountData, Transaction } from './types';
+import type { AccountData, PersonalWalletTransaction, Transaction } from './types';
 import ProfileSkeleton from './ProfileSkeleton';
 import * as S from './profile.style';
 
@@ -35,8 +36,10 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_NICKNAME_LENGTH = 20;
 
-const formatCurrency = (value: number) => `₩${value.toLocaleString('ko-KR')}`;
-const formatAmount = (value: number) => `${value > 0 ? '+' : ''}${value.toLocaleString('ko-KR')}원`;
+const formatCurrency = (value: number, symbol = '₩') => `${symbol}${value.toLocaleString('ko-KR')}`;
+
+const formatAmount = (value: number, symbol = '₩') =>
+  `${value > 0 ? '+' : '-'}${symbol}${Math.abs(value).toLocaleString('ko-KR')}`;
 
 const formatJoinedDate = (value: string) =>
   new Intl.DateTimeFormat('ko-KR', {
@@ -51,50 +54,62 @@ const formatShortDate = (value: string) =>
     month: '2-digit',
   }).format(new Date(value));
 
-const formatTreeType = (treeType: number | null) => {
-  if (!treeType) {
-    return '-';
+const formatWalletUpdatedDate = (value?: string) => {
+  if (!value) {
+    return '';
   }
 
-  return `${treeType}번`;
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
 };
 
-const formatTreeColor = (treeColor: string | null) => {
-  if (!treeColor) {
-    return '-';
+const mapTransactionCategory = (transaction: PersonalWalletTransaction) => {
+  const trimmedDescription = transaction.description?.trim();
+  if (trimmedDescription) {
+    return trimmedDescription;
   }
 
-  return treeColor;
+  switch (transaction.type) {
+    case 'INCOME':
+      return '입금';
+    case 'EXPENSE':
+      return '출금';
+    case 'TERMINATE':
+      return '해지 정산';
+    default:
+      return '거래';
+  }
 };
 
-const fallbackAccount: AccountData = {
-  accountNumber: '123-456-789012',
-  balance: 3200000,
-};
+const mapWalletTransaction = (transaction: PersonalWalletTransaction): Transaction => {
+  const numericAmount = Number(transaction.amount ?? 0);
+  const isPositive = transaction.type === 'INCOME';
+  const signedAmount = isPositive ? Math.abs(numericAmount) : -Math.abs(numericAmount);
+  const createdAt = new Date(transaction.created_at);
 
-const fallbackTransactions: Transaction[] = [
-  {
-    id: 1,
-    date: '2026.03.12',
-    time: '13:45',
-    category: '자동 적립',
-    amount: 50000,
-  },
-  {
-    id: 2,
-    date: '2026.03.10',
-    time: '11:03',
-    category: '정기 구독비',
-    amount: -50000,
-  },
-  {
-    id: 3,
-    date: '2026.03.09',
-    time: '09:14',
-    category: '추가 충전금',
-    amount: 50000,
-  },
-];
+  return {
+    id: transaction.id,
+    date: new Intl.DateTimeFormat('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(createdAt),
+    time: new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(createdAt),
+    category: mapTransactionCategory(transaction),
+    amount: signedAmount,
+    rawType: transaction.type,
+    rawStatus: transaction.status,
+  };
+};
 
 const ProfilePage = () => {
   const router = useRouter();
@@ -103,14 +118,36 @@ const ProfilePage = () => {
   const [editingNickname, setEditingNickname] = useState(false);
   const [tempNickname, setTempNickname] = useState('');
 
-  const { data: profile, isLoading, isError } = useMyProfileQuery();
+  const {
+    data: profile,
+    isLoading: isProfileLoading,
+    isError: isProfileError,
+  } = useMyProfileQuery();
+  const { data: wallet, isLoading: isWalletLoading, isError: isWalletError } = useMyWalletQuery();
   const { data: monthlyReport } = useMonthlyAiReportQuery();
   const { mutate: mutateProfile, isPending: isUpdatingProfile } = useUpdateMyProfileMutation();
   const { mutate: deleteMyProfile, isPending: isDeletingProfile } = useDeleteMyProfileMutation();
 
   const isProfileActionPending = isUpdatingProfile || isDeletingProfile;
-  const account = fallbackAccount;
-  const transactions = fallbackTransactions;
+
+  const account = useMemo<AccountData | null>(() => {
+    if (!wallet) {
+      return null;
+    }
+
+    return {
+      accountNumber: wallet.wallet_address,
+      balance: Number(wallet.balance ?? 0),
+      networkName: wallet.network_name,
+      networkSymbol: wallet.network_symbol,
+      updatedAt: wallet.updated_at,
+    };
+  }, [wallet]);
+
+  const transactions = useMemo<Transaction[]>(
+    () => (wallet?.transactions ?? []).map(mapWalletTransaction),
+    [wallet],
+  );
 
   const startNicknameEdit = () => {
     if (!profile || isProfileActionPending) {
@@ -191,11 +228,16 @@ const ProfilePage = () => {
   };
 
   const handleCopyAccount = async () => {
+    if (!account?.accountNumber) {
+      toast.error('복사할 계좌 정보가 없습니다.');
+      return;
+    }
+
     try {
       await navigator.clipboard.writeText(account.accountNumber);
-      toast.success('계좌번호를 복사했습니다.');
+      toast.success('계좌 정보를 복사했습니다.');
     } catch {
-      toast.error('계좌번호를 복사하지 못했습니다.');
+      toast.error('계좌 정보를 복사하지 못했습니다.');
     }
   };
 
@@ -242,11 +284,11 @@ const ProfilePage = () => {
     );
   };
 
-  if (isLoading) {
+  if (isProfileLoading) {
     return <ProfileSkeleton />;
   }
 
-  if (isError || !profile) {
+  if (isProfileError || !profile) {
     return (
       <CenteredPageWrapper>
         <S.Card style={{ width: '100%', maxWidth: 560 }}>
@@ -373,20 +415,6 @@ const ProfilePage = () => {
                 </S.FieldRow>
               </S.ProfileField>
 
-              <S.ProfileField>
-                <S.FieldLabel>나무 종류</S.FieldLabel>
-                <S.FieldRow>
-                  <S.FieldValue value={formatTreeType(profile.tree_type)} disabled />
-                </S.FieldRow>
-              </S.ProfileField>
-
-              <S.ProfileField>
-                <S.FieldLabel>나무 색상</S.FieldLabel>
-                <S.FieldRow>
-                  <S.FieldValue value={formatTreeColor(profile.tree_color)} disabled />
-                </S.FieldRow>
-              </S.ProfileField>
-
               <S.ProfileActionRow>
                 <S.LogoutButton type="button" onClick={handleLogout} disabled={isDeletingProfile}>
                   로그아웃
@@ -404,22 +432,50 @@ const ProfilePage = () => {
             <S.Card>
               <S.CardTitle>내 계좌</S.CardTitle>
 
-              <S.AccountNumberRow>
-                <div>
-                  <S.AccountLabel>계좌 번호</S.AccountLabel>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                    <S.AccountNumber>{account.accountNumber}</S.AccountNumber>
-                    <S.CopyButton onClick={handleCopyAccount}>
-                      <Copy size={14} /> 복사하기
-                    </S.CopyButton>
-                  </div>
-                </div>
-              </S.AccountNumberRow>
+              {isWalletLoading ? (
+                <S.EmptyHint>계좌 정보를 불러오는 중입니다.</S.EmptyHint>
+              ) : account ? (
+                <>
+                  <S.AccountNumberRow>
+                    <div>
+                      <S.AccountLabel>지갑 주소</S.AccountLabel>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                        <S.AccountNumber>{account.accountNumber}</S.AccountNumber>
+                        <S.CopyButton onClick={handleCopyAccount}>
+                          <Copy size={14} /> 복사하기
+                        </S.CopyButton>
+                      </div>
+                    </div>
+                  </S.AccountNumberRow>
 
-              <S.BalanceCard>
-                <S.BalanceLabel>현재 잔액</S.BalanceLabel>
-                <S.BalanceAmount>{formatCurrency(account.balance)}</S.BalanceAmount>
-              </S.BalanceCard>
+                  <S.BalanceCard>
+                    <S.BalanceLabel>
+                      현재 잔액
+                      {account.networkSymbol ? ` · ${account.networkSymbol}` : ''}
+                    </S.BalanceLabel>
+                    <S.BalanceAmount>
+                      {formatCurrency(account.balance, account.networkSymbol || '₩')}
+                    </S.BalanceAmount>
+                  </S.BalanceCard>
+
+                  <S.EmptyHint>
+                    {[
+                      account.networkName ? `network: ${account.networkName}` : null,
+                      account.updatedAt
+                        ? `최근 갱신: ${formatWalletUpdatedDate(account.updatedAt)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </S.EmptyHint>
+                </>
+              ) : (
+                <S.EmptyHint>
+                  {isWalletError
+                    ? '계좌 정보를 불러오지 못했습니다.'
+                    : '연결된 계좌 정보가 없습니다.'}
+                </S.EmptyHint>
+              )}
             </S.Card>
           </S.LeftColumn>
 
@@ -433,7 +489,9 @@ const ProfilePage = () => {
                   지난달 리포트
                 </S.CardTitle>
                 <S.MonthBadge>
-                  {monthlyReport?.year_month ? formatShortDate(monthlyReport.year_month) : '집계 중'}
+                  {monthlyReport?.year_month
+                    ? formatShortDate(monthlyReport.year_month)
+                    : '집계 중'}
                 </S.MonthBadge>
               </S.DashboardHeader>
 
@@ -485,7 +543,7 @@ const ProfilePage = () => {
 
                 {monthlyReport?.highlight_content ? (
                   <S.HighlightContent>
-                    <S.HighlightTitle>지난 달 가장 빛나던 순간</S.HighlightTitle>
+                    <S.HighlightTitle>지난달 가장 빛나던 순간</S.HighlightTitle>
                     <S.HighlightDesc>{`"${monthlyReport.highlight_content.preview}"`}</S.HighlightDesc>
                     <S.HighlightActionButton
                       type="button"
@@ -503,30 +561,39 @@ const ProfilePage = () => {
             <S.Card>
               <S.TransactionHeader>
                 <S.TransactionTitle>
-                  <Clock size={20} /> 거래 내역
+                  <Clock size={20} /> 입출금 내역
                 </S.TransactionTitle>
-                <S.FilterButton type="button">필터</S.FilterButton>
               </S.TransactionHeader>
 
-              {transactions.map((tx) => (
-                <S.TransactionItem key={tx.id}>
-                  <S.TransactionLeft>
-                    <S.TransactionDot $isPositive={tx.amount > 0} />
-                    <S.TransactionInfo>
-                      <div>
-                        <S.TransactionDate>{tx.date}</S.TransactionDate>
-                        <S.TransactionTime>{tx.time}</S.TransactionTime>
-                      </div>
-                      <S.TransactionCategory>{tx.category}</S.TransactionCategory>
-                    </S.TransactionInfo>
-                  </S.TransactionLeft>
-                  <S.TransactionAmount $isPositive={tx.amount > 0}>
-                    {formatAmount(tx.amount)}
-                  </S.TransactionAmount>
-                </S.TransactionItem>
-              ))}
-
-              <S.ViewAllButton type="button">전체 내역 보기</S.ViewAllButton>
+              {isWalletLoading ? (
+                <S.EmptyHint>거래 내역을 불러오는 중입니다.</S.EmptyHint>
+              ) : transactions.length ? (
+                <>
+                  {transactions.map((tx) => (
+                    <S.TransactionItem key={tx.id}>
+                      <S.TransactionLeft>
+                        <S.TransactionDot $isPositive={tx.amount > 0} />
+                        <S.TransactionInfo>
+                          <div>
+                            <S.TransactionDate>{tx.date}</S.TransactionDate>
+                            <S.TransactionTime>{tx.time}</S.TransactionTime>
+                          </div>
+                          <S.TransactionCategory>{tx.category}</S.TransactionCategory>
+                        </S.TransactionInfo>
+                      </S.TransactionLeft>
+                      <S.TransactionAmount $isPositive={tx.amount > 0}>
+                        {formatAmount(tx.amount, account?.networkSymbol || '₩')}
+                      </S.TransactionAmount>
+                    </S.TransactionItem>
+                  ))}
+                </>
+              ) : (
+                <S.EmptyHint>
+                  {isWalletError
+                    ? '거래 내역을 불러오지 못했습니다.'
+                    : '표시할 입출금 내역이 없습니다.'}
+                </S.EmptyHint>
+              )}
             </S.Card>
           </S.RightColumn>
         </S.ContentRow>

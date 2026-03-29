@@ -2,6 +2,7 @@ import api from '@/api/instance';
 import type {
   DeleteMyProfilePayload,
   DeleteMyProfileResult,
+  PersonalWallet,
   UpdateMyProfilePayload,
   UserProfile,
 } from '@/app/profile/types';
@@ -39,6 +40,16 @@ export const profileService = {
     }
 
     return normalizeUserProfile(data.data);
+  },
+
+  getMyWallet: async () => {
+    const { data } = await api.get<ApiResponse<PersonalWallet>>('/users/me/wallet/');
+
+    if (!data.data) {
+      throw new Error('Failed to fetch wallet data.');
+    }
+
+    return data.data;
   },
 
   updateMyProfile: async (payload: UpdateMyProfilePayload) => {

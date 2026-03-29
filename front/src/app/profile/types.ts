@@ -24,9 +24,46 @@ export interface DeleteMyProfileResult {
   deleted: boolean;
 }
 
+export interface PersonalWalletTransaction {
+  id: string;
+  to_address: string;
+  amount: string | number;
+  nonce: number;
+  type: 'INCOME' | 'EXPENSE' | 'TERMINATE' | string;
+  status: string;
+  tx_hash?: string | null;
+  description: string;
+  created_at: string;
+}
+
+export interface PersonalWallet {
+  id: string;
+  wallet_address: string;
+  wallet_type: string;
+  is_deployed: boolean;
+  balance: string | number;
+  network_name: string;
+  network_symbol: string;
+  updated_at: string;
+  transactions: PersonalWalletTransaction[];
+}
+
 export interface AccountData {
   accountNumber: string;
   balance: number;
+  networkName?: string;
+  networkSymbol?: string;
+  updatedAt?: string;
+}
+
+export interface Transaction {
+  id: string;
+  date: string;
+  time: string;
+  category: string;
+  amount: number;
+  rawType?: string;
+  rawStatus?: string;
 }
 
 export interface MonthlyAiReportHighlight {
@@ -49,12 +86,4 @@ export interface DashboardInsight {
   value: string;
   intensity: number;
   color: string;
-}
-
-export interface Transaction {
-  id: number;
-  date: string;
-  time: string;
-  category: string;
-  amount: number;
 }
