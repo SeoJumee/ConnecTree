@@ -118,7 +118,7 @@ export default function App() {
     showErrorToast: false,
   });
   const { data: connections = [] } = useConnectionsQuery(isMounted && isLoggedIn);
-  const { data: vaults = [] } = useVaultListQuery();
+  const { data: vaults = [] } = useVaultListQuery(isMounted && isLoggedIn);
   const { itemsByConnection } = useAllConnectionMembersQuery(
     connections.map((connection) => connection.id),
     isMounted && isLoggedIn,

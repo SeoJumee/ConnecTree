@@ -196,8 +196,8 @@ def check_vault_goal_achieved(*, vault, user) -> None:
     if not member or member.role != VaultRole.ADMIN:
         raise PermissionDenied("금고의 ADMIN만 NFT를 발급할 수 있습니다.")
 
-    if ValueToken.objects.filter(vault=vault, status="MINTED").exists():
-        raise ValidationError("이미 발급된 NFT가 있는 금고입니다.")
+    if ValueToken.objects.filter(vault=vault, status__in=["MINTED", "READY"]).exists():
+        raise ValidationError("이미 발급되었거나 발급 대기 중인 NFT가 있는 금고입니다.")
 
     # 목표 금액 검사
     if vault.target_amount is not None:
@@ -214,15 +214,22 @@ def check_vault_goal_achieved(*, vault, user) -> None:
             )
     # 자유형 — 별도 조건 없음
 
-
 def generate_nft_metadata(*, photo_file, description: str, vault) -> dict:
     """Colab AI를 통해 NFT 메타데이터 생성 (제목, 이미지 URL, 설명)."""
     from integrations.ai import generate_nft_content
-    return generate_nft_content(
+    from vaults.models import VaultStatus
+    nft_meta = generate_nft_content(
         photo_file=photo_file,
         description=description,
         vault_name=vault.vault_name,
     )
+
+    # NFT 발행 성공 시 금고 상태를 CLOSED로 변경
+    vault.vault_status = VaultStatus.CLOSED
+    vault.save(update_fields=["vault_status"])
+    logger.info("금고 상태 폐쇄 완료: vault=%s", vault.id)
+
+    return nft_meta
 
 
 def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: str) -> dict:
@@ -241,7 +248,7 @@ def mint_nft_for_vault(*, vault, user, title: str, image_url: str, description: 
         title=title,
         body_md=description,
         cid="",
-        visibility="PRIVATE",
+        visibility="SPECIFIC",
         status=ContentStatus.ACTIVE,
         onchain_sync_status=SyncStatus.PENDING,
     )

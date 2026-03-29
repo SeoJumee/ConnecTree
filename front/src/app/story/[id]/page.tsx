@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Mic, MoreVertical, Star, User } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Mic, MoreVertical, Star, User } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { toast } from 'react-toastify';
@@ -224,7 +224,10 @@ const StoryDetailPage = () => {
 
   const unreferencedMedia = story.media.filter((item) => !story.body_md?.includes(item.file_url));
   const isAuthor = profile?.id === story.author.id;
+  const isVisibilityEditable = story.type !== 'NFT';
   const typeTag = storyTypeMeta[story.type];
+  const capsuleOpenDate =
+    story.type === 'CAPSULE' && story.open_at ? formatDate(story.open_at) : null;
 
   const handlePlayVoice = async () => {
     if (!story.voice_url || typeof window === 'undefined') {
@@ -242,6 +245,12 @@ const StoryDetailPage = () => {
   };
 
   const handleSaveVisibility = async (settings: VisibilitySettings) => {
+    if (!isVisibilityEditable) {
+      setIsVisibilityModalOpen(false);
+      toast.info('가치 증표(NFT)는 공개 범위를 변경할 수 없습니다.');
+      return;
+    }
+
     const role: ContentRole = 'VIEWER';
     const nextPermissions =
       settings.type === 'partial'
@@ -304,7 +313,7 @@ const StoryDetailPage = () => {
               >
                 <Star size={16} fill={story.is_favorited ? 'currentColor' : 'none'} />
               </S.IconButton>
-              {isAuthor ? (
+              {isAuthor && isVisibilityEditable ? (
                 <div ref={actionMenuRef}>
                   <S.IconButton
                     type="button"
@@ -334,6 +343,12 @@ const StoryDetailPage = () => {
           </S.Header>
 
           <S.Title>{story.title}</S.Title>
+          {capsuleOpenDate ? (
+            <S.CapsuleInfo>
+              <CalendarDays size={16} />
+              열림 예정일 {capsuleOpenDate}
+            </S.CapsuleInfo>
+          ) : null}
           <S.Body
             dangerouslySetInnerHTML={{
               __html: story.body_md ? renderMarkdown(story.body_md) : '<p>아직 공개되지 않은 이야기입니다.</p>',

@@ -6,24 +6,36 @@ import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 
 import WorthCard from '@/components/WorthCard/WorthCard';
 import { CenteredPageWrapper } from '@/components/common/common.style';
-import { useVaultListQuery } from '@/hooks/queries/vault';
+import { useMyProfileQuery } from '@/hooks/queries/profile';
+import { useConnectionsQuery } from '@/hooks/queries/story';
+import { useVaultFilteredListQuery } from '@/hooks/queries/vault';
 import { mapVaultToWorthAccount } from '@/types/vault';
 
 import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
-import FilterModal from './FilterModal/FilterModal';
+import FilterModal, { type WorthFilterValues } from './FilterModal/FilterModal';
 import * as S from './page.style';
 
 const filterOptions = ['전체 상태', '진행 중', '종료'];
 
 const WorthPage = () => {
   const router = useRouter();
-  const { data: vaults = [], isLoading } = useVaultListQuery();
+  const { data: myProfile } = useMyProfileQuery();
+  const { data: connections = [] } = useConnectionsQuery();
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('전체 상태');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isCreateAccountModalOpen, setIsCreateAccountModalOpen] = useState(false);
+  const [filterValues, setFilterValues] = useState<WorthFilterValues>({
+    sort: 'newest',
+    connectionId: null,
+  });
+
+  const { data: vaults = [], isLoading } = useVaultFilteredListQuery({
+    sort: filterValues.sort,
+    connection_id: filterValues.connectionId ?? undefined,
+  });
 
   const accounts = useMemo(() => vaults.map(mapVaultToWorthAccount), [vaults]);
 
@@ -51,7 +63,7 @@ const WorthPage = () => {
         <S.PageHeader>
           <S.PageTitle>같이 쌓는 가치</S.PageTitle>
           <S.PageDescription>
-            참여 중인 공동 금고의 목표와 현황을 한눈에 확인해보세요.
+            참여 중인 공동 금고의 목표와 현황을 손쉽게 확인해보세요.
           </S.PageDescription>
         </S.PageHeader>
 
@@ -78,7 +90,7 @@ const WorthPage = () => {
             </S.Dropdown>
 
             <S.SearchInput
-              placeholder="금고 이름이나 모임명을 검색해보세요"
+              placeholder="금고 이름이나 그룹명을 검색해보세요"
               value={searchKeyword}
               onChange={(event) => setSearchKeyword(event.target.value)}
             />
@@ -99,7 +111,9 @@ const WorthPage = () => {
         <FilterModal
           isOpen={isFilterModalOpen}
           onClose={() => setIsFilterModalOpen(false)}
-          onApply={() => {}}
+          onApply={setFilterValues}
+          initialValues={filterValues}
+          groups={connections}
         />
 
         <CreateAccountModal
@@ -116,6 +130,12 @@ const WorthPage = () => {
               <WorthCard
                 key={account.id}
                 account={account}
+                isAdmin={Boolean(
+                  myProfile?.id &&
+                    vaults.find((vault) => vault.id === account.id)?.members?.some(
+                      (member) => member.user === myProfile.id && member.role === 'ADMIN',
+                    ),
+                )}
                 onClick={() => router.push(`/worth/${account.id}`)}
               />
             ))}

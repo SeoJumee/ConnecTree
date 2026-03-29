@@ -3,6 +3,7 @@ import type { ApiResponse } from '@/types/common';
 import type {
   VaultCreatePayload,
   VaultDetailResponse,
+  VaultListFilterParams,
   VaultResponse,
   VaultStatusUpdatePayload,
   VaultTransactionResponse,
@@ -31,6 +32,14 @@ const validateVaultCreatePayload = (payload: VaultCreatePayload) => {
 export const vaultService = {
   async list() {
     const { data } = await api.get<ApiResponse<VaultResponse[]>>('/vaults/');
+    return data.data ?? [];
+  },
+
+  async listFiltered(params: VaultListFilterParams) {
+    const { data } = await api.get<ApiResponse<VaultResponse[]>>('/vaults/filter/', {
+      params,
+    });
+
     return data.data ?? [];
   },
 

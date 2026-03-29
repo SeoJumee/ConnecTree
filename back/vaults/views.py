@@ -7,7 +7,7 @@ from connections.models import Connection
 from rest_framework import viewsets
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
-
+from contents.models import ValueToken
 
 User = get_user_model()
 
@@ -61,7 +61,7 @@ class VaultDetailView(APIView):
     def get(self, request, vault_id):
         """금고 상세 조회"""
         try:
-            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)
+            vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)  
             serializer = serializers.VaultSerializer(vault)
             return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:
@@ -136,16 +136,22 @@ class VaultDetailView(APIView):
             return _error(str(e))
 
 class VaultFilteredListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
     def get(self, request):
         user = request.user
         connection_id = request.query_params.get('connection_id')
         sort_param = request.query_params.get('sort', 'newest')
         
         is_reverse = True if sort_param == 'newest' else False
-        ordered_vaults = selectors.get_vault_sort(user=user, reverse=is_reverse, connection_id=connection_id)
+        ordered_vaults = selectors.get_vault_filter(
+            user=user,
+            reverse=is_reverse,
+            connection_id=connection_id,
+        )
   
-        serializer = serializer.VaultSerializer(ordered_vaults, many=True)
-        return _success(data=serializer.data, message="필터가 적용되었습니다.", status=status.HTTP_200_OK)
+        serializer = serializers.VaultSerializer(ordered_vaults, many=True)
+        return _success(data=serializer.data, message="필터가 적용되었습니다.", status_code=status.HTTP_200_OK)
 
 class TransactionProposeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
