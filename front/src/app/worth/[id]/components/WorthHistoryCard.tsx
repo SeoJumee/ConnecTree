@@ -10,22 +10,30 @@ import type { HistoryItem } from '../types';
 interface WorthHistoryCardProps {
   historyData: HistoryItem[];
   status: VaultStatus;
+  approvingTransactionId: string | null;
+  onApprove: (transactionId: string) => void;
   onOpenHistory: () => void;
 }
 
-const WorthHistoryCard = ({ historyData, status, onOpenHistory }: WorthHistoryCardProps) => {
+const WorthHistoryCard = ({
+  historyData,
+  status,
+  approvingTransactionId,
+  onApprove,
+  onOpenHistory,
+}: WorthHistoryCardProps) => {
   const isClosed = status === 'CLOSED';
 
   return (
     <S.Card $closed={isClosed} style={{ display: 'flex', flexDirection: 'column' }}>
       <S.SectionTitle style={{ marginBottom: '1.5rem' }}>
-        <Clock size={20} /> 거래 및 승인 내역
+        <Clock size={20} /> 거래 및 승인 이력
       </S.SectionTitle>
 
       {isClosed ? (
         <S.ClosedSectionNotice style={{ marginBottom: '1rem' }}>
           <Lock size={16} />
-          입출금 요청과 추가 승인은 진행할 수 없고, 기록 조회만 가능합니다.
+          입출금 요청과 추가 승인은 종료되고, 기록 조회만 가능합니다.
         </S.ClosedSectionNotice>
       ) : null}
 
@@ -62,7 +70,13 @@ const WorthHistoryCard = ({ historyData, status, onOpenHistory }: WorthHistoryCa
                 {item.user} · {item.time}
               </S.UserTime>
               {!isClosed && item.status === 'pending' ? (
-                <S.ApproveButton>동의하기</S.ApproveButton>
+                <S.ApproveButton
+                  type="button"
+                  onClick={() => onApprove(String(item.id))}
+                  disabled={approvingTransactionId === String(item.id)}
+                >
+                  {approvingTransactionId === String(item.id) ? '승인 중...' : '동의하기'}
+                </S.ApproveButton>
               ) : null}
             </S.HistoryContent>
           </S.TimelineItem>
@@ -70,7 +84,7 @@ const WorthHistoryCard = ({ historyData, status, onOpenHistory }: WorthHistoryCa
       </S.TimelineContainer>
 
       <S.FullWidthButton type="button" onClick={onOpenHistory}>
-        전체 내역 보기
+        전체 이력 보기
       </S.FullWidthButton>
     </S.Card>
   );

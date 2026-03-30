@@ -121,6 +121,17 @@ export const WalletSettingsRow = styled.div`
   }
 `;
 
+export const OverviewActionGroup = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+
+  @media (max-width: 768px) {
+    width: 100%;
+  }
+`;
+
 export const BadgeGroup = styled.div`
   display: flex;
   gap: 0.5rem;
@@ -219,6 +230,11 @@ export const ActionButton = styled.button<{ $outline?: boolean }>`
   &:hover {
     ${({ $outline }) => ($outline ? `background-color: #dcfce7;` : `opacity: 0.9;`)}
   }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
 `;
 
 export const SettingsButton = styled.button`
@@ -237,6 +253,25 @@ export const SettingsButton = styled.button`
 
   &:hover {
     background: #dcfce7;
+  }
+`;
+
+export const SessionButton = styled.button<{ $active: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  border: 1px solid ${({ $active }) => ($active ? '#bbf7d0' : '#fed7aa')};
+  background: ${({ $active }) => ($active ? '#f0fdf4' : '#fff7ed')};
+  color: ${({ $active }) => ($active ? '#166534' : '#c2410c')};
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: ${({ $active }) => ($active ? '#dcfce7' : '#ffedd5')};
   }
 `;
 
@@ -560,6 +595,11 @@ export const ApproveButton = styled.button`
   &:hover {
     background: #b91c1c;
   }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #cbd5e1;
+  }
 `;
 
 export const FullWidthButton = styled.button`
@@ -803,6 +843,36 @@ export const PrimaryButton = styled.button`
   padding: 0.65rem 0.85rem;
   cursor: pointer;
   min-width: 140px;
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #cbd5e1;
+    color: #64748b;
+  }
+`;
+
+export const TransferModalCard = styled(ModalCard)`
+  width: min(500px, 100%);
+  padding: 1.05rem;
+`;
+
+export const FormHelpText = styled.p`
+  margin: 0.35rem 0 0;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  line-height: 1.5;
+`;
+
+export const TransferNoticeBox = styled.div`
+  margin-top: 0.9rem;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  background: #f8fbff;
+  padding: 0.8rem 0.9rem;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.55;
 `;
 
 export const GroupHint = styled.div`

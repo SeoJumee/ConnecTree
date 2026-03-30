@@ -24,6 +24,10 @@ interface WorthOverviewCardProps {
   status: VaultStatus;
   isAdmin: boolean;
   onOpenSettings: () => void;
+  onOpenDeposit: () => void;
+  onOpenWithdraw: () => void;
+  isDepositSubmitting?: boolean;
+  isWithdrawSubmitting?: boolean;
 }
 
 const WorthOverviewCard = ({
@@ -38,6 +42,10 @@ const WorthOverviewCard = ({
   status,
   isAdmin,
   onOpenSettings,
+  onOpenDeposit,
+  onOpenWithdraw,
+  isDepositSubmitting = false,
+  isWithdrawSubmitting = false,
 }: WorthOverviewCardProps) => {
   const tone = VAULT_THEME[type];
   const isClosed = status === 'CLOSED';
@@ -58,7 +66,7 @@ const WorthOverviewCard = ({
             {tone.label}
           </S.ToneBadge>
           <S.Badge>{connectionName}</S.Badge>
-          {isClosed ? <S.ClosedStateBadge>해지 완료</S.ClosedStateBadge> : null}
+          {isClosed ? <S.ClosedStateBadge>이용 완료</S.ClosedStateBadge> : null}
         </S.BadgeGroup>
 
         <S.WalletSettingsRow>
@@ -67,10 +75,12 @@ const WorthOverviewCard = ({
             <S.BalanceLabel>{isClosed ? '최종 정산 기준 금액' : '현재 적립 금액'}</S.BalanceLabel>
           </div>
           {!isClosed && isAdmin ? (
-            <S.SettingsButton type="button" onClick={onOpenSettings}>
-              <Settings2 size={16} />
-              금고 설정
-            </S.SettingsButton>
+            <S.OverviewActionGroup>
+              <S.SettingsButton type="button" onClick={onOpenSettings}>
+                <Settings2 size={16} />
+                금고 설정
+              </S.SettingsButton>
+            </S.OverviewActionGroup>
           ) : null}
         </S.WalletSettingsRow>
 
@@ -78,19 +88,24 @@ const WorthOverviewCard = ({
 
         {isClosed ? (
           <S.ClosedHeroPanel>
-            <S.ClosedHeroTitle>해지된 금고입니다</S.ClosedHeroTitle>
+            <S.ClosedHeroTitle>마감된 금고입니다</S.ClosedHeroTitle>
             <S.ClosedHeroDescription>
-              금고 중도 해지와 자산 분배가 완료되어 입금, 출금, 멤버 수정, 계좌 나가기 같은 작업은 더
+              금고 종료와 자산 분배가 완료되어 입금, 출금, 멤버 수정, 계좌 나가기 같은 작업은 더
               이상 진행할 수 없습니다.
             </S.ClosedHeroDescription>
           </S.ClosedHeroPanel>
         ) : (
           <S.ButtonGroup>
-            <S.ActionButton>
-              <ArrowDownLeft size={18} /> 입금하기
+            <S.ActionButton type="button" onClick={onOpenDeposit} disabled={isDepositSubmitting}>
+              <ArrowDownLeft size={18} /> {isDepositSubmitting ? '서명 중...' : '입금하기'}
             </S.ActionButton>
-            <S.ActionButton $outline>
-              <ArrowUpRight size={18} /> 출금하기
+            <S.ActionButton
+              type="button"
+              $outline
+              onClick={onOpenWithdraw}
+              disabled={isWithdrawSubmitting}
+            >
+              <ArrowUpRight size={18} /> {isWithdrawSubmitting ? '서명 중...' : '출금하기'}
             </S.ActionButton>
           </S.ButtonGroup>
         )}
