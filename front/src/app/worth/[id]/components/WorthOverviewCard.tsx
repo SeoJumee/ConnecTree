@@ -96,7 +96,7 @@ const WorthOverviewCard = ({
           </S.ClosedHeroPanel>
         ) : (
           <S.ButtonGroup>
-            <S.ActionButton type="button" onClick={onOpenDeposit} disabled={isDepositSubmitting}>
+            <S.ActionButton type="button" onClick={onOpenDeposit}>
               <ArrowDownLeft size={18} /> {isDepositSubmitting ? '서명 중...' : '입금하기'}
             </S.ActionButton>
             <S.ActionButton
