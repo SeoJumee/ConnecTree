@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import styled from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 
 export const Page = styled.div`
   min-height: calc(100vh - 80px);
@@ -347,7 +347,8 @@ export const VoiceIcon = styled.span`
   color: #32a14a;
 `;
 
-export const PlayButton = styled.button`
+export const PlayButton = styled.button<{ $loading?: boolean }>`
+  flex-shrink: 0;
   border: 0;
   border-radius: 0.6rem;
   background: linear-gradient(180deg, #17982f 0%, #118223 100%);
@@ -356,9 +357,40 @@ export const PlayButton = styled.button`
   font-weight: 700;
   padding: 0.65rem 1rem;
   cursor: pointer;
+  white-space: nowrap;
+
+  ${({ $loading }) =>
+    $loading &&
+    css`
+      opacity: 0.7;
+      cursor: wait;
+    `}
 
   &:disabled {
     cursor: default;
     opacity: 0.45;
   }
+`;
+
+const waveAnim = keyframes`
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+`;
+
+export const Waveform = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 1.4rem;
+`;
+
+export const WaveBar = styled.span<{ $delay: string }>`
+  display: block;
+  width: 3px;
+  height: 100%;
+  background: #2d7a35;
+  border-radius: 2px;
+  transform-origin: center;
+  animation: ${waveAnim} 0.7s ease-in-out infinite;
+  animation-delay: ${({ $delay }) => $delay};
 `;

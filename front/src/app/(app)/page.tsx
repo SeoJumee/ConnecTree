@@ -310,20 +310,31 @@ export default function App() {
   const myFriendId = profile?.id ?? '로그인 정보 없음';
   const activeSubTab = categories[subTab] ? subTab : (Object.keys(categories)[0] ?? '');
   const activeGroupLabel = categoryLabels[activeSubTab] ?? activeSubTab;
+  const activeCategoryUserIds = useMemo(
+    () => categories[activeSubTab] ?? [],
+    [activeSubTab, categories],
+  );
+  const activeConnection = useMemo(
+    () => connections.find((connection) => connection.id === activeSubTab) ?? null,
+    [activeSubTab, connections],
+  );
+  const canShowVaultSection = useMemo(() => {
+    if (!hasAuthenticatedSession || !activeSubTab || !activeConnection) {
+      return false;
+    }
+
+    return activeConnection.member_count > 1 || activeCategoryUserIds.length > 1;
+  }, [activeCategoryUserIds.length, activeConnection, activeSubTab, hasAuthenticatedSession]);
   const groupWallets = useMemo(() => {
-    if (!hasAuthenticatedSession || !activeSubTab) {
+    if (!hasAuthenticatedSession || !activeSubTab || !canShowVaultSection) {
       return [];
     }
 
     return vaults
       .map(mapVaultToWorthAccount)
-      .filter((vault) => vault.groupName === activeGroupLabel);
-  }, [activeGroupLabel, activeSubTab, hasAuthenticatedSession, vaults]);
+      .filter((vault) => vault.groupName === activeGroupLabel && vault.status !== 'CLOSED');
+  }, [activeGroupLabel, activeSubTab, canShowVaultSection, hasAuthenticatedSession, vaults]);
   const totalWalletPages = groupWallets.length + 1;
-  const activeCategoryUserIds = useMemo(
-    () => categories[activeSubTab] ?? [],
-    [activeSubTab, categories],
-  );
   const availableUsersForGroupAdd = useMemo<ConnectionSearchUser[]>(() => {
     if (!hasAuthenticatedSession) {
       return [];
@@ -536,7 +547,8 @@ export default function App() {
               </S.AddGroupButton>
             </S.HeaderBar>
 
-            <S.FloatingCard>
+            {canShowVaultSection ? (
+              <S.FloatingCard>
               <S.WalletHeader>{activeGroupLabel} 그룹의 공동 금고</S.WalletHeader>
               <S.WalletContent>
                 <ChevronLeft
@@ -587,7 +599,8 @@ export default function App() {
                 ))}
                 <S.PlusDot $active={currentWalletIdx === totalWalletPages - 1}>+</S.PlusDot>
               </S.PaginationDots>
-            </S.FloatingCard>
+              </S.FloatingCard>
+            ) : null}
 
             <S.SearchCard>
               <S.SearchForm>

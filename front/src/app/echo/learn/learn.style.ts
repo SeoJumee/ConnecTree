@@ -192,7 +192,8 @@ export const RecordingDot = styled.div`
 export const SentenceText = styled.span`
   ${({ theme }) => theme.typography.body2};
   color: ${({ theme }) => theme.colors.gray700};
-  ${({ theme }) => theme.util.truncate()}
+  word-break: keep-all;
+  white-space: normal;
 `;
 
 export const SentenceMeta = styled.span`

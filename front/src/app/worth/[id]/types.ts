@@ -18,6 +18,7 @@ export type HistoryItem = {
   amount: string;
   status: 'pending' | 'complete';
   neededSign?: string;
+  userOpHash?: string | null;
 };
 
 export type GroupMember = ConnectionMember;

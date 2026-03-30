@@ -1,36 +1,38 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { ArrowLeft, Check, Mic, Pause, Play, RotateCcw, Square } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
 import { CenteredPageWrapper } from '@/components/common/common.style';
+import { useTrainVoiceMutation } from '@/hooks/queries/voice';
+import { getErrorMessage } from '@/utils/error';
 import ExitModal from './ExitModal';
 import * as S from './learn.style';
 import type { SentenceSection, SentenceStatus } from './learn.type';
 
 const initialSections: SentenceSection[] = [
   {
-    title: '일상 대화 문장',
-    description: '편하게 말하듯 읽어 주세요. 자연스러운 억양을 수집하는 구간입니다.',
+    title: '일상 기록 문장',
+    description: '차분하고 또렷한 톤으로 읽어 주세요. 자연스러운 일상 발화를 수집하는 문장입니다.',
     sentences: [
-      { text: '안녕하세요. 오늘 하루는 어떻게 보내고 계신가요?', status: 'idle' },
-      { text: '식사는 하셨어요? 따뜻한 한 끼 챙겨 드세요.', status: 'idle' },
-      { text: '잠시 쉬었다가 다시 시작해도 괜찮아요.', status: 'idle' },
-      { text: '저녁에는 산책을 하며 천천히 생각을 정리하곤 해요.', status: 'idle' },
-      { text: '좋은 소식이 있으면 가장 먼저 가족에게 전하고 싶어요.', status: 'idle' },
-      { text: '오늘 들은 음악이 오래 기억에 남을 것 같아요.', status: 'idle' },
+      { text: '오늘은 아침 공기가 생각보다 차갑게 느껴졌다.', status: 'idle' },
+      { text: '창문을 열자 밝은 햇살이 방 안으로 천천히 들어왔다.', status: 'idle' },
+      { text: '나는 물을 한 잔 마시고 조용히 하루를 시작했다.', status: 'idle' },
+      { text: '점심시간이 되자 배가 조금씩 고파지기 시작했다.', status: 'idle' },
+      { text: '오늘 만난 사람들의 표정이 유난히 뚜렷하게 기억난다.', status: 'idle' },
     ],
   },
   {
-    title: '또렷한 발음 문장',
-    description: '조금 더 분명하고 또박또박 읽어 주세요. 모델 안정화에 도움을 줍니다.',
+    title: '감정 흐름 문장',
+    description: '조금 더 부드럽게 읽어 주세요. 억양 변화와 감정의 흐름을 함께 담는 문장입니다.',
     sentences: [
-      { text: '인공지능 기술은 다양한 산업의 업무 방식을 빠르게 바꾸고 있습니다.', status: 'idle' },
-      { text: '작은 차이도 반복해서 기록하면 중요한 패턴으로 이어질 수 있습니다.', status: 'idle' },
-      { text: '정확한 발음과 일정한 속도는 음성 학습 품질을 높여 줍니다.', status: 'idle' },
-      { text: '주말 오후에는 햇빛이 잘 드는 창가에서 책을 읽는 편입니다.', status: 'idle' },
-      { text: '이번 달 목표는 무리하지 않고 꾸준히 해내는 것입니다.', status: 'idle' },
+      { text: '평소보다 조금 바빴지만 마음은 생각보다 안정적이었다.', status: 'idle' },
+      { text: '짧은 대화 하나가 하루의 분위기를 바꿔놓기도 한다.', status: 'idle' },
+      { text: '집으로 돌아오는 길에 하늘색이 참 예쁘다고 느꼈다.', status: 'idle' },
+      { text: '익숙한 음악을 들으니 마음이 조금 편안해졌다.', status: 'idle' },
+      { text: '오늘 하루는 평범했지만 이상하게 오래 기억에 남을 것 같다.', status: 'idle' },
     ],
   },
 ];
@@ -59,9 +61,11 @@ const VoiceLearnPage = () => {
   const [isPlaybackPaused, setIsPlaybackPaused] = useState(false);
   const [recordingElapsedSeconds, setRecordingElapsedSeconds] = useState(0);
   const [showExitModal, setShowExitModal] = useState(false);
+  const trainVoiceMutation = useTrainVoiceMutation();
 
   const revokeAudioUrl = useCallback((audioUrl?: string) => {
     if (!audioUrl) return;
+
     if (objectUrlsRef.current.has(audioUrl)) {
       URL.revokeObjectURL(audioUrl);
       objectUrlsRef.current.delete(audioUrl);
@@ -73,7 +77,7 @@ const VoiceLearnPage = () => {
       sectionIdx: number,
       sentenceIdx: number,
       status: SentenceStatus,
-      options?: { audioUrl?: string; clearAudioUrl?: boolean },
+      options?: { audioUrl?: string; audioBlob?: Blob; clearAudioData?: boolean },
     ) => {
       setSections((prev) =>
         prev.map((section, sIdx) =>
@@ -88,9 +92,15 @@ const VoiceLearnPage = () => {
                   const nextAudioUrl =
                     options?.audioUrl !== undefined
                       ? options.audioUrl
-                      : options?.clearAudioUrl
+                      : options?.clearAudioData
                         ? undefined
                         : sentence.audioUrl;
+                  const nextAudioBlob =
+                    options?.audioBlob !== undefined
+                      ? options.audioBlob
+                      : options?.clearAudioData
+                        ? undefined
+                        : sentence.audioBlob;
 
                   if (
                     options?.audioUrl !== undefined &&
@@ -104,7 +114,7 @@ const VoiceLearnPage = () => {
                     objectUrlsRef.current.add(options.audioUrl);
                   }
 
-                  if (options?.clearAudioUrl && sentence.audioUrl) {
+                  if (options?.clearAudioData && sentence.audioUrl) {
                     revokeAudioUrl(sentence.audioUrl);
                   }
 
@@ -112,6 +122,7 @@ const VoiceLearnPage = () => {
                     ...sentence,
                     status,
                     ...(nextAudioUrl ? { audioUrl: nextAudioUrl } : { audioUrl: undefined }),
+                    ...(nextAudioBlob ? { audioBlob: nextAudioBlob } : { audioBlob: undefined }),
                   };
                 }),
               }
@@ -125,6 +136,7 @@ const VoiceLearnPage = () => {
   const resetPlayingState = useCallback(
     (target?: SentencePosition | null) => {
       if (!target) return;
+
       updateSentenceStatus(target.sectionIdx, target.sentenceIdx, 'recorded');
       setIsPlaybackPaused(false);
       setCurrentlyPlaying((prev) =>
@@ -138,16 +150,20 @@ const VoiceLearnPage = () => {
 
   const stopPlayback = useCallback(() => {
     if (!currentlyPlaying) return;
+
     audioRef.current?.pause();
+
     if (audioRef.current) {
       audioRef.current.currentTime = 0;
     }
+
     audioRef.current = null;
     resetPlayingState(currentlyPlaying);
   }, [currentlyPlaying, resetPlayingState]);
 
   const pausePlayback = useCallback(() => {
     if (!currentlyPlaying || !audioRef.current) return;
+
     audioRef.current.pause();
     setIsPlaybackPaused(true);
     updateSentenceStatus(currentlyPlaying.sectionIdx, currentlyPlaying.sentenceIdx, 'paused');
@@ -229,12 +245,12 @@ const VoiceLearnPage = () => {
         const hasAudio = audioChunksRef.current.some((chunk) => chunk.size > 0);
 
         if (!hasAudio) {
-          updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioUrl: true });
+          updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioData: true });
           toast.error('녹음 데이터가 저장되지 않았습니다. 다시 시도해 주세요.');
         } else {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           const audioUrl = URL.createObjectURL(audioBlob);
-          updateSentenceStatus(sectionIdx, sentenceIdx, 'recorded', { audioUrl });
+          updateSentenceStatus(sectionIdx, sentenceIdx, 'recorded', { audioUrl, audioBlob });
         }
 
         stream.getTracks().forEach((track) => track.stop());
@@ -316,7 +332,7 @@ const VoiceLearnPage = () => {
       stopPlayback();
     }
 
-    updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioUrl: true });
+    updateSentenceStatus(sectionIdx, sentenceIdx, 'idle', { clearAudioData: true });
   };
 
   const handleMicClick = (sectionIdx: number, sentenceIdx: number) => {
@@ -339,9 +355,51 @@ const VoiceLearnPage = () => {
   const isComplete = recordedCount === totalCount;
 
   const handleComplete = () => {
-    if (!isComplete) return;
-    toast.success('음성 학습 문장을 모두 녹음했습니다.');
-    router.push('/echo');
+    if (!isComplete || trainVoiceMutation.isPending) return;
+
+    const files = sections.flatMap((section, sectionIdx) =>
+      section.sentences.flatMap((sentence, sentenceIdx) => {
+        if (!sentence.audioBlob) {
+          return [];
+        }
+
+        return [
+          new File(
+            [sentence.audioBlob],
+            `voice-sample-${sectionIdx + 1}-${sentenceIdx + 1}.webm`,
+            {
+              type: sentence.audioBlob.type || 'audio/webm',
+            },
+          ),
+        ];
+      }),
+    );
+
+    if (files.length !== totalCount) {
+      toast.error(`학습용 녹음 파일 ${totalCount}개가 모두 필요합니다.`);
+      return;
+    }
+
+    trainVoiceMutation.mutate(files, {
+      onSuccess: (result) => {
+        if (result.status === 'READY') {
+          toast.success('음성 프로필 준비가 완료되었습니다. Echo에서 바로 사용할 수 있어요.');
+        } else {
+          toast.success('음성 학습을 시작했습니다. 완료되면 Echo에서 바로 사용할 수 있어요.');
+        }
+
+        router.push('/echo');
+      },
+      onError: (error) => {
+        const message = axios.isAxiosError(error)
+          ? getErrorMessage(error, '음성 학습 시작에 실패했습니다.')
+          : error instanceof Error
+            ? error.message
+            : '음성 학습 시작에 실패했습니다.';
+
+        toast.error(message);
+      },
+    });
   };
 
   return (
@@ -354,7 +412,7 @@ const VoiceLearnPage = () => {
 
         <S.PageTitle>내 목소리 학습하기</S.PageTitle>
         <S.PageDescription>
-          문장을 하나씩 읽고 녹음해 학습용 음성 샘플을 준비합니다.
+          문장을 하나씩 읽고 녹음하면 학습용 음성 샘플을 준비할 수 있습니다.
         </S.PageDescription>
 
         <S.ProgressWrapper>
@@ -394,9 +452,7 @@ const VoiceLearnPage = () => {
                       )}
                       <S.SentenceText>{sentence.text}</S.SentenceText>
                       {isThisRecording && (
-                        <S.SentenceMeta>
-                          녹음 중 {formatDuration(recordingElapsedSeconds)}
-                        </S.SentenceMeta>
+                        <S.SentenceMeta>녹음 중 {formatDuration(recordingElapsedSeconds)}</S.SentenceMeta>
                       )}
                     </S.SentenceLeft>
 
@@ -457,8 +513,11 @@ const VoiceLearnPage = () => {
           <S.CancelButton onClick={() => setShowExitModal(true)}>
             저장하지 않고 나가기
           </S.CancelButton>
-          <S.CompleteButton $isActive={isComplete} onClick={handleComplete}>
-            학습 완료
+          <S.CompleteButton
+            $isActive={isComplete && !trainVoiceMutation.isPending}
+            onClick={handleComplete}
+          >
+            {trainVoiceMutation.isPending ? '학습 시작 중...' : '학습 완료'}
           </S.CompleteButton>
         </S.BottomBar>
 

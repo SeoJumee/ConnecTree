@@ -1,16 +1,13 @@
-import json
 import secrets
 import logging
 from django.db import transaction
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from web3 import Web3
-from eth_account import Account
-from eth_account.messages import encode_defunct
-from django.contrib.auth import get_user_model
 
+from integrations.blockchain.paymaster import build_paymaster_and_data
+from integrations.blockchain.user_operations import get_user_op_hash, validate_user_op_signature
 from utils.utils import get_abi
-from integrations.blockchain.client import get_web3
 from wallets.models import Wallet, WalletMember as UserWalletMember, WalletType
 from relayer.models import Network
 from .models import (
@@ -23,6 +20,9 @@ from relayer.selectors import get_default_network
 
 # 로거 설정
 logger = logging.getLogger(__name__)
+ONCHAIN_SYNC_UNSUPPORTED_MESSAGE = (
+    "온체인 멀티시그 동기화가 구현되지 않아 멤버/threshold 변경을 지원하지 않습니다."
+)
 
 # Web3 및 컨트랙트 초기화
 w3 = Web3(Web3.HTTPProvider(settings.PRIVATE_CHAIN_RPC_URL))
@@ -108,9 +108,6 @@ def create_vault_service(creator_user, connection, vault_name, member_users, thr
     VaultMember.objects.bulk_create(members_to_create)
 
     return vault
-
-from eth_abi import abi
-
 def _aggregate_signatures(approvals, vault):
     """서명들을 주소 순서대로 정렬하여 병합 (ERC-4337 MultiSigAccount 호환)"""
     approvals_with_addr = []
@@ -130,29 +127,40 @@ def propose_transfer_service(vault_id, proposer_user, to_address, amount, descri
     """
     vault = selectors.get_vault_detail(vault_id=vault_id, user=proposer_user)
     proposer_member = vault.members.filter(user=proposer_user).first()
+    signature = user_op_data.get("signature")
+    if not signature:
+        raise ValidationError("제안자 서명이 포함된 UserOperation이 필요합니다.")
 
     # 1. UserOperation 검증 (간단한 Sender 체크)
     if Web3.to_checksum_address(user_op_data['sender']) != Web3.to_checksum_address(vault.vault_address):
         raise ValidationError("UserOperation의 sender가 금고 주소와 일치하지 않습니다.")
 
+    validate_user_op_signature(
+        expected_signer=_get_user_signer_address(proposer_user),
+        user_op_data=user_op_data,
+        signature=signature,
+    )
+
+    sanitized_user_op = {key: value for key, value in user_op_data.items() if key != "userOpHash"}
+
     # 2. 트랜잭션 레코드 생성
     asset_tx = AssetTransaction.objects.create(
         account=vault.asset, to_address=to_address, amount=amount, 
-        nonce=int(user_op_data['nonce'], 16),
+        nonce=int(sanitized_user_op['nonce'], 16),
         type=TransactionType.EXPENSE, status=TransactionStatus.PENDING, 
         description=description,
-        user_op_data=user_op_data # 프론트에서 준 UserOp 원본 저장
+        user_op_data=sanitized_user_op # 프론트에서 준 UserOp 원본 저장
     )
 
     VaultDetail.objects.create(
         transaction=asset_tx, vault=vault, proposer=proposer_user, 
-        call_data=user_op_data['callData']
+        call_data=sanitized_user_op['callData']
     )
 
     # 3. 제안자 서명 저장
     TransactionApproval.objects.create(
         transaction=asset_tx, member=proposer_member, 
-        signature=user_op_data['signature'], is_approved=True
+        signature=signature, is_approved=True
     )
 
     # 4. 정족수가 1인 경우 즉시 READY 전환
@@ -175,6 +183,12 @@ def approve_transaction_service(transaction_id, user, signature):
     if not member: raise ValidationError("금고 멤버가 아닙니다.")
     if TransactionApproval.objects.filter(transaction=asset_tx, member=member).exists():
         raise ValidationError("이미 이 트랜잭션에 서명하였습니다.")
+
+    validate_user_op_signature(
+        expected_signer=_get_user_signer_address(user),
+        user_op_data=asset_tx.user_op_data,
+        signature=signature,
+    )
 
     # 새 서명 저장
     TransactionApproval.objects.create(
@@ -209,38 +223,22 @@ def update_vault_status_service(vault_id, user, new_status):
     vault.save(update_fields=['vault_status'])
     return vault
 
-User = get_user_model()
-
 @transaction.atomic
 def update_vault_member_service(vault_id, user, member_users):
     """금고 멤버 추가 (관리자 전용)"""
     vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
-    vault.total_signers = len(member_users)
-    
+
     if not selectors.is_vault_admin(vault=vault, user=user):
         raise ValidationError("금고 관리자만 멤버를 추가할 수 있습니다.")
-    
-    existing_member_ids = set(
-        VaultMember.objects.filter(vault=vault).values_list('user_id', flat=True)
-    )
-    
-    new_member_ids = set(member_users)
 
-    to_add_ids = new_member_ids - existing_member_ids
-    users_to_add = User.objects.filter(id__in=to_add_ids)
-    if to_add_ids:        
-        new_members = [
-            VaultMember(
-                vault=vault, 
-                user=member, 
-                role=VaultRole.ADMIN if member == user else VaultRole.MEMBER
-            ) for member in users_to_add
-        ]
-        VaultMember.objects.bulk_create(new_members)
+    existing_member_ids = {
+        str(member_id)
+        for member_id in VaultMember.objects.filter(vault=vault).values_list("user_id", flat=True)
+    }
+    requested_member_ids = {str(member_id) for member_id in member_users}
 
-    # 5. 서명자 수 업데이트 (최종 멤버 리스트의 길이로 저장)
-    vault.total_signers = len(new_member_ids)
-    vault.save(update_fields=['total_signers'])
+    if requested_member_ids - existing_member_ids:
+        raise ValidationError(ONCHAIN_SYNC_UNSUPPORTED_MESSAGE)
 
     return vault
 
@@ -250,15 +248,16 @@ def delete_vault_member_service(vault_id, user, member):
     vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
     if not selectors.is_vault_admin(vault=vault, user=user):
         raise ValidationError("금고 관리자만 멤버를 삭제할 수 있습니다.")
-    
-    member_qs = VaultMember.objects.filter(vault=vault, user=member)
-    
+
+    member_qs = VaultMember.objects.filter(vault=vault, user_id=member)
+
     if not member_qs.exists():
         raise ValidationError("삭제하려는 멤버가 금고에 존재하지 않습니다.")
-    
-    if user == member: raise ValidationError("자기 자신은 삭제할 수 없습니다.")
 
-    member_qs.delete()
+    if str(user.id) == str(member):
+        raise ValidationError("자기 자신은 삭제할 수 없습니다.")
+
+    raise ValidationError(ONCHAIN_SYNC_UNSUPPORTED_MESSAGE)
 
     return vault
 
@@ -279,12 +278,14 @@ def update_vault_threshold_service(vault_id, user, new_threshold):
     vault = selectors.get_vault_detail(vault_id=vault_id, user=user)
     if not selectors.is_vault_admin(vault=vault, user=user):
         raise ValidationError("금고 관리자만  최소 승인수를 변경할 수 있습니다.")
-    
+
+    new_threshold = int(new_threshold)
     if vault.total_signers < new_threshold:
         raise ValidationError("정족수가 참여자 수를 넘을 수 없습니다.")
 
-    vault.threshold = new_threshold
-    vault.save(update_fields=['threshold'])
+    if vault.threshold != new_threshold:
+        raise ValidationError(ONCHAIN_SYNC_UNSUPPORTED_MESSAGE)
+
     return vault
 
 def get_user_op_data_service(vault_id, to_address, amount):
@@ -331,7 +332,7 @@ def get_user_op_data_service(vault_id, to_address, amount):
             args=[Web3.to_checksum_address(to_address), int(amount), b'']
         )
 
-    return {
+    user_op = {
         'sender': checksum_vault_addr,
         'nonce': hex(nonce),
         'initCode': init_code,
@@ -341,6 +342,9 @@ def get_user_op_data_service(vault_id, to_address, amount):
         'callGasLimit': hex(1000000) if not is_deployed else hex(500000),
         'verificationGasLimit': hex(600000) if not is_deployed else hex(300000),
         'preVerificationGas': hex(200000),
-        'paymasterAndData': '0x',
+        'paymasterAndData': build_paymaster_and_data(),
+        'signature': '0x',
         'is_deployed': is_deployed
     }
+    user_op["userOpHash"] = get_user_op_hash(user_op)
+    return user_op

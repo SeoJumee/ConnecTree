@@ -6,7 +6,11 @@ import type {
   VaultListFilterParams,
   VaultResponse,
   VaultStatusUpdatePayload,
+  VaultTransactionApprovePayload,
+  VaultTransferProposePayload,
+  VaultTransferUserOpParams,
   VaultTransactionResponse,
+  VaultUserOperationData,
 } from '@/types/vault';
 
 const validateVaultCreatePayload = (payload: VaultCreatePayload) => {
@@ -58,6 +62,47 @@ export const vaultService = {
       `/vaults/${vaultId}/transactions/`,
     );
     return data.data ?? [];
+  },
+
+  async getTransferUserOperation(vaultId: string, params: VaultTransferUserOpParams) {
+    const { data } = await api.get<ApiResponse<VaultUserOperationData>>(
+      `/vaults/${vaultId}/user-op/`,
+      {
+        params,
+      },
+    );
+
+    if (!data.data) {
+      throw new Error(data.message || '송금 서명용 데이터를 불러오지 못했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async proposeTransfer(vaultId: string, payload: VaultTransferProposePayload) {
+    const { data } = await api.post<ApiResponse<VaultTransactionResponse>>(
+      `/vaults/${vaultId}/propose/`,
+      payload,
+    );
+
+    if (!data.data) {
+      throw new Error(data.message || '출금 요청 등록에 실패했습니다.');
+    }
+
+    return data.data;
+  },
+
+  async approveTransaction(txId: string, payload: VaultTransactionApprovePayload) {
+    const { data } = await api.post<ApiResponse<VaultTransactionResponse>>(
+      `/vaults/transactions/${txId}/approve/`,
+      payload,
+    );
+
+    if (!data.data) {
+      throw new Error(data.message || '거래 승인에 실패했습니다.');
+    }
+
+    return data.data;
   },
 
   async create(payload: VaultCreatePayload) {

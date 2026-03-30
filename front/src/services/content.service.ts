@@ -234,4 +234,11 @@ export const contentService = {
     }
     return data.data;
   },
+
+  async getTtsAudio(id: string): Promise<string> {
+    const response = await api.post(`/contents/${id}/tts/`, null, {
+      responseType: 'blob',
+    });
+    return URL.createObjectURL(response.data as Blob);
+  },
 };

@@ -1909,6 +1909,51 @@ paths:
                 status: error
                 error_code: PROOF_NOT_READY
 
+  /contents/{id}/tts/:
+    post:
+      tags: [Contents]
+      summary: 콘텐츠 TTS 재생
+      description: |
+        글 작성자의 음성 프로필(VoiceProfile)로 콘텐츠의 `body_md`를 TTS 변환하여 오디오 바이너리를 반환합니다.
+        - 작성자가 음성 모델을 등록하지 않은 경우 404 반환
+        - Colab GPT-SoVITS 서버가 실행 중이어야 합니다
+        - 응답은 `audio/wav` 바이너리입니다 (저장 없음, 호출마다 생성)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: TTS 오디오 스트림
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: 텍스트 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: NO_TEXT
+                message: 읽을 텍스트가 없습니다.
+        '404':
+          description: 작성자 음성 프로필 없음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: error
+                error_code: NOT_FOUND
+                message: 작성자의 음성 프로필이 없습니다.
+
   /contents/nft/generate/:
     post:
       tags: [Contents]

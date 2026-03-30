@@ -2,12 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Plus, Search, SlidersHorizontal } from 'lucide-react';
 
 import WorthCard from '@/components/WorthCard/WorthCard';
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import { useMyProfileQuery } from '@/hooks/queries/profile';
-import { useConnectionsQuery } from '@/hooks/queries/story';
+import { connectionService } from '@/services/connection.service';
 import { useVaultFilteredListQuery } from '@/hooks/queries/vault';
 import { mapVaultToWorthAccount } from '@/types/vault';
 
@@ -15,12 +16,23 @@ import CreateAccountModal from './CreateAccountModal/CreateAccountModal';
 import FilterModal, { type WorthFilterValues } from './FilterModal/FilterModal';
 import * as S from './page.style';
 
+const WORTH_CONNECTIONS_QUERY_KEY = ['worth', 'connections'];
+
 const filterOptions = ['전체 상태', '진행 중', '종료'];
 
 const WorthPage = () => {
   const router = useRouter();
   const { data: myProfile } = useMyProfileQuery();
-  const { data: connections = [] } = useConnectionsQuery();
+  const {
+    data: connections = [],
+    isLoading: isConnectionsLoading,
+    refetch: refetchConnections,
+  } = useQuery({
+    queryKey: WORTH_CONNECTIONS_QUERY_KEY,
+    queryFn: connectionService.list,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -103,7 +115,12 @@ const WorthPage = () => {
             <SlidersHorizontal size={18} /> 필터
           </S.FilterButton>
 
-          <S.CreateButton onClick={() => setIsCreateAccountModalOpen(true)}>
+          <S.CreateButton
+            onClick={() => {
+              void refetchConnections();
+              setIsCreateAccountModalOpen(true);
+            }}
+          >
             <Plus size={20} /> 새 금고 만들기
           </S.CreateButton>
         </S.ControlSection>
@@ -119,6 +136,8 @@ const WorthPage = () => {
         <CreateAccountModal
           isOpen={isCreateAccountModalOpen}
           onClose={() => setIsCreateAccountModalOpen(false)}
+          connections={connections}
+          isConnectionsLoading={isConnectionsLoading}
           onCreated={() => setIsCreateAccountModalOpen(false)}
         />
 

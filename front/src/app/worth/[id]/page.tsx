@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react';
 import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
+import { isAddress } from 'viem';
 
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import {
@@ -15,6 +16,8 @@ import { useMyProfileQuery } from '@/hooks/queries/profile';
 import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
 import {
   useAddVaultMemberMutation,
+  useApproveVaultTransactionMutation,
+  useProposeVaultTransferMutation,
   useRemoveVaultMemberMutation,
   useUpdateVaultNameMutation,
   useUpdateVaultStatusMutation,
@@ -22,6 +25,11 @@ import {
   useVaultDetailQuery,
   useVaultTransactionsQuery,
 } from '@/hooks/queries/vault';
+import { useSendPersonalTransferMutation } from '@/hooks/queries/wallet-transfer';
+import { signUserOpHashWithPassword } from '@/lib/local-wallet-signing';
+import { vaultService } from '@/services/vault.service';
+import { walletService } from '@/services/wallet.service';
+import { walletTransferService } from '@/services/wallet-transfer.service';
 import {
   mapTransactionToWorthItem,
   mapVaultToWorthAccount,
@@ -31,20 +39,57 @@ import { canIssueNft } from '@/utils/wallet';
 
 import { fallbackMembers, INITIAL_NFT_DESCRIPTION } from './constants';
 import {
-  DelegateAdminModal,
   LeaveVaultModal,
   MemberInviteModal,
   NftIssueModal,
-  TerminateConfirmModal,
-  TerminateVaultModal,
+  TransferRequestModal,
   WalletSettingsModal,
 } from './components/WorthDetailModals';
 import WorthDetailHeader from './components/WorthDetailHeader';
 import WorthHistoryCard from './components/WorthHistoryCard';
 import WorthMembersSection from './components/WorthMembersSection';
 import WorthOverviewCard from './components/WorthOverviewCard';
+import VaultTerminateConfirmModal from './components/VaultTerminateConfirmModal';
 import * as S from './page.style';
 import type { NftModalStep, WalletMember } from './types';
+
+type TransactionSigningSource = Array<{
+  id: string;
+  user_op_hash?: string | null;
+  user_op_data?: {
+    userOpHash?: string | null;
+    hash?: string | null;
+  } | null;
+}>;
+
+const extractUserOpHash = (transactionId: string, transactions: TransactionSigningSource) => {
+  const targetTransaction = transactions.find((transaction) => transaction.id === transactionId);
+
+  return (
+    targetTransaction?.user_op_hash ??
+    targetTransaction?.user_op_data?.userOpHash ??
+    targetTransaction?.user_op_data?.hash ??
+    null
+  );
+};
+
+const requestSigningPassword = () => {
+  if (typeof window === 'undefined') {
+    throw new Error('브라우저 환경에서만 서명할 수 있습니다.');
+  }
+
+  const password = window.prompt('UserOperation 서명을 위해 로그인 비밀번호를 입력해 주세요.');
+
+  if (password === null) {
+    throw new Error('서명을 취소했습니다.');
+  }
+
+  if (!password) {
+    throw new Error('비밀번호를 입력해 주세요.');
+  }
+
+  return password;
+};
 
 const mapVaultMembersToWalletMembers = (
   vaultMembers: VaultListMemberResponse[],
@@ -112,6 +157,9 @@ const AccountDetailPage = () => {
   const addVaultMemberMutation = useAddVaultMemberMutation(vaultId);
   const removeVaultMemberMutation = useRemoveVaultMemberMutation(vaultId);
   const updateVaultStatusMutation = useUpdateVaultStatusMutation(vaultId);
+  const proposeVaultTransferMutation = useProposeVaultTransferMutation(vaultId);
+  const approveVaultTransactionMutation = useApproveVaultTransactionMutation(vaultId);
+  const sendPersonalTransferMutation = useSendPersonalTransferMutation(vaultId);
   const generateNftCandidateMutation = useGenerateNftCandidateMutation();
   const mintNftMutation = useMintNftMutation();
   const generateNftSummaryMutation = useGenerateNftSummaryMutation();
@@ -137,11 +185,14 @@ const AccountDetailPage = () => {
   const [nftModalStep, setNftModalStep] = useState<NftModalStep>(null);
   const [isTerminateModalOpen, setIsTerminateModalOpen] = useState(false);
   const [isTerminateConfirmOpen, setIsTerminateConfirmOpen] = useState(false);
-  const [isDelegateAdminModalOpen, setIsDelegateAdminModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
-  const [hasTerminateVoted, setHasTerminateVoted] = useState(false);
-  const [delegateMemberQuery, setDelegateMemberQuery] = useState('');
-  const [selectedDelegateMemberId, setSelectedDelegateMemberId] = useState<string | null>(null);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
+  const [depositAmount, setDepositAmount] = useState('');
+  const [depositDescription, setDepositDescription] = useState('');
+  const [withdrawToAddress, setWithdrawToAddress] = useState('');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawDescription, setWithdrawDescription] = useState('');
   const [nftTitle, setNftTitle] = useState('');
   const [nftDescription, setNftDescription] = useState(INITIAL_NFT_DESCRIPTION);
   const [nftImageName, setNftImageName] = useState('');
@@ -183,17 +234,6 @@ const AccountDetailPage = () => {
     return groupMembers.filter((member) => member.nickname.toLowerCase().includes(normalizedQuery));
   }, [groupMembers, memberQuery]);
 
-  const delegateCandidates = useMemo(() => {
-    const normalizedQuery = delegateMemberQuery.trim().toLowerCase();
-    const candidates = members.filter((member) => !member.isMe);
-
-    if (!normalizedQuery) {
-      return candidates;
-    }
-
-    return candidates.filter((member) => member.name.toLowerCase().includes(normalizedQuery));
-  }, [delegateMemberQuery, members]);
-
   const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
   const isNftIssued = Boolean(worthAccount?.nftIssued || mintedContentId);
 
@@ -202,6 +242,41 @@ const AccountDetailPage = () => {
       transactions.map((transaction) => mapTransactionToWorthItem(transaction, approvalThreshold)),
     [approvalThreshold, transactions],
   );
+
+  const signUserOperationHash = async (userOpHash: `0x${string}`) => {
+    const password = requestSigningPassword();
+    const signingMaterial = await walletService.getSigningMaterial();
+
+    return signUserOpHashWithPassword({
+      signingMaterial,
+      password,
+      userOpHash,
+    });
+  };
+
+  const handleApproveTransaction = async (transactionId: string) => {
+    const userOpHash = extractUserOpHash(transactionId, transactions);
+
+    if (!userOpHash) {
+      toast.error('현재 거래 응답에 userOpHash가 없어 승인 서명을 진행할 수 없습니다.');
+      return;
+    }
+
+    try {
+      const signature = await signUserOperationHash(userOpHash as `0x${string}`);
+
+      await approveVaultTransactionMutation.mutateAsync({
+        txId: transactionId,
+        payload: {
+          signature,
+        },
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        toast.error(error.message);
+      }
+    }
+  };
 
   const openInviteModal = () => {
     setPendingMemberIds(members.filter((member) => !member.isMe).map((member) => member.id));
@@ -213,6 +288,19 @@ const AccountDetailPage = () => {
     setWalletNameDraft(displayedWalletName);
     setWalletThresholdDraft(displayedWalletThreshold);
     setIsWalletSettingsOpen(true);
+  };
+
+  const openDepositModal = () => {
+    setDepositAmount('');
+    setDepositDescription('');
+    setIsDepositModalOpen(true);
+  };
+
+  const openWithdrawModal = () => {
+    setWithdrawToAddress('');
+    setWithdrawAmount('');
+    setWithdrawDescription('');
+    setIsWithdrawModalOpen(true);
   };
 
   const openNftModal = () => {
@@ -233,13 +321,104 @@ const AccountDetailPage = () => {
     setWalletThresholdDraft(null);
   };
 
+  const handleSubmitDeposit = async () => {
+    const vaultAddress = worthAccount?.vaultAddress;
+
+    if (!vaultAddress || !isAddress(vaultAddress)) {
+      toast.error('입금 대상 금고 주소를 찾을 수 없습니다.');
+      return;
+    }
+
+    const trimmedAmount = depositAmount.trim();
+    const trimmedDescription = depositDescription.trim();
+
+    if (!trimmedAmount || !/^\d+$/.test(trimmedAmount) || Number(trimmedAmount) <= 0) {
+      toast.error('금액은 0보다 큰 정수로 입력해 주세요.');
+      return;
+    }
+
+    try {
+      const userOperation = await walletTransferService.getUserOperation({
+        to_address: vaultAddress,
+        amount: trimmedAmount,
+      });
+
+      const signature = await signUserOperationHash(userOperation.userOpHash);
+
+      await sendPersonalTransferMutation.mutateAsync({
+        to_address: vaultAddress,
+        amount: trimmedAmount,
+        user_op_data: {
+          ...userOperation,
+          signature,
+        },
+      });
+
+      if (trimmedDescription) {
+        toast.info(`메모: ${trimmedDescription}`);
+      }
+
+      setIsDepositModalOpen(false);
+    } catch (error) {
+      if (error instanceof Error) {
+        toast.error(error.message);
+      }
+    }
+  };
+
+  const handleSubmitWithdraw = async () => {
+    if (!vaultId) {
+      toast.error('금고 정보를 찾을 수 없습니다.');
+      return;
+    }
+
+    const trimmedAddress = withdrawToAddress.trim();
+    const trimmedAmount = withdrawAmount.trim();
+    const trimmedDescription = withdrawDescription.trim();
+
+    if (!isAddress(trimmedAddress)) {
+      toast.error('올바른 받는 주소를 입력해 주세요.');
+      return;
+    }
+
+    if (!trimmedAmount || !/^\d+$/.test(trimmedAmount) || Number(trimmedAmount) <= 0) {
+      toast.error('금액은 0보다 큰 정수로 입력해 주세요.');
+      return;
+    }
+
+    try {
+      const userOperation = await vaultService.getTransferUserOperation(vaultId, {
+        to_address: trimmedAddress,
+        amount: trimmedAmount,
+      });
+
+      const signature = await signUserOperationHash(userOperation.userOpHash);
+
+      await proposeVaultTransferMutation.mutateAsync({
+        to_address: trimmedAddress,
+        amount: trimmedAmount,
+        description: trimmedDescription,
+        user_op_data: {
+          ...userOperation,
+          signature,
+        },
+      });
+
+      setIsWithdrawModalOpen(false);
+    } catch (error) {
+      if (error instanceof Error) {
+        toast.error(error.message);
+      }
+    }
+  };
+
   const handleDeleteMember = async (memberId: string) => {
     try {
       await removeVaultMemberMutation.mutateAsync(memberId);
       setMemberOverrides((prev) => (prev ?? members).filter((member) => member.id !== memberId));
       toast.success('멤버를 제거했습니다.');
     } catch {
-      // Error toast is handled in the mutation.
+      // handled in mutation
     }
   };
 
@@ -260,18 +439,18 @@ const AccountDetailPage = () => {
     }
 
     if (!walletThreshold.trim()) {
-      toast.error('최소 승인 수를 입력해 주세요.');
+      toast.error('최소 승인 인원을 입력해 주세요.');
       return;
     }
 
     const parsedThreshold = Number(walletThreshold);
     if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1) {
-      toast.error('최소 승인 수는 1 이상의 숫자여야 합니다.');
+      toast.error('최소 승인 인원은 1 이상의 숫자여야 합니다.');
       return;
     }
 
     if (parsedThreshold > members.length) {
-      toast.error('최소 승인 수는 현재 멤버 수를 넘을 수 없습니다.');
+      toast.error('최소 승인 인원은 현재 멤버 수를 넘을 수 없습니다.');
       return;
     }
 
@@ -294,7 +473,7 @@ const AccountDetailPage = () => {
       await Promise.all(requests);
       closeWalletSettingsModal();
     } catch {
-      // Error toast is handled in the mutation.
+      // handled in mutation
     }
   };
 
@@ -332,7 +511,7 @@ const AccountDetailPage = () => {
       toast.success('멤버 구성을 변경했습니다.');
       setIsMemberInviteOpen(false);
     } catch {
-      // Error toast is handled in the mutation.
+      // handled in mutation
     }
   };
 
@@ -401,7 +580,7 @@ const AccountDetailPage = () => {
         const nftSummary = await generateNftSummaryMutation.mutateAsync(mintedNft.value_token_id);
         setNftDescription(nftSummary.summary);
       } catch {
-        // Summary generation failure should not block a completed mint.
+        // ignore summary failures
       }
 
       setNftModalStep('success');
@@ -424,7 +603,6 @@ const AccountDetailPage = () => {
   const pendingApprovalCount = transactions.filter(
     (transaction) => transaction.status === 'PENDING',
   ).length;
-  const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
     return (
@@ -455,6 +633,10 @@ const AccountDetailPage = () => {
           status={worthAccount.status}
           isAdmin={isAdmin}
           onOpenSettings={openWalletSettingsModal}
+          onOpenDeposit={openDepositModal}
+          onOpenWithdraw={openWithdrawModal}
+          isDepositSubmitting={sendPersonalTransferMutation.isPending}
+          isWithdrawSubmitting={proposeVaultTransferMutation.isPending}
         />
 
         <S.ContentGrid>
@@ -469,23 +651,15 @@ const AccountDetailPage = () => {
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
               onOpenSettings={openWalletSettingsModal}
-              onOpenTerminateModal={() => setIsTerminateModalOpen(true)}
-              onOpenLeaveModal={() => {
-                if (isAdmin) {
-                  setDelegateMemberQuery('');
-                  setSelectedDelegateMemberId(members.find((member) => !member.isMe)?.id ?? null);
-                  setIsDelegateAdminModalOpen(true);
-                  return;
-                }
-
-                setIsLeaveModalOpen(true);
-              }}
+              onOpenTerminateModal={() => setIsTerminateConfirmOpen(true)}
             />
           </div>
 
           <WorthHistoryCard
             historyData={historyItems.slice(0, 4)}
             status={worthAccount.status}
+            approvingTransactionId={approveVaultTransactionMutation.variables?.txId ?? null}
+            onApprove={(transactionId) => void handleApproveTransaction(transactionId)}
             onOpenHistory={() => router.push(`/worth/${worthAccount.id}/history`)}
           />
         </S.ContentGrid>
@@ -498,6 +672,39 @@ const AccountDetailPage = () => {
           onSave={() => void handleSaveWalletSettings()}
           onWalletNameChange={(value) => setWalletNameDraft(value)}
           onWalletThresholdChange={handleWalletThresholdChange}
+        />
+
+        <TransferRequestModal
+          isOpen={isDepositModalOpen}
+          title="입금하기"
+          descriptionText="개인 AA 지갑에서 현재 금고 주소로 송금합니다."
+          submitLabel="비밀번호로 서명하고 입금하기"
+          toAddress={worthAccount.vaultAddress ?? ''}
+          amount={depositAmount}
+          description={depositDescription}
+          isSubmitting={sendPersonalTransferMutation.isPending}
+          lockAddress
+          onClose={() => setIsDepositModalOpen(false)}
+          onSubmit={() => void handleSubmitDeposit()}
+          onToAddressChange={() => undefined}
+          onAmountChange={setDepositAmount}
+          onDescriptionChange={setDepositDescription}
+        />
+
+        <TransferRequestModal
+          isOpen={isWithdrawModalOpen}
+          title="출금 요청"
+          descriptionText="금고 UserOperation을 받아 로컬 keystore로 서명한 뒤 출금 제안을 등록합니다."
+          submitLabel="비밀번호로 서명하고 출금 요청하기"
+          toAddress={withdrawToAddress}
+          amount={withdrawAmount}
+          description={withdrawDescription}
+          isSubmitting={proposeVaultTransferMutation.isPending}
+          onClose={() => setIsWithdrawModalOpen(false)}
+          onSubmit={() => void handleSubmitWithdraw()}
+          onToAddressChange={setWithdrawToAddress}
+          onAmountChange={setWithdrawAmount}
+          onDescriptionChange={setWithdrawDescription}
         />
 
         <MemberInviteModal
@@ -540,21 +747,8 @@ const AccountDetailPage = () => {
           }}
         />
 
-        <TerminateVaultModal
-          isOpen={isTerminateModalOpen}
-          isAdmin={isAdmin}
-          hasVoted={hasTerminateVoted}
-          voteCount={terminateVoteCount}
-          totalCount={members.length}
-          onClose={() => setIsTerminateModalOpen(false)}
-          onToggleVote={() => setHasTerminateVoted((prev) => !prev)}
-          onProceed={() => {
-            setIsTerminateModalOpen(false);
-            setIsTerminateConfirmOpen(true);
-          }}
-        />
 
-        <TerminateConfirmModal
+        <VaultTerminateConfirmModal
           isOpen={isTerminateConfirmOpen}
           balanceText={worthAccount.balance.toLocaleString('ko-KR', {
             style: 'currency',
@@ -570,27 +764,11 @@ const AccountDetailPage = () => {
                 setIsTerminateModalOpen(false);
               })
               .catch(() => {
-                // Error toast is handled in the mutation.
+                // handled in mutation
               });
           }}
         />
 
-        <DelegateAdminModal
-          isOpen={isDelegateAdminModalOpen}
-          memberQuery={delegateMemberQuery}
-          members={delegateCandidates.map((member) => ({ id: member.id, name: member.name }))}
-          selectedMemberId={selectedDelegateMemberId}
-          onClose={() => {
-            setIsDelegateAdminModalOpen(false);
-            setDelegateMemberQuery('');
-          }}
-          onQueryChange={setDelegateMemberQuery}
-          onSelect={setSelectedDelegateMemberId}
-          onNext={() => {
-            setIsDelegateAdminModalOpen(false);
-            setIsLeaveModalOpen(true);
-          }}
-        />
 
         <LeaveVaultModal
           isOpen={isLeaveModalOpen}

@@ -17,12 +17,17 @@ import {
 
 import { CenteredPageWrapper } from '@/components/common/common.style';
 import {
+  useCreateAiWritingSessionMutation,
+  useGenerateAiOpeningMutation,
+} from '@/hooks/queries/ai';
+import {
   useConnectionsQuery,
   useStoryListQuery,
   useStoryPreviewDetailsQuery,
   useToggleFavoriteMutation,
 } from '@/hooks/queries/story';
 import { stripMarkdownToText } from '@/lib/markdown';
+import type { AiWritingQuestion } from '@/types/ai';
 import type { ContentListItem, ContentType } from '@/types/content';
 
 import { storyTypeMeta, storyVisibilityLabelMap } from './meta';
@@ -39,6 +44,32 @@ type StoryFilterState = {
   startDate: string;
   endDate: string;
 };
+
+type AiPromptStep = 'questions' | 'opening';
+
+const FALLBACK_AI_QUESTIONS: AiWritingQuestion[] = [
+  {
+    id: 'fallback-q1',
+    order: 1,
+    text: '오늘 가장 기억에 남는 순간은 무엇인가요?',
+    answer_text: null,
+    status: 'PENDING',
+  },
+  {
+    id: 'fallback-q2',
+    order: 2,
+    text: '그 순간에 함께 있었던 사람은 누구인가요?',
+    answer_text: null,
+    status: 'PENDING',
+  },
+  {
+    id: 'fallback-q3',
+    order: 3,
+    text: '그때 느낀 감정을 한 단어로 표현한다면?',
+    answer_text: null,
+    status: 'PENDING',
+  },
+];
 
 const filterOptions: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: '통합검색' },
@@ -83,6 +114,23 @@ const getStoryExcerpt = (story: ContentListItem, bodyMd?: string | null) => {
   return `${story.author.nickname}님의 기록입니다.`;
 };
 
+const createEmptyAiAnswers = (questions: AiWritingQuestion[]) =>
+  questions.reduce<Record<number, string>>((acc, question) => {
+    acc[question.order] = '';
+    return acc;
+  }, {});
+
+const createFallbackOpening = (answers: Record<number, string>) => {
+  const first = answers[1]?.trim();
+  const second = answers[2]?.trim();
+  const third = answers[3]?.trim();
+
+  return [first, second ? `${second}와 함께한 그 순간은` : null, third ? `${third}의 감정으로 남아` : null]
+    .filter(Boolean)
+    .join(' ')
+    .concat('.');
+};
+
 export default function StoryPage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,10 +140,18 @@ export default function StoryPage() {
   const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<StoryFilterState>(createInitialStoryFilterState);
   const [draftFilters, setDraftFilters] = useState<StoryFilterState>(createInitialStoryFilterState);
+  const [isAiPromptOpen, setIsAiPromptOpen] = useState(false);
+  const [aiPromptStep, setAiPromptStep] = useState<AiPromptStep>('questions');
+  const [aiSessionId, setAiSessionId] = useState<string | null>(null);
+  const [aiQuestions, setAiQuestions] = useState<AiWritingQuestion[]>([]);
+  const [aiAnswers, setAiAnswers] = useState<Record<number, string>>({});
+  const [openingSentence, setOpeningSentence] = useState('');
 
   const { data, isLoading, isError } = useStoryListQuery();
   const { data: connections = [] } = useConnectionsQuery();
   const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const createAiWritingSessionMutation = useCreateAiWritingSessionMutation();
+  const generateAiOpeningMutation = useGenerateAiOpeningMutation();
 
   const filteredStories = useMemo(() => {
     const items = data?.items ?? [];
@@ -196,6 +252,68 @@ export default function StoryPage() {
     setIsAdvancedFilterOpen(false);
   };
 
+  const closeAiPrompt = () => {
+    setIsAiPromptOpen(false);
+    setAiPromptStep('questions');
+    setAiSessionId(null);
+    setAiQuestions([]);
+    setAiAnswers({});
+    setOpeningSentence('');
+  };
+
+  const handleOpenAiPrompt = async () => {
+    try {
+      const response = await createAiWritingSessionMutation.mutateAsync();
+      setAiSessionId(response.session_id);
+      setAiQuestions(response.questions);
+      setAiAnswers(createEmptyAiAnswers(response.questions));
+      setOpeningSentence('');
+      setAiPromptStep('questions');
+      setIsAiPromptOpen(true);
+    } catch {
+      setAiSessionId(null);
+      setAiQuestions(FALLBACK_AI_QUESTIONS);
+      setAiAnswers(createEmptyAiAnswers(FALLBACK_AI_QUESTIONS));
+      setOpeningSentence('');
+      setAiPromptStep('questions');
+      setIsAiPromptOpen(true);
+    }
+  };
+
+  const handleGenerateOpening = async () => {
+    if (!aiSessionId || aiQuestions.length !== 3) {
+      return;
+    }
+
+    const answers = aiQuestions.map((question) => ({
+      order: question.order,
+      answer: aiAnswers[question.order]?.trim() ?? '',
+    }));
+
+    if (answers.some((item) => !item.answer)) {
+      return;
+    }
+
+    if (!aiSessionId) {
+      setOpeningSentence(createFallbackOpening(aiAnswers));
+      setAiPromptStep('opening');
+      return;
+    }
+
+    try {
+      const response = await generateAiOpeningMutation.mutateAsync({
+        sessionId: aiSessionId,
+        answers,
+      });
+
+      setOpeningSentence(response.opening_sentence);
+      setAiPromptStep('opening');
+    } catch {
+      setOpeningSentence(createFallbackOpening(aiAnswers));
+      setAiPromptStep('opening');
+    }
+  };
+
   return (
     <CenteredPageWrapper>
       <S.Inner>
@@ -204,7 +322,7 @@ export default function StoryPage() {
           <S.HeroDescription>우리들의 시간들을 기록하고 다시 꺼내 보세요.</S.HeroDescription>
         </S.PageHeader>
 
-        <S.PromptBanner type="button" onClick={() => setIsWriteModalOpen(true)}>
+        <S.PromptBanner type="button" onClick={() => void handleOpenAiPrompt()}>
           <S.PromptBannerInner>
             <S.PromptTextArea>
               <S.PromptText>오늘의 순간, 우리들의 이야기로 남겨볼까요?</S.PromptText>
@@ -348,6 +466,78 @@ export default function StoryPage() {
           })}
         </S.CardList>
       </S.Inner>
+
+      {isAiPromptOpen ? (
+        <S.ModalOverlay onClick={closeAiPrompt}>
+          <S.AiPromptModalCard onClick={(event) => event.stopPropagation()}>
+            <S.ModalHeader>
+              <S.ModalTitle>AI 글쓰기 도우미</S.ModalTitle>
+              <S.ModalCloseButton type="button" onClick={closeAiPrompt}>
+                <X size={18} />
+              </S.ModalCloseButton>
+            </S.ModalHeader>
+
+            {aiPromptStep === 'questions' ? (
+              <S.AiPromptBody>
+                <S.AiPromptDescription>
+                  질문 3개에 답하면 AI가 첫 문장을 자연스럽게 만들어 드릴게요.
+                </S.AiPromptDescription>
+
+                {aiQuestions.map((question) => (
+                  <S.AiQuestionBlock key={question.id}>
+                    <S.AiQuestionLabel>{question.order}. {question.text}</S.AiQuestionLabel>
+                    <S.AiQuestionTextarea
+                      value={aiAnswers[question.order] ?? ''}
+                      onChange={(event) =>
+                        setAiAnswers((prev) => ({
+                          ...prev,
+                          [question.order]: event.target.value,
+                        }))
+                      }
+                      placeholder="답변을 입력해 주세요."
+                    />
+                  </S.AiQuestionBlock>
+                ))}
+
+                <S.AiPromptFooter>
+                  <S.CancelAction type="button" onClick={closeAiPrompt}>
+                    닫기
+                  </S.CancelAction>
+                  <S.SubmitAction
+                    type="button"
+                    onClick={() => void handleGenerateOpening()}
+                    disabled={
+                      generateAiOpeningMutation.isPending ||
+                      aiQuestions.some((question) => !(aiAnswers[question.order] ?? '').trim())
+                    }
+                  >
+                    {generateAiOpeningMutation.isPending ? '생성 중...' : '첫 문장 만들기'}
+                  </S.SubmitAction>
+                </S.AiPromptFooter>
+              </S.AiPromptBody>
+            ) : (
+              <S.AiPromptBody>
+                <S.AiPromptDescription>AI가 정리한 오프닝 문장입니다.</S.AiPromptDescription>
+                <S.AiOpeningPreview>{openingSentence}</S.AiOpeningPreview>
+                <S.AiPromptFooter>
+                  <S.CancelAction type="button" onClick={closeAiPrompt}>
+                    닫기
+                  </S.CancelAction>
+                  <S.SubmitAction
+                    type="button"
+                    onClick={() => {
+                      router.push(`/story/write?mode=diary&opening=${encodeURIComponent(openingSentence)}`);
+                      closeAiPrompt();
+                    }}
+                  >
+                    이 문장으로 글쓰기
+                  </S.SubmitAction>
+                </S.AiPromptFooter>
+              </S.AiPromptBody>
+            )}
+          </S.AiPromptModalCard>
+        </S.ModalOverlay>
+      ) : null}
 
       {isWriteModalOpen ? (
         <S.ModalOverlay onClick={() => setIsWriteModalOpen(false)}>

@@ -4,6 +4,7 @@ export interface Sentence {
   text: string;
   status: SentenceStatus;
   audioUrl?: string;
+  audioBlob?: Blob;
 }
 
 export interface SentenceSection {

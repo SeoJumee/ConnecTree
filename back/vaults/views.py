@@ -1,15 +1,11 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
-from django.shortcuts import get_object_or_404
-from django.contrib.auth import get_user_model
-from connections.models import Connection
 from rest_framework import viewsets
+from integrations.blockchain.asset_accounts import sync_asset_account_balance, sync_asset_accounts
 from .models import Vault, AssetAccount, AssetTransaction, VaultStatus
 from . import selectors, services, serializers
 from contents.models import ValueToken
-
-User = get_user_model()
 
 def _success(data=None, message="", status_code=status.HTTP_200_OK):
     return Response({"status": "success", "data": data, "message": message}, status=status_code)
@@ -23,28 +19,28 @@ class VaultListView(APIView):
     def get(self, request):
         """참여 중인 금고 목록 조회"""
         vaults = selectors.get_vault_list(user=request.user)
+        sync_asset_accounts([vault.asset for vault in vaults if vault.asset_id])
         serializer = serializers.VaultSerializer(vaults, many=True)
         return _success(data=serializer.data, message="금고 목록 조회 성공")
 
     def post(self, request):
         """금고 생성"""
-        serializer = serializers.VaultCreateInputSerializer(data=request.data)
+        serializer = serializers.VaultCreateInputSerializer(
+            data=request.data,
+            context={"request": request},
+        )
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
         try:
-            connection = get_object_or_404(Connection, id=data['connection_id'])
-            member_ids = set(str(uid) for uid in data['member_ids'])
-            member_ids.add(str(request.user.id))
-            member_users = User.objects.filter(id__in=member_ids)
             vault = services.create_vault_service(
                 creator_user=request.user,
-                connection=connection,
-                vault_name=data['vault_name'],
-                member_users=member_users,
-                threshold=data['threshold'],
-                target_date=data.get('target_date'),
-                target_amount=data.get('target_amount')
+                connection=data["connection"],
+                vault_name=data["vault_name"],
+                member_users=data["member_users"],
+                threshold=data["threshold"],
+                target_date=data.get("target_date"),
+                target_amount=data.get("target_amount"),
             )
             return _success(
                 data=serializers.VaultSerializer(vault).data,
@@ -62,6 +58,8 @@ class VaultDetailView(APIView):
         """금고 상세 조회"""
         try:
             vault = selectors.get_vault_detail(vault_id=vault_id, user=request.user)  
+            if vault.asset_id:
+                sync_asset_account_balance(vault.asset)
             serializer = serializers.VaultSerializer(vault)
             return _success(data=serializer.data, message="금고 상세 조회 성공")
         except Exception as e:
@@ -149,6 +147,7 @@ class VaultFilteredListView(APIView):
             reverse=is_reverse,
             connection_id=connection_id,
         )
+        sync_asset_accounts([vault.asset for vault in ordered_vaults if vault.asset_id])
   
         serializer = serializers.VaultSerializer(ordered_vaults, many=True)
         return _success(data=serializer.data, message="필터가 적용되었습니다.", status_code=status.HTTP_200_OK)

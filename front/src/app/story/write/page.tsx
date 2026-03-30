@@ -295,6 +295,7 @@ const StoryWriteContent = () => {
   const initializedEditRef = useRef(false);
 
   const rawMode = searchParams.get('mode');
+  const initialOpening = searchParams.get('opening');
   const editContentId = searchParams.get('contentId');
   const { data: editingStory, isLoading: isEditStoryLoading } = useStoryDetailQuery(
     editContentId ?? '',
@@ -394,6 +395,14 @@ const StoryWriteContent = () => {
     [lineCount],
   );
   const previewHtml = useMemo(() => renderMarkdown(content), [content]);
+
+  useEffect(() => {
+    if (isEditMode || !initialOpening || title || content) {
+      return;
+    }
+
+    setContent(initialOpening);
+  }, [content, initialOpening, isEditMode, title]);
 
   useEffect(() => {
     if (!isEditMode) {
