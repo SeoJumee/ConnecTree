@@ -77,7 +77,7 @@ const inline = (value: string) =>
 
 export const stripMarkdownToText = (value: string, maxLength = 88) => {
   const plainText = value
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, ' ')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
