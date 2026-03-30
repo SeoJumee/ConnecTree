@@ -53,6 +53,21 @@ const resolveTreeColor = (treeColor: string | null | undefined) =>
 const resolveTreeType = (treeType: number | null | undefined) =>
   treeType && treeType > 0 ? treeType : DEFAULT_TREE_TYPE;
 
+const resolveGardenTree = ({
+  profileTreeColor,
+  profileTreeType,
+  fallbackTreeColor,
+  fallbackTreeType,
+}: {
+  profileTreeColor?: string | null;
+  profileTreeType?: number | null;
+  fallbackTreeColor?: string | null;
+  fallbackTreeType?: number | null;
+}) => ({
+  color: resolveTreeColor(profileTreeColor ?? fallbackTreeColor),
+  type: resolveTreeType(profileTreeType ?? fallbackTreeType),
+});
+
 const ForestScene = dynamic(() => import('@/components/3D/ForestScene'), {
   ssr: false,
   loading: () => null,
@@ -215,6 +230,22 @@ export default function App() {
     [connections, itemsByConnection, myUserId],
   );
 
+  const myResolvedTree = useMemo(
+    () =>
+      resolveGardenTree({
+        profileTreeColor: profile?.tree_color,
+        profileTreeType: profile?.tree_type,
+        fallbackTreeColor: myConnectionMember?.tree_color,
+        fallbackTreeType: myConnectionMember?.tree_type,
+      }),
+    [
+      myConnectionMember?.tree_color,
+      myConnectionMember?.tree_type,
+      profile?.tree_color,
+      profile?.tree_type,
+    ],
+  );
+
   const users = useMemo<Record<string, GardenUser>>(() => {
     if (!hasAuthenticatedSession) {
       return {};
@@ -228,8 +259,8 @@ export default function App() {
           acc[myUserId] = {
             id: myUserId,
             name: profile?.nickname || profile?.username || '나의 나무',
-            color: resolveTreeColor(myConnectionMember?.tree_color),
-            type: resolveTreeType(myConnectionMember?.tree_type),
+            color: myResolvedTree.color,
+            type: myResolvedTree.type,
           };
         }
 
@@ -257,16 +288,16 @@ export default function App() {
       [myUserId]: {
         id: myUserId,
         name: profile?.nickname || profile?.username || '나의 나무',
-        color: resolveTreeColor(myConnectionMember?.tree_color),
-        type: resolveTreeType(myConnectionMember?.tree_type),
+        color: myResolvedTree.color,
+        type: myResolvedTree.type,
       },
     };
   }, [
     connections,
     hasAuthenticatedSession,
     itemsByConnection,
-    myConnectionMember?.tree_color,
-    myConnectionMember?.tree_type,
+    myResolvedTree.color,
+    myResolvedTree.type,
     myUserId,
     profile?.nickname,
     profile?.username,
