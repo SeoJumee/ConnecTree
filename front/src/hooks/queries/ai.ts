@@ -3,7 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 
 import { aiService } from '@/services/ai.service';
-import type { NftGeneratePayload, NftMintPayload } from '@/types/ai';
+import type {
+  AiOpeningGeneratePayload,
+  NftGeneratePayload,
+  NftMintPayload,
+} from '@/types/ai';
 import type { ApiResponse } from '@/types/common';
 
 export const MONTHLY_AI_REPORT_QUERY_KEY = ['ai', 'reports', 'monthly'];
@@ -13,6 +17,16 @@ export const useMonthlyAiReportQuery = (enabled = true) =>
     queryKey: MONTHLY_AI_REPORT_QUERY_KEY,
     queryFn: aiService.getMonthlyReport,
     enabled,
+  });
+
+export const useCreateAiWritingSessionMutation = () =>
+  useMutation({
+    mutationFn: aiService.createWritingSession,
+  });
+
+export const useGenerateAiOpeningMutation = () =>
+  useMutation({
+    mutationFn: (payload: AiOpeningGeneratePayload) => aiService.generateOpening(payload),
   });
 
 export const useGenerateNftCandidateMutation = () =>

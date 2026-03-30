@@ -30,3 +30,32 @@ export interface NftSummaryResponse {
   value_token_id: string;
   summary: string;
 }
+
+export interface AiWritingQuestion {
+  id: string;
+  order: number;
+  text: string;
+  answer_text: string | null;
+  status: 'PENDING' | 'ANSWERED';
+}
+
+export interface AiWritingSessionResponse {
+  session_id: string;
+  source_type: string;
+  questions: AiWritingQuestion[];
+}
+
+export interface AiOpeningAnswerItem {
+  order: number;
+  answer: string;
+}
+
+export interface AiOpeningGeneratePayload {
+  sessionId: string;
+  answers: AiOpeningAnswerItem[];
+}
+
+export interface AiOpeningGenerateResponse {
+  session_id: string;
+  opening_sentence: string;
+}
