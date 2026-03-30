@@ -427,10 +427,12 @@ export default function StoryPage() {
                   <S.StoryTitle>{story.title}</S.StoryTitle>
                   <S.StoryExcerpt>{getStoryExcerpt(story, previewBody)}</S.StoryExcerpt>
 
-                  <S.VoiceButton type="button">
-                    <Mic size={16} />
-                    음성 기록 준비 중
-                  </S.VoiceButton>
+                  {story.has_tts && (
+                    <S.VoiceButton type="button">
+                      <Mic size={16} />
+                      음성 재생 가능
+                    </S.VoiceButton>
+                  )}
                 </S.StoryMain>
 
                 <S.StorySide>

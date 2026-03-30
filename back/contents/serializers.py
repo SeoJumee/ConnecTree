@@ -46,13 +46,14 @@ class ContentListSerializer(serializers.ModelSerializer):
     connection_name = serializers.SerializerMethodField()
     is_favorited = serializers.SerializerMethodField()
     thumbnail_url = serializers.SerializerMethodField()
+    has_tts = serializers.SerializerMethodField()
 
     class Meta:
         model = Content
         fields = [
             "id", "type", "title", "author",
             "visibility", "status", "connection_name",
-            "is_favorited", "thumbnail_url", "created_at",
+            "is_favorited", "thumbnail_url", "has_tts", "created_at",
         ]
 
     def get_connection_name(self, obj):
@@ -69,6 +70,10 @@ class ContentListSerializer(serializers.ModelSerializer):
     def get_thumbnail_url(self, obj):
         first = obj.contentmediamapping_set.order_by("sort_order").first()
         return first.media.file_url if first else None
+
+    def get_has_tts(self, obj):
+        from voices.models import VoiceProfile
+        return VoiceProfile.objects.filter(owner=obj.author, status=VoiceProfile.Status.READY).exists()
 
 
 # ── 상세 조회 ────────────────────────────────────────────────────────────────
@@ -94,7 +99,8 @@ class ContentDetailSerializer(serializers.ModelSerializer):
         return obj.connection.name if obj.connection else None
 
     def get_has_tts(self, obj):
-        return bool(obj.voice_url)
+        from voices.models import VoiceProfile
+        return VoiceProfile.objects.filter(owner=obj.author, status=VoiceProfile.Status.READY).exists()
 
     def get_is_favorited(self, obj):
         request = self.context.get("request")

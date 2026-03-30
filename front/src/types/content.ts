@@ -50,6 +50,7 @@ export interface ContentListItem {
   connection_name: string | null;
   is_favorited: boolean;
   thumbnail_url?: string | null;
+  has_tts: boolean;
   created_at: string;
 }
 

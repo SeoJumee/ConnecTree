@@ -378,30 +378,32 @@ const StoryDetailPage = () => {
             </S.Photo>
           ) : null}
 
-          <S.VoiceBanner>
-            <S.VoiceLabel>
-              <S.VoiceIcon>
-                <Mic size={14} />
-              </S.VoiceIcon>
-              {isPlaying ? (
-                <S.Waveform>
-                  {['0s', '0.1s', '0.2s', '0.15s', '0.05s'].map((delay, i) => (
-                    <S.WaveBar key={i} $delay={delay} />
-                  ))}
-                </S.Waveform>
-              ) : (
-                `${story.author.nickname}님의 목소리로 이 기록을 들어보세요`
-              )}
-            </S.VoiceLabel>
-            <S.PlayButton
-              type="button"
-              $loading={isLoadingTts}
-              disabled={isLoadingTts || !story.body_md}
-              onClick={handlePlayVoice}
-            >
-              {isLoadingTts ? '준비 중...' : isPlaying ? '정지하기' : '재생하기'}
-            </S.PlayButton>
-          </S.VoiceBanner>
+          {story.has_tts && (
+            <S.VoiceBanner>
+              <S.VoiceLabel>
+                <S.VoiceIcon>
+                  <Mic size={14} />
+                </S.VoiceIcon>
+                {isPlaying ? (
+                  <S.Waveform>
+                    {['0s', '0.1s', '0.2s', '0.15s', '0.05s'].map((delay, i) => (
+                      <S.WaveBar key={i} $delay={delay} />
+                    ))}
+                  </S.Waveform>
+                ) : (
+                  `${story.author.nickname}님의 목소리로 이 기록을 들어보세요`
+                )}
+              </S.VoiceLabel>
+              <S.PlayButton
+                type="button"
+                $loading={isLoadingTts}
+                disabled={isLoadingTts || !story.body_md}
+                onClick={handlePlayVoice}
+              >
+                {isLoadingTts ? '준비 중...' : isPlaying ? '정지하기' : '재생하기'}
+              </S.PlayButton>
+            </S.VoiceBanner>
+          )}
         </S.Card>
       </S.Inner>
 
