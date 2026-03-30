@@ -13,6 +13,7 @@ from rest_framework import status
 from datetime import timedelta
 from django.utils import timezone
 from integrations.blockchain.asset_accounts import sync_asset_account_balance
+from wallets.services import create_wallet
 from .models import SocialToken
 from . import selectors, services
 from .serializers import (
@@ -223,6 +224,8 @@ class OAuthCallbackView(APIView):
                 'nickname': nickname or f'user{User.objects.count()}',
             },
         )
+        if created:
+            create_wallet(user, "1234")
 
         refresh_token = token_data.get('refresh_token', '')
         scope = token_data.get('scope', '')
