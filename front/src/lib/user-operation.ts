@@ -50,11 +50,11 @@ const entryPointAbi = [
 ] as const;
 
 const getEthereumProvider = (): EthereumProvider => {
-  if (typeof window === 'undefined' || !(window as Window & { ethereum?: EthereumProvider }).ethereum) {
+  if (typeof window === 'undefined' || !window.ethereum) {
     throw new Error('브라우저 지갑을 찾을 수 없습니다. MetaMask 등을 먼저 연결해 주세요.');
   }
 
-  return (window as Window & { ethereum: EthereumProvider }).ethereum;
+  return window.ethereum;
 };
 
 const getWalletClient = () =>
