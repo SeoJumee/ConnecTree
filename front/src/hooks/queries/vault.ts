@@ -9,6 +9,8 @@ import type {
   VaultDetailResponse,
   VaultListFilterParams,
   VaultStatusUpdatePayload,
+  VaultTransactionApprovePayload,
+  VaultTransferProposePayload,
 } from '@/types/vault';
 
 export const VAULTS_QUERY_KEY = ['vaults'];
@@ -45,6 +47,64 @@ export const useVaultTransactionsQuery = (vaultId: string | null) =>
       vaultId ? vaultService.listTransactions(vaultId) : Promise.reject(new Error('missing id')),
     enabled: Boolean(vaultId),
   });
+
+export const useProposeVaultTransferMutation = (vaultId: string | null) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: VaultTransferProposePayload) => {
+      if (!vaultId) {
+        return Promise.reject(new Error('missing id'));
+      }
+
+      return vaultService.proposeTransfer(vaultId, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });
+      if (vaultId) {
+        queryClient.invalidateQueries({ queryKey: [...VAULTS_QUERY_KEY, vaultId] });
+        queryClient.invalidateQueries({ queryKey: [...VAULTS_QUERY_KEY, vaultId, 'transactions'] });
+      }
+      toast.success('출금 요청을 등록했습니다.');
+    },
+    onError: (error: AxiosError<ApiResponse<null>> | Error) => {
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message || '출금 요청 등록에 실패했습니다.'
+        : error.message;
+
+      toast.error(errorMessage);
+    },
+  });
+};
+
+export const useApproveVaultTransactionMutation = (vaultId: string | null) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      txId,
+      payload,
+    }: {
+      txId: string;
+      payload: VaultTransactionApprovePayload;
+    }) => vaultService.approveTransaction(txId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: VAULTS_QUERY_KEY });
+      if (vaultId) {
+        queryClient.invalidateQueries({ queryKey: [...VAULTS_QUERY_KEY, vaultId] });
+        queryClient.invalidateQueries({ queryKey: [...VAULTS_QUERY_KEY, vaultId, 'transactions'] });
+      }
+      toast.success('거래 승인 서명을 등록했습니다.');
+    },
+    onError: (error: AxiosError<ApiResponse<null>> | Error) => {
+      const errorMessage = axios.isAxiosError(error)
+        ? error.response?.data?.message || '거래 승인에 실패했습니다.'
+        : error.message;
+
+      toast.error(errorMessage);
+    },
+  });
+};
 
 export const useCreateVaultMutation = () => {
   const queryClient = useQueryClient();

@@ -5,7 +5,8 @@ import { CalendarDays, Check, ChevronDown, ChevronUp, Search, X } from 'lucide-r
 import { toast } from 'react-toastify';
 
 import { useMyProfileQuery } from '@/hooks/queries/profile';
-import { useConnectionMembersQuery, useConnectionsQuery } from '@/hooks/queries/story';
+import { useConnectionMembersQuery } from '@/hooks/queries/story';
+import type { ConnectionListItem } from '@/types/connection';
 import { useCreateVaultMutation } from '@/hooks/queries/vault';
 import type { VaultResponse } from '@/types/vault';
 
@@ -14,6 +15,8 @@ import * as S from './CreateAccountModal.style';
 interface CreateAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
+  connections: ConnectionListItem[];
+  isConnectionsLoading: boolean;
   onCreated?: (vault: VaultResponse) => void;
 }
 
@@ -26,8 +29,13 @@ const TYPE_INFO_TEXT: Record<AccountType, string> = {
 };
 const todayDate = new Date().toISOString().slice(0, 10);
 
-const CreateAccountModal = ({ isOpen, onClose, onCreated }: CreateAccountModalProps) => {
-  const { data: connections = [], isLoading: isConnectionsLoading } = useConnectionsQuery();
+const CreateAccountModal = ({
+  isOpen,
+  onClose,
+  connections,
+  isConnectionsLoading,
+  onCreated,
+}: CreateAccountModalProps) => {
   const { data: myProfile } = useMyProfileQuery(isOpen);
   const createVaultMutation = useCreateVaultMutation();
 
