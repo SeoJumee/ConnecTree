@@ -192,7 +192,16 @@ class ContentViewSet(viewsets.ViewSet):
         if not content.body_md or not content.body_md.strip():
             return _error("읽을 텍스트가 없습니다.", "NO_TEXT")
 
-        clean_text = re.sub(r'[#*`>\[\]!_~]', '', content.body_md).strip()
+        # 마크다운 기호 제거
+        clean_text = re.sub(r'[#*`>\[\]!_~]', '', content.body_md)
+        # 이모지 제거
+        clean_text = re.sub(
+            r'[\U0001F300-\U0001F9FF\U00002600-\U000027BF\U0001FA00-\U0001FAFF'
+            r'\U00002702-\U000027B0\U0000FE00-\U0000FE0F\U0001F1E0-\U0001F1FF]+',
+            '',
+            clean_text,
+        )
+        clean_text = clean_text.strip()
         if not clean_text:
             return _error("읽을 텍스트가 없습니다.", "NO_TEXT")
 
