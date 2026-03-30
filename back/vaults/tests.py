@@ -24,6 +24,7 @@ from vaults.services import (
     approve_transaction_service,
     create_vault_service,
     delete_vault_member_service,
+    get_user_op_data_service,
     propose_transfer_service,
     update_vault_member_service,
     update_vault_threshold_service,
@@ -333,6 +334,35 @@ class VaultSignatureFlowTest(TestCase):
                 user=self.creator,
                 new_threshold=1,
             )
+
+    @patch("vaults.services.get_user_op_hash", return_value=FIXED_USER_OP_HASH)
+    @patch("vaults.services.build_paymaster_and_data", return_value="0x" + "b" * 40)
+    @patch("vaults.services.entry_point_contract")
+    @patch("vaults.services.w3")
+    def test_get_user_op_data_service_includes_paymaster(
+        self,
+        mock_w3,
+        mock_entry_point_contract,
+        _mock_paymaster,
+        _mock_hash,
+    ):
+        mock_w3.eth.get_code.return_value = b"\x01"
+        mock_w3.eth.gas_price = 4321
+        mock_entry_point_contract.functions.getNonce.return_value.call.return_value = 3
+
+        token_contract = type("TokenContract", (), {"encode_abi": lambda *args, **kwargs: "0xfeed"})()
+        account_contract = type("AccountContract", (), {"encode_abi": lambda *args, **kwargs: "0xbeef"})()
+        mock_w3.eth.contract.side_effect = [token_contract, account_contract]
+
+        user_op = get_user_op_data_service(
+            self.vault.id,
+            "0x" + "d" * 40,
+            100,
+        )
+
+        self.assertEqual(user_op["paymasterAndData"], "0x" + "b" * 40)
+        self.assertEqual(user_op["userOpHash"], FIXED_USER_OP_HASH)
+        self.assertEqual(user_op["nonce"], hex(3))
 
 
 class VaultCreateApiTest(APITestCase):

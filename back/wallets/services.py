@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from web3 import Web3
 from eth_account import Account
 
+from integrations.blockchain.paymaster import build_paymaster_and_data
 from integrations.blockchain.user_operations import get_user_op_hash, validate_user_op_signature
 from relayer.selectors import get_default_network
 from utils.utils import get_abi
@@ -163,7 +164,7 @@ def get_personal_transfer_op_service(user, to_address, amount):
         "callGasLimit": hex(1_000_000) if not is_deployed else hex(500_000),
         "verificationGasLimit": hex(600_000) if not is_deployed else hex(300_000),
         "preVerificationGas": hex(200_000),
-        "paymasterAndData": "0x",
+        "paymasterAndData": build_paymaster_and_data(),
         "signature": "0x",
         "is_deployed": is_deployed,
     }

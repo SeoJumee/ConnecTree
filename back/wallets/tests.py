@@ -14,6 +14,7 @@ from relayer.models import Network
 from vaults.models import AssetAccount, AssetTransaction, TransactionStatus
 from wallets.models import Wallet, WalletMember, WalletType
 from wallets.services import (
+    get_personal_transfer_op_service,
     get_wallet_signing_material_service,
     submit_personal_transfer_service,
 )
@@ -205,6 +206,36 @@ class WalletServiceSignatureTest(APITestCase):
 
         self.assertEqual(data["wallet_address"], personal_wallet.wallet_address)
         self.assertEqual(data["signer_address"], personal_signer.address)
+
+    @patch("wallets.services.get_user_op_hash", return_value=FIXED_USER_OP_HASH)
+    @patch("wallets.services.build_paymaster_and_data", return_value="0x" + "a" * 40)
+    @patch("wallets.services._build_personal_init_code", return_value=b"")
+    @patch("wallets.services.entry_point_contract")
+    @patch("wallets.services.w3")
+    def test_get_personal_transfer_op_service_includes_paymaster(
+        self,
+        mock_w3,
+        mock_entry_point_contract,
+        _mock_init_code,
+        _mock_paymaster,
+        _mock_hash,
+    ):
+        mock_entry_point_contract.functions.getNonce.return_value.call.return_value = 7
+        mock_w3.eth.gas_price = 1234
+
+        token_contract = SimpleNamespace(encode_abi=lambda *args, **kwargs: "0xfeed")
+        account_contract = SimpleNamespace(encode_abi=lambda *args, **kwargs: "0xbeef")
+        mock_w3.eth.contract.side_effect = [token_contract, account_contract]
+
+        user_op = get_personal_transfer_op_service(
+            self.user,
+            "0x" + "d" * 40,
+            50,
+        )
+
+        self.assertEqual(user_op["paymasterAndData"], "0x" + "a" * 40)
+        self.assertEqual(user_op["userOpHash"], FIXED_USER_OP_HASH)
+        self.assertEqual(user_op["nonce"], hex(7))
 
     @patch("integrations.blockchain.user_operations.get_user_op_hash", return_value=FIXED_USER_OP_HASH)
     def test_submit_personal_transfer_service_with_real_signature(self, _mock_hash):

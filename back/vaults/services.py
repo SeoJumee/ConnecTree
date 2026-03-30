@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from web3 import Web3
 
+from integrations.blockchain.paymaster import build_paymaster_and_data
 from integrations.blockchain.user_operations import get_user_op_hash, validate_user_op_signature
 from utils.utils import get_abi
 from wallets.models import Wallet, WalletMember as UserWalletMember, WalletType
@@ -341,7 +342,7 @@ def get_user_op_data_service(vault_id, to_address, amount):
         'callGasLimit': hex(1000000) if not is_deployed else hex(500000),
         'verificationGasLimit': hex(600000) if not is_deployed else hex(300000),
         'preVerificationGas': hex(200000),
-        'paymasterAndData': '0x',
+        'paymasterAndData': build_paymaster_and_data(),
         'signature': '0x',
         'is_deployed': is_deployed
     }
