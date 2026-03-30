@@ -2,12 +2,22 @@ export interface WalletKeystoreCipherParams {
   iv: string;
 }
 
-export interface WalletKeystoreKdfParams {
+export interface WalletKeystorePbkdf2Params {
   c: number;
   dklen: number;
   prf: string;
   salt: string;
 }
+
+export interface WalletKeystoreScryptParams {
+  dklen: number;
+  n: number;
+  p: number;
+  r: number;
+  salt: string;
+}
+
+export type WalletKeystoreKdfParams = WalletKeystorePbkdf2Params | WalletKeystoreScryptParams;
 
 export interface WalletEncryptedKeystore {
   version: number;

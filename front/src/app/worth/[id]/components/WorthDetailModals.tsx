@@ -147,10 +147,10 @@ export const TransferRequestModal = ({
 
         <S.ModalDescription>{descriptionText}</S.ModalDescription>
 
-        <S.TransferNoticeBox>
+        {/* <S.TransferNoticeBox>
           백엔드가 내려준 UserOperation 해시에 로그인 비밀번호로 복호화한 로컬 키로 서명한 뒤
           요청을 전송합니다.
-        </S.TransferNoticeBox>
+        </S.TransferNoticeBox> */}
 
         <S.FormField>
           <S.FieldLabel>받는 주소</S.FieldLabel>
@@ -375,7 +375,11 @@ export const NftIssueModal = ({
           <S.FormField>
             <S.FieldLabel>사진 등록 *</S.FieldLabel>
             <S.UploadField>
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onImageChange} />
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={onImageChange}
+              />
               {nftImagePreview ? (
                 <S.UploadPreview>
                   <Image
@@ -540,7 +544,9 @@ export const TerminateVaultModal = ({
           </S.ModalCloseButton>
         </S.ModalHeader>
 
-        <S.TerminateDescription>중도 해지를 위해서는 구성원 과반수의 동의가 필요합니다.</S.TerminateDescription>
+        <S.TerminateDescription>
+          중도 해지를 위해서는 구성원 과반수의 동의가 필요합니다.
+        </S.TerminateDescription>
 
         <S.TerminateVotePanel>
           <S.TerminateVoteHeader>
@@ -577,7 +583,7 @@ export const TerminateVaultModal = ({
 interface TerminateConfirmModalProps {
   isOpen: boolean;
   balanceText: string;
-  ownerName: string;
+  ownerName?: string;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -585,7 +591,7 @@ interface TerminateConfirmModalProps {
 export const TerminateConfirmModal = ({
   isOpen,
   balanceText,
-  ownerName,
+  ownerName = '',
   onClose,
   onConfirm,
 }: TerminateConfirmModalProps) => {
@@ -663,7 +669,8 @@ export const DelegateAdminModal = ({
         </S.ModalHeader>
 
         <S.TerminateDescription>
-          금고를 나가기 전에 <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>
+          금고를 나가기 전에{' '}
+          <strong style={{ color: '#d14530' }}>1명에게 관리자 권한을 위임</strong>
           해야 합니다.
         </S.TerminateDescription>
 

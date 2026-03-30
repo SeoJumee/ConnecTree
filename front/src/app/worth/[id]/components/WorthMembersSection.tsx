@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Lock, LogOut, Plus, Shield, User, Users, X } from 'lucide-react';
+import { AlertTriangle, Lock, Plus, Shield, User, Users, X } from 'lucide-react';
 
 import type { VaultStatus } from '@/types/vault';
 
@@ -18,7 +18,6 @@ interface WorthMembersSectionProps {
   onOpenInviteModal: () => void;
   onOpenSettings: () => void;
   onOpenTerminateModal: () => void;
-  onOpenLeaveModal: () => void;
 }
 
 const WorthMembersSection = ({
@@ -32,16 +31,16 @@ const WorthMembersSection = ({
   onOpenInviteModal,
   onOpenSettings,
   onOpenTerminateModal,
-  onOpenLeaveModal,
 }: WorthMembersSectionProps) => {
   const isClosed = status === 'CLOSED';
+  const canTerminate = !isClosed && isAdmin;
 
   return (
     <>
       <S.Card $closed={isClosed}>
         <S.SectionHeader>
           <S.SectionTitle>
-            <Users size={20} /> 참여 중인 구성원 ({members.length}명)
+            <Users size={20} /> 참여 중인 구성원({members.length}명)
           </S.SectionTitle>
           {!isClosed && isAdmin ? (
             <S.AddMemberButton type="button" onClick={onOpenInviteModal}>
@@ -53,7 +52,7 @@ const WorthMembersSection = ({
         {isClosed ? (
           <S.ClosedSectionNotice>
             <Lock size={16} />
-            멤버 추가, 제거, 권한 변경을 할 수 없습니다.
+            멤버 추가, 제거, 권한 변경을 더 이상 할 수 없습니다.
           </S.ClosedSectionNotice>
         ) : null}
 
@@ -76,15 +75,11 @@ const WorthMembersSection = ({
           </S.MemberGrid>
         </S.MemberScrollArea>
 
-        {!isClosed ? (
+        {canTerminate ? (
           <S.MemberDangerZone>
             <S.MemberDangerButton type="button" onClick={onOpenTerminateModal}>
               <AlertTriangle size={16} />
-              {isAdmin ? '금고 해지하기' : '해지에 찬성하기'}
-            </S.MemberDangerButton>
-            <S.MemberDangerButton type="button" onClick={onOpenLeaveModal}>
-              <LogOut size={16} />
-              계좌에서 나가기
+              해지하기
             </S.MemberDangerButton>
           </S.MemberDangerZone>
         ) : null}
@@ -97,17 +92,21 @@ const WorthMembersSection = ({
           </S.SectionTitle>
           {!isClosed && isAdmin ? (
             <S.InlineSettingsButton type="button" onClick={onOpenSettings}>
-              수정
+              설정
             </S.InlineSettingsButton>
           ) : null}
         </S.SectionHeader>
         <S.InfoList>
           <p>
-            내 권한: <strong style={{ color: isClosed ? '#64748b' : '#166534' }}>{currentUserRole || '-'}</strong>
+            현재 권한:{' '}
+            <strong style={{ color: isClosed ? '#64748b' : '#166534' }}>
+              {currentUserRole || '-'}
+            </strong>
           </p>
           <p>최소 승인 인원: {walletThreshold || '-'}명</p>
           <p style={{ color: '#9ca3af' }}>
-            출금 요청에는 전체 {members.length}명 중 최소 {walletThreshold || '-'}명의 동의가 필요합니다.
+            출금 요청에는 전체 {members.length}명 중 최소 {walletThreshold || '-'}명의 동의가
+            필요합니다.
           </p>
           {isClosed ? (
             <p style={{ color: '#94a3b8', fontWeight: 700, marginTop: '8px' }}>

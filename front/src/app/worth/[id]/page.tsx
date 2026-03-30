@@ -39,12 +39,9 @@ import { canIssueNft } from '@/utils/wallet';
 
 import { fallbackMembers, INITIAL_NFT_DESCRIPTION } from './constants';
 import {
-  DelegateAdminModal,
   LeaveVaultModal,
   MemberInviteModal,
   NftIssueModal,
-  TerminateConfirmModal,
-  TerminateVaultModal,
   TransferRequestModal,
   WalletSettingsModal,
 } from './components/WorthDetailModals';
@@ -52,6 +49,7 @@ import WorthDetailHeader from './components/WorthDetailHeader';
 import WorthHistoryCard from './components/WorthHistoryCard';
 import WorthMembersSection from './components/WorthMembersSection';
 import WorthOverviewCard from './components/WorthOverviewCard';
+import VaultTerminateConfirmModal from './components/VaultTerminateConfirmModal';
 import * as S from './page.style';
 import type { NftModalStep, WalletMember } from './types';
 
@@ -187,11 +185,7 @@ const AccountDetailPage = () => {
   const [nftModalStep, setNftModalStep] = useState<NftModalStep>(null);
   const [isTerminateModalOpen, setIsTerminateModalOpen] = useState(false);
   const [isTerminateConfirmOpen, setIsTerminateConfirmOpen] = useState(false);
-  const [isDelegateAdminModalOpen, setIsDelegateAdminModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
-  const [hasTerminateVoted, setHasTerminateVoted] = useState(false);
-  const [delegateMemberQuery, setDelegateMemberQuery] = useState('');
-  const [selectedDelegateMemberId, setSelectedDelegateMemberId] = useState<string | null>(null);
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState('');
@@ -239,17 +233,6 @@ const AccountDetailPage = () => {
 
     return groupMembers.filter((member) => member.nickname.toLowerCase().includes(normalizedQuery));
   }, [groupMembers, memberQuery]);
-
-  const delegateCandidates = useMemo(() => {
-    const normalizedQuery = delegateMemberQuery.trim().toLowerCase();
-    const candidates = members.filter((member) => !member.isMe);
-
-    if (!normalizedQuery) {
-      return candidates;
-    }
-
-    return candidates.filter((member) => member.name.toLowerCase().includes(normalizedQuery));
-  }, [delegateMemberQuery, members]);
 
   const approvalThreshold = Number(walletThreshold || worthAccount?.threshold || 1);
   const isNftIssued = Boolean(worthAccount?.nftIssued || mintedContentId);
@@ -620,7 +603,6 @@ const AccountDetailPage = () => {
   const pendingApprovalCount = transactions.filter(
     (transaction) => transaction.status === 'PENDING',
   ).length;
-  const terminateVoteCount = Math.min(1 + (hasTerminateVoted ? 1 : 0), members.length);
 
   if (isVaultLoading || !worthAccount) {
     return (
@@ -669,17 +651,7 @@ const AccountDetailPage = () => {
               onDeleteMember={handleDeleteMember}
               onOpenInviteModal={openInviteModal}
               onOpenSettings={openWalletSettingsModal}
-              onOpenTerminateModal={() => setIsTerminateModalOpen(true)}
-              onOpenLeaveModal={() => {
-                if (isAdmin) {
-                  setDelegateMemberQuery('');
-                  setSelectedDelegateMemberId(members.find((member) => !member.isMe)?.id ?? null);
-                  setIsDelegateAdminModalOpen(true);
-                  return;
-                }
-
-                setIsLeaveModalOpen(true);
-              }}
+              onOpenTerminateModal={() => setIsTerminateConfirmOpen(true)}
             />
           </div>
 
@@ -775,21 +747,8 @@ const AccountDetailPage = () => {
           }}
         />
 
-        <TerminateVaultModal
-          isOpen={isTerminateModalOpen}
-          isAdmin={isAdmin}
-          hasVoted={hasTerminateVoted}
-          voteCount={terminateVoteCount}
-          totalCount={members.length}
-          onClose={() => setIsTerminateModalOpen(false)}
-          onToggleVote={() => setHasTerminateVoted((prev) => !prev)}
-          onProceed={() => {
-            setIsTerminateModalOpen(false);
-            setIsTerminateConfirmOpen(true);
-          }}
-        />
 
-        <TerminateConfirmModal
+        <VaultTerminateConfirmModal
           isOpen={isTerminateConfirmOpen}
           balanceText={worthAccount.balance.toLocaleString('ko-KR', {
             style: 'currency',
@@ -810,22 +769,6 @@ const AccountDetailPage = () => {
           }}
         />
 
-        <DelegateAdminModal
-          isOpen={isDelegateAdminModalOpen}
-          memberQuery={delegateMemberQuery}
-          members={delegateCandidates.map((member) => ({ id: member.id, name: member.name }))}
-          selectedMemberId={selectedDelegateMemberId}
-          onClose={() => {
-            setIsDelegateAdminModalOpen(false);
-            setDelegateMemberQuery('');
-          }}
-          onQueryChange={setDelegateMemberQuery}
-          onSelect={setSelectedDelegateMemberId}
-          onNext={() => {
-            setIsDelegateAdminModalOpen(false);
-            setIsLeaveModalOpen(true);
-          }}
-        />
 
         <LeaveVaultModal
           isOpen={isLeaveModalOpen}

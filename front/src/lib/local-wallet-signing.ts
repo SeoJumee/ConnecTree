@@ -1,12 +1,20 @@
 'use client';
 
+import { scryptAsync } from '@noble/hashes/scrypt';
 import type { Hex } from 'viem';
 import { bytesToHex, hexToBytes, keccak256 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
-import type { WalletEncryptedKeystore, WalletSigningMaterialResponse } from '@/types/wallet';
+import type {
+  WalletEncryptedKeystore,
+  WalletKeystorePbkdf2Params,
+  WalletKeystoreScryptParams,
+  WalletSigningMaterialResponse,
+} from '@/types/wallet';
 
-const normalizeHex = (value: string): Hex => (value.startsWith('0x') ? value : `0x${value}`);
+const normalizeHex = (value: string): Hex => (value.startsWith('0x') ? value : `0x${value}`) as Hex;
+
+const toBrowserBytes = (value: Uint8Array | ArrayLike<number>) => Uint8Array.from(value);
 
 const getBrowserSubtleCrypto = () => {
   if (typeof window === 'undefined' || !window.crypto?.subtle) {
@@ -29,34 +37,69 @@ const getPbkdf2Hash = (prf: string) => {
   }
 };
 
+const isPbkdf2Params = (
+  params: WalletKeystorePbkdf2Params | WalletKeystoreScryptParams,
+): params is WalletKeystorePbkdf2Params =>
+  'c' in params && 'prf' in params;
+
+const isScryptParams = (
+  params: WalletKeystorePbkdf2Params | WalletKeystoreScryptParams,
+): params is WalletKeystoreScryptParams => 'n' in params && 'r' in params && 'p' in params;
+
 const deriveKeyBytes = async (
   password: string,
-  saltHex: string,
-  iterations: number,
-  dklen: number,
-  prf: string,
+  encryptedKeystore: WalletEncryptedKeystore,
 ) => {
-  const subtle = getBrowserSubtleCrypto();
-  const passwordKey = await subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits'],
-  );
+  const { crypto } = encryptedKeystore;
 
-  const derivedBits = await subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: hexToBytes(normalizeHex(saltHex)),
-      iterations,
-      hash: getPbkdf2Hash(prf),
-    },
-    passwordKey,
-    dklen * 8,
-  );
+  if (crypto.kdf.toLowerCase() === 'pbkdf2') {
+    if (!isPbkdf2Params(crypto.kdfparams)) {
+      throw new Error('keystore PBKDF2 파라미터 형식이 올바르지 않습니다.');
+    }
 
-  return new Uint8Array(derivedBits);
+    const subtle = getBrowserSubtleCrypto();
+    const passwordKey = await subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveBits'],
+    );
+
+    const derivedBits = await subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: toBrowserBytes(hexToBytes(normalizeHex(crypto.kdfparams.salt))),
+        iterations: crypto.kdfparams.c,
+        hash: getPbkdf2Hash(crypto.kdfparams.prf),
+      },
+      passwordKey,
+      crypto.kdfparams.dklen * 8,
+    );
+
+    return new Uint8Array(derivedBits);
+  }
+
+  if (crypto.kdf.toLowerCase() === 'scrypt') {
+    if (!isScryptParams(crypto.kdfparams)) {
+      throw new Error('keystore scrypt 파라미터 형식이 올바르지 않습니다.');
+    }
+
+    return toBrowserBytes(
+      await scryptAsync(
+        new TextEncoder().encode(password),
+        toBrowserBytes(hexToBytes(normalizeHex(crypto.kdfparams.salt))),
+        {
+          N: crypto.kdfparams.n,
+          r: crypto.kdfparams.r,
+          p: crypto.kdfparams.p,
+          dkLen: crypto.kdfparams.dklen,
+        },
+      ),
+    );
+  }
+
+  throw new Error(`지원하지 않는 keystore KDF입니다: ${crypto.kdf}`);
 };
 
 const verifyKeystoreMac = (
@@ -81,22 +124,12 @@ export const decryptKeystorePrivateKey = async (
 ): Promise<Hex> => {
   const { crypto } = encryptedKeystore;
 
-  if (crypto.kdf.toLowerCase() !== 'pbkdf2') {
-    throw new Error(`지원하지 않는 keystore KDF입니다: ${crypto.kdf}`);
-  }
-
   if (crypto.cipher.toLowerCase() !== 'aes-128-ctr') {
     throw new Error(`지원하지 않는 keystore cipher입니다: ${crypto.cipher}`);
   }
 
-  const derivedKeyBytes = await deriveKeyBytes(
-    password,
-    crypto.kdfparams.salt,
-    crypto.kdfparams.c,
-    crypto.kdfparams.dklen,
-    crypto.kdfparams.prf,
-  );
-  const cipherTextBytes = hexToBytes(normalizeHex(crypto.ciphertext));
+  const derivedKeyBytes = await deriveKeyBytes(password, encryptedKeystore);
+  const cipherTextBytes = toBrowserBytes(hexToBytes(normalizeHex(crypto.ciphertext)));
 
   verifyKeystoreMac(derivedKeyBytes, cipherTextBytes, crypto.mac);
 
@@ -112,7 +145,7 @@ export const decryptKeystorePrivateKey = async (
   const decryptedKey = await subtle.decrypt(
     {
       name: 'AES-CTR',
-      counter: hexToBytes(normalizeHex(crypto.cipherparams.iv)),
+      counter: toBrowserBytes(hexToBytes(normalizeHex(crypto.cipherparams.iv))),
       length: 128,
     },
     aesKey,
