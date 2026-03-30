@@ -183,6 +183,7 @@ class ContentViewSet(viewsets.ViewSet):
 
     @action(detail=True, methods=["post"], url_path="tts")
     def tts(self, request, pk=None):
+        import re
         from django.http import HttpResponse
         from voices.services import generate_tts_stream_by_author
 
@@ -191,9 +192,13 @@ class ContentViewSet(viewsets.ViewSet):
         if not content.body_md or not content.body_md.strip():
             return _error("읽을 텍스트가 없습니다.", "NO_TEXT")
 
+        clean_text = re.sub(r'[#*`>\[\]!_~]', '', content.body_md).strip()
+        if not clean_text:
+            return _error("읽을 텍스트가 없습니다.", "NO_TEXT")
+
         audio_bytes = generate_tts_stream_by_author(
             author=content.author,
-            text=content.body_md,
+            text=clean_text,
         )
         return HttpResponse(audio_bytes, content_type="audio/wav")
 
